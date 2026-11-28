@@ -15,9 +15,19 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+# ROOT is the REPOSITORY root (local/scripts -> local -> repo). It used to
+# stop one level short (local/), which made COMPOSE_FILE resolve to the
+# nonexistent local/local/infra/docker-compose.yml and the mock-state path
+# to local/local/volumes/... . Both are fixed by the extra dirname.
+ROOT = os.path.dirname(os.path.dirname(HERE))
 COMPOSE_FILE = os.path.join(ROOT, "local", "infra", "docker-compose.yml")
-PROJECT = "engine-local"
+# Must match the compose project that OWNS the already-running stack. The
+# canonical database lives in the `infra_canonical_data` volume created by
+# project `infra` (the compose file's own directory name), and the running
+# container carries com.docker.compose.project=infra. Selecting that same
+# project makes this launcher manage THAT instance instead of recreating a
+# second one on a different volume — no container recreation, no data move.
+PROJECT = "infra"
 
 
 def _have(*bins) -> bool:
@@ -83,9 +93,9 @@ def reset_volumes() -> int:
     print("=" * 62)
     print("LOCAL-ONLY DESTRUCTIVE RESET")
     print("Deletes (on THIS machine only):")
-    print("  - docker volumes: engine-local_woo_data,")
-    print("    engine-local_canonical_data, engine-local_n8n_data,")
-    print("    engine-local_media_data, engine-local_mock_state")
+    print("  - docker volumes: infra_woo_data, infra_woo_data_db,")
+    print("    infra_canonical_data, infra_n8n_data,")
+    print("    infra_media_data, infra_mock_state")
     print("  - all local test data in them")
     print("Then recreates the stack and reseeds approved vocabulary.")
     print("=" * 62)
