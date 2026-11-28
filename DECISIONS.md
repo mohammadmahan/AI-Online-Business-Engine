@@ -6903,3 +6903,168 @@ order-success state remain on `--cp-*` for Phase 2D.
 - **Verification (2026-11-15).** Full E2E **68/68**; fail-closed **13/13**; checkout visual **42/42**; catalog visual **22/22**; PDP visual **24/24**; cart focus **19/19 on three consecutive runs**; `npm run verify` **594/594 tests, 0 fail, 0 skipped**; `npm run build` exits 0. CLS is **0.0000** on initial `/`, `/catalog`, the PDP and `/checkout`, and on home→catalog navigation at 390px and 1440px with the loading skeleton observed; initial-load and navigation shift counts are zero. Browser runs used a disposable loopback PostgreSQL fixture and local Chrome only.
 - **Scope / limitations.** The checkout outcome remains `UNAVAILABLE`/`PENDING` because no payment provider is configured, as required. No production, deployment, provider credential, real order or customer data was used. The Windows symlink `EPERM` cases were not exercised on this macOS host. No owner visual approval is claimed for this verification-only phase.
 - **Status:** COMPLETE local/offline; authorized by the owner on 2026-11-15 for commit and fast-forward push to `origin/main`.
+
+---
+
+## D-178 — B7 local copy-preview pipeline (Steps 1–3)
+
+**Date:** 2026-11-28
+**Status:** Approved by direct owner instruction (B7 Steps 1–3); **IMPLEMENTED and
+VERIFIED locally/offline; UNCOMMITTED** (nothing staged, committed or pushed).
+**Source:** the owner's three sequential instructions to build a local
+copy-preview CLI, wire it behind the authenticated admin panel, and complete the
+merchant preview UI, all on local/mock data only.
+
+**Decision.** The fashion product edit page gains a merchant-facing,
+**read-only** copy preview for the three approved channels — Website/SEO,
+Instagram and Telegram — built in three separable steps:
+
+1. **Step 1 — CLI.** `local/scripts/fashion_copy_preview.py` renders one JSON
+   document for three channels (`seo_copy.v1`, `caption_proposal.v1`,
+   `telegram_announcement.v1`) from a product brief on stdin, through the
+   canonical `FashionCopywritingEngine` on the deterministic `MockAiProvider`
+   and `MOCK_ROUTING_POLICY`. It seals sockets, touches no database, credential,
+   shell or disk, and exits 0/1/2 (ok / contract-or-generation failure with a
+   stderr description / input-usage error).
+2. **Step 2 — bridge.** `commerce/src/server/ai/copy-preview.ts` spawns the CLI
+   by **fixed absolute path** with argv and `shell: false`, a minimal
+   secret-free child environment, a **20 s timeout**, **256 KiB stdout** and
+   **8 KiB stderr** caps (SIGKILL on breach), and re-validates the returned
+   document independently (mock, sealed, dry-run, `persisted:false`, exactly
+   three contract-valid channels). `copy-brief-session.ts` holds the current
+   brief **server-side** per verified operator; the parameterless
+   `'use server'` action re-checks `getAdminSession()` and never accepts a brief
+   from the client. The bridge has no repository/database import.
+3. **Step 3 — UI.** Separate sections per channel, a copy button for every
+   generated text field, and a single «استفاده در فرم محصول» button for
+   `seo_copy.web_copy_fa` → the product form's own `descriptionRaw` state. The
+   panel sits OUTSIDE the product `<form>`, has no submit control, and applying
+   requires a direct click. Loading, success, timeout, missing-brief,
+   invalid-output and unauthorized states are explicit Persian states; repeated
+   clicks are blocked while generation runs.
+
+**Restrictions (binding on all three steps).** Mock provider only · no external
+or paid AI · no production deployment · no automatic save or publish · no
+database persistence from preview · no payment or SMS changes · no
+Docker-to-host Ollama connection · the existing product form remains the source
+of truth · **B7 does not reopen completed phases** (Phase 1–27, D-172 Phase 6,
+D-173 G0, LSE, MCS, SF-UI, D-176, D-177).
+
+**Verification (2026-11-28).** Step 1
+`local/tests/test_phase4_fashion_copy.py` **52/52**; Step 2
+`commerce/src/server/ai/copy-preview.test.ts` **13/13** (including the real
+subprocess); Step 3 `commerce/src/components/admin/copy-preview-panel.test.ts`
+**14/14** (per-channel rendering, copy buttons, transfer into form state, no
+automatic update, no automatic save/submit, error states, repeat protection).
+`npm run test:build` exit 0 and focused `eslint` exit 0. The full flow was
+verified in a real browser on a disposable loopback PostgreSQL fixture and a
+throwaway app copy: preview → per-field copy (clipboard text exact) → manual
+transfer into the form, with the form state changing only after the click and
+the product row's `md5(description_raw)` unchanged. `npm run typecheck` still
+exits non-zero **only** for the pre-existing, unrelated
+`commerce/src/app/admin/layout.tsx` typed-route error, which B7 did not touch.
+
+**Known limitations.** Mock drafts are canned (schema-keyed, not
+product-specific) · brief session storage is in-memory per process with a
+30-minute TTL (`NO_BRIEF` after expiry/restart) · only SEO body text maps to an
+existing product form field · the bridge's absolute script path is
+machine-specific absolute script path
+(`/Users/sh/Documents/AI-Online-Business-Engine/local/scripts/fashion_copy_preview.py`),
+so moving the repository requires editing it · the pre-existing `layout.tsx`
+typecheck error remains unresolved.
+
+**Not in this decision.** No deployment or production activation, no paid or
+external AI, no credential, no payment/SMS change, no database schema or data
+change, no Docker-to-host model connection, and no reopening of any completed
+phase. G-4/decision 9 (AI provider) and the production gates (D-045/D-139)
+remain exactly as recorded.
+
+**Status:** IMPLEMENTED and VERIFIED locally/offline; UNCOMMITTED.
+
+## D-179 — Phase 4 §4.1 Instagram copy-quality hardening (template v1.1.0 + hygiene guard)
+
+**Date:** 2026-11-28
+**Status:** Approved by direct owner instruction (the owner asked for the v1.1.0
+template, the hygiene guard and their tests). **IMPLEMENTED and VERIFIED
+locally/offline.**
+**Related:** D-172 §4.1 (fashion copywriting engine), D-067 (template versioning
+registry), D-052 (failure taxonomy, Class B), D-176 (local Ollama default),
+D-178 (B7 — unchanged by this decision), PROJECT_RULES §7 (AI never invents
+facts).
+
+**Situation.** A focused evaluation of the local-only Instagram path (10
+realistic Persian product briefs, two samples each, through
+`FashionCopywritingEngine` → `build_default_ai_router` → loopback Ollama) showed
+that `llama3.2` produced no publishable caption: transliteration and Latin script
+in 9 of 13 accepted outputs, 3 captions that were the bare product title, 0 of 10
+with a call to action, and one degenerate repeated-syllable run. A stronger local
+model (`qwen2.5:7b`) improved length and markedly reduced Latin script, but
+introduced literal `<br>`, nonce hashtags and invented product details. The
+existing guard covered only price/link/discount tokens and hashtag vocabulary, so
+every one of those defects passed validation.
+
+**Decision.** Harden ONLY the Instagram caption channel, in two parts, with no
+contract, schema or routing change:
+
+1. **A new immutable template version**
+   `local/templates/fashion_instagram_caption/v1.1.0.json` (D-067: a shipped
+   version is never edited; `TemplateRegistry.get()` selects the highest shipped
+   semver, so activation needed no code change). `v1.0.0` stays shipped and
+   byte-identical. The prompt keeps the tone contract and adds Persian-only
+   output, no HTML/markdown, at most two lines, facts limited to
+   title/fabric/season/seller notes, a required closing CTA, approved-vocabulary
+   hashtags only, and an empty `media_ref`. Its `response_contract` is byte-equal
+   to the registered `caption_proposal.v1`.
+2. **A deterministic caption hygiene guard** in `local/canonical/fashion_copy.py`
+   (`caption_text_problems` + `check_caption_hygiene`), wired into
+   `FashionInstagramCaptionTask._check_divergence` only. It raises **Class-B
+   divergence — never a repair** (D-052) on: Latin or foreign script (Cyrillic,
+   Devanagari, CJK), HTML/markup, a missing call to action, an invented colour
+   (approved vocabulary, or a `رنگ X` claim the brief never states), an invented
+   numeric size, and a placeholder `media_ref` (`None`/`IMAGE`). Quoting a fact
+   the seller stated remains allowed, the same principle the existing
+   invented-facts guard applies to a quoted price.
+
+**Local model.** The evaluation model is selected purely by `OLLAMA_MODEL` at
+`resolve_ollama_settings` → `build_default_ai_router`, so `qwen2.5:7b` was used
+with **no code change** and the repository hard-codes no model name;
+`OLLAMA_BASE_URL` stayed `http://127.0.0.1:11434`, and a non-loopback host is
+refused by `_require_loopback_ollama_url`. Every run was `dry-run`: nothing
+persisted, no external or paid provider, zero cost. This is NOT a provider
+selection — register row 9 and G-4 remain OPEN.
+
+**Verification (2026-11-28).** `local/tests/test_ai_guard_v1_1_0.py` **22/22**
+(language, script, markup, CTA incl. "CTA only in alt text", invented vs quoted
+colour, ZWNJ folding, numeric size, `media_ref`, template selection/contract/hash,
+`v1.0.0` immutability, end-to-end Class-B, Telegram no-regression);
+`local/tests/test_phase4_fashion_copy.py` **52/52** (three fixtures updated
+deliberately for the new rule: CTA added to the caption fixture and the stub, the
+stub returns the Persian tone label instead of the Latin slug, and the version pin
+asserts the selected version per channel plus `v1.0.0` still shipping);
+`local/tests/test_ai_bridge.py` **16/16**; adjacent suites green
+(`test_phase4_fashion_trends` 52, `test_phase5_social_bundler` 85,
+`test_phase4_provider_gate` 58, `test_phase24_portability` 28,
+`test_phase7_ai_runtime_m2` 25, `m3` 20, `test_fashion_template_renderer` 17);
+commerce `npm test` **635/635** (`copy-preview.test.ts` 13/13). The B7 CLI still
+exits 0 with `provider=mock`, `network=sealed`, `persisted:false`.
+
+**B7 is untouched.** The B7 CLI, its authenticated bridge, its brief session store
+and its admin preview UI were not modified, and B7 remains complete, unchanged and
+**mock-only** (D-178). The mock caption gained a closing CTA so the canned draft
+satisfies the new guard; a mock draft is still schema-keyed and not
+product-specific.
+
+**Known limitations.** CTA and hygiene are hard divergences, so local acceptance is
+expected to be near zero until a model obeys v1.1.0 (the evaluation produced 0/10
+CTAs) — fail-closed is intended. A colour asserted without the word «رنگ» and
+outside the approved vocabulary («پیراهن سرخ») is NOT detected; the test
+`test_colour_without_the_word_rang_is_the_known_gap` pins that gap rather than
+implying coverage. No merchant-panel or storefront caller uses the hardened path.
+
+**Not in this decision.** No contract, schema or routing change · no provider
+selection (row 9 / G-4 OPEN) · no external or paid AI · no credential · no
+database or data change · no deployment or production activation (D-045/D-139) ·
+no change to B7, Phase 5 publishing, payment or SMS · no reopening of any
+completed phase.
+
+**Status:** IMPLEMENTED and VERIFIED locally/offline.

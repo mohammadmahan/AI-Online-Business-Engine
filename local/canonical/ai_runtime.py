@@ -120,7 +120,11 @@ class MockAiProvider(AiProvider):
             "rationale": "بر اساس تقویم محتوایی فصل پاییز پیشنهاد می‌شود",
         },
         "caption_proposal.v1": {
-            "caption_fa": "کت و جلیقه پاییزی جدید رسید؛ گرم، رسمی و راحت.",
+            # v1.1.0 caption hygiene: Persian only, no markup, ends with a
+            # CTA (a canned draft that violates the guard would make every
+            # mock caption Class-B).
+            "caption_fa": "کت و جلیقه پاییزی جدید رسید؛ گرم، رسمی و راحت. "
+                          "برای سفارش پیام دهید.",
             "hashtags": ["#پوشاک", "#پاییز", "#کت_جلیقه"],
             "alt_text": "مدل با کت و جلیقه پاییزی در نور طبیعی",
         },

@@ -194,6 +194,36 @@ class TestProviderGate(unittest.TestCase):
         self.assertTrue(seen[0]["url"].startswith(OLLAMA_BASE_DEFAULT))
         self.assertTrue(OLLAMA_BASE_DEFAULT.startswith("http://127.0.0.1"))
 
+    def test_ollama_sends_rendered_prompt_not_json_envelope(self):
+        """D-067 rendered prompts must reach the model as instructions.
+
+        `render_into_request` stores the rendered text in
+        `prompt_payload["prompt"]`; sending the whole payload made the
+        local model echo the brief instead of writing copy.
+        """
+        os.environ["OLLAMA_MODEL"] = "llama3.2"
+        seen = []
+
+        def transport(request_dict):
+            seen.append(request_dict)
+            return {"message": {"content": "{}"}, "model": "llama3.2",
+                    "prompt_eval_count": 1, "eval_count": 1,
+                    "done_reason": "stop"}
+
+        request = AiRequest(
+            task_type="fashion_seo_copy",
+            schema_id="seo_copy.v1",
+            prompt_payload={
+                "title": "پیراهن ابریشمی",
+                "prompt": "PROMPT-SENTINEL: write the product copy",
+                "template_id": "fashion_seo_copy",
+            },
+        )
+        OllamaProvider(transport=transport, model="llama3.2").generate(request)
+        user_content = seen[0]["messages"][1]["content"]
+        self.assertEqual(user_content, "PROMPT-SENTINEL: write the product copy")
+        self.assertNotIn('"title"', user_content)
+
 
 class TestErrorTaxonomy(unittest.TestCase):
     def test_auth_is_c(self):

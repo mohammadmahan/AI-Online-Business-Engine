@@ -312,6 +312,14 @@ class OllamaProvider(AiProvider):
         # stronger than loose JSON mode and prevents a small local model
         # from echoing the request envelope instead of the expected output.
         from canonical.ai_contracts import get_schema
+        # A rendered prompt is carried in `prompt_payload["prompt"]` by
+        # `render_into_request`. Send that instruction to the model, not the
+        # surrounding JSON envelope: small local models otherwise echo the
+        # envelope instead of following the copywriting task. Requests that do
+        # not use a template keep the legacy structured-payload behaviour.
+        prompt_text = request.prompt_payload.get("prompt")
+        if not isinstance(prompt_text, str) or not prompt_text.strip():
+            prompt_text = json.dumps(request.prompt_payload, ensure_ascii=False)
         request_dict = {
             "url": f"{self.base_url}/api/chat",
             # Internal only; the transport strips `_` fields before POSTing.
@@ -320,8 +328,7 @@ class OllamaProvider(AiProvider):
             "messages": [
                 {"role": "system", "content":
                     "You return ONLY JSON matching the requested schema."},
-                {"role": "user", "content": json.dumps(
-                    request.prompt_payload, ensure_ascii=False)},
+                {"role": "user", "content": prompt_text},
             ],
             "stream": False,
             "format": get_schema(request.schema_id),

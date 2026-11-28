@@ -119,12 +119,18 @@ def _seo_payload(**over):
 
 def _caption_payload(**over):
     payload = {
-        "caption_fa": "کت و جلیقه پاییزی جدید رسید؛ گرم و راحت.",
+        "caption_fa": "کت و جلیقه پاییزی جدید رسید؛ گرم و راحت. "
+                      "برای سفارش پیام دهید.",
         "hashtags": ["#پاییز", "#پوشاک"],
         "alt_text": "مدل با کت و جلیقه پاییزی در نور طبیعی",
     }
     payload.update(over)
     return payload
+
+
+# Persian tone labels: the caption must stay Latin-free (v1.1.0), so the
+# stub returns the label, not the slug, while the slug stays in the request.
+_TONE_FA = {"luxury": "لوکس", "casual": "خودی", "trendy": "ترند"}
 
 
 class _StubProvider(AiProvider):
@@ -145,9 +151,10 @@ class _StubProvider(AiProvider):
         tone = request.prompt_payload.get("tone", "?")
         parsed = self.payloads.get(request.schema_id) or {
             "caption_proposal.v1": {
-                "caption_fa": f"کپشن با لحن {tone} برای این محصول",
+                "caption_fa": f"کپشن با لحن {_TONE_FA.get(tone, tone)} "
+                              "برای این محصول. برای سفارش پیام دهید.",
                 "hashtags": ["#پاییز"],
-                "alt_text": f"تصویر محصول با لحن {tone}",
+                "alt_text": f"تصویر محصول با لحن {_TONE_FA.get(tone, tone)}",
             },
             "telegram_announcement.v1": {
                 "announcement_fa": f"اعلام کانال با لحن {tone}",
@@ -233,7 +240,13 @@ class TemplateParityTests(unittest.TestCase):
             t = self.registry.get(spec["template_id"])
             self.assertEqual(t["schema_id"], spec["schema_id"],
                              f"{channel}: template/schema mismatch")
-            self.assertEqual(t["version"], "v1.0.0")
+            # D-067: the selected version is the highest shipped one; a
+            # newer version is added, never an edit of a shipped one.
+            expected = "v1.1.0" if channel == "instagram_caption" \
+                else "v1.0.0"
+            self.assertEqual(t["version"], expected)
+            self.assertIn("v1.0.0", self.registry.versions(
+                spec["template_id"]))
             self.assertEqual(
                 json.loads(json.dumps(t["response_contract"], sort_keys=True)),
                 json.loads(json.dumps(AI_OUTPUT_SCHEMAS[spec["schema_id"]],
@@ -350,11 +363,12 @@ class TonePresetTests(unittest.TestCase):
             self.assertEqual(len(provider.calls), 3)
             caption = pack.channel("instagram_caption")
             self.assertEqual(caption["caption_fa"],
-                             f"کپشن با لحن {tone} برای این محصول")
+                             f"کپشن با لحن {_TONE_FA[tone]} برای این محصول. "
+                             "برای سفارش پیام دهید.")
             self.assertIn(tone, pack.channel("telegram_announcement")
                           ["announcement_fa"])
-            self.assertIn(f"لحن {tone}", pack.channel("instagram_caption")
-                          ["alt_text"])
+            self.assertIn(f"لحن {_TONE_FA[tone]}",
+                          pack.channel("instagram_caption")["alt_text"])
 
     def test_entity_key_is_tone_independent_but_idempotency_tag_is_not(self):
         a = _entity(tone="luxury")
@@ -527,6 +541,38 @@ class ChannelOutputTests(unittest.TestCase):
         self.assertEqual(rep.failure_class, "B")
         self.assertTrue(any("near-miss" in d for d in rep.divergences))
         self.assertEqual(self.queue.load_pending(), [])
+
+    def test_merchant_fabric_is_allowed_verbatim(self):
+        # D-172 §4.2: the seller's own fabric «کرپ» must not be read as
+        # a misspelling of the colour «کرم» by the shared guard.
+        rep = self._telegram(hashtags=["#کرپ"]).run(
+            _entity(), mode="dry-run")
+        self.assertTrue(rep.ok, rep.divergences)
+
+    def test_merchant_season_is_allowed_verbatim(self):
+        # SEO keywords may quote the seller's own structured season; it
+        # must not be treated as a near-miss of the colour «بژ».
+        rep = self._seo(seo_keywords=["بهار"]).run(
+            _entity(season="بهار"), mode="dry-run")
+        self.assertTrue(rep.ok, rep.divergences)
+
+    def test_note_phrase_cannot_bypass_vocabulary_guard(self):
+        # The seller's free-text note is not a structured vocabulary
+        # fact: a near-miss supplied only in notes remains Class B.
+        rep = self._seo(seo_keywords=["مشکیه"]).run(
+            _entity(notes="مشکیه"), mode="dry-run")
+        self.assertFalse(rep.ok)
+        self.assertEqual(rep.failure_class, "B")
+        self.assertTrue(any("near-miss" in d for d in rep.divergences))
+
+    def test_unstated_variant_of_allowed_fabric_is_refused(self):
+        # The exemption is exact: the brief's «کرپ» does not let the
+        # model mint «کرپی» (a near-miss of the colour «کرم»).
+        rep = self._telegram(hashtags=["#کرپی"]).run(
+            _entity(), mode="dry-run")
+        self.assertFalse(rep.ok)
+        self.assertEqual(rep.failure_class, "B")
+        self.assertTrue(any("near-miss" in d for d in rep.divergences))
 
     def test_seo_keyword_near_miss_is_class_b(self):
         rep = self._seo(seo_keywords=["مشکیه"]).run(

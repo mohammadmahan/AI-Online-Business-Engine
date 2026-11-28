@@ -59,6 +59,7 @@ from typing import Dict, List, Optional
 
 from canonical.ai_runtime import AiRequest, ModelRouter
 from canonical.ai_tasks import (AiTask, CaptionTask, TaskEntity, TaskReport,
+                                _APPROVED_COLORS_FA,
                                 check_hashtag_vocabulary)
 from canonical.ai_templates import (TemplateEngine, TemplateRegistry,
                                     render_into_request)
@@ -242,6 +243,26 @@ def _iter_strings(node, path: str = "$"):
             yield from _iter_strings(v, f"{path}[{i}]")
 
 
+def _merchant_terms(entity: TaskEntity) -> List[str]:
+    """Exact structured facts the seller supplied for this brief.
+
+    D-172 §4.2 limits the shared guard's `allow` exception to the
+    merchant's own category/season/fabric. The copy brief's structured
+    facts are `fabric_type` and `season`; title and `notes` are free text,
+    so they are deliberately not exempt: a note-only variant such as
+    «مشکیه» must still be refused as model-authored vocabulary, and a
+    note cannot be used to smuggle an unsupported claim past the guard.
+    Only exact matches are allowed.
+    """
+    facts = entity.payload or {}
+    terms: List[str] = []
+    for key in ("fabric_type", "season"):
+        value = str(facts.get(key) or "").strip()
+        if value:
+            terms.append(value)
+    return terms
+
+
 def check_invented_facts(payload: Dict, entity: TaskEntity,
                          channel: str) -> List[str]:
     """Flag price/link/discount tokens the model invented (Class B).
@@ -260,6 +281,116 @@ def check_invented_facts(payload: Dict, entity: TaskEntity,
                     "in the brief — price/link/discount are canonical "
                     "facts, never model-authored (AC-4/AC-5)")
     return div
+
+
+# --- Instagram caption hygiene (companion to fashion_instagram_caption@v1.1.0)
+#
+# D-067: the language / markup / CTA / media_ref rules are PROMPTED by the
+# v1.1.0 template and ENFORCED here, because a small local model does not
+# reliably obey a prompt. The check is deterministic, offline and Class-B
+# (divergence) like every other guard: it never repairs the output.
+
+_LATIN_RE = re.compile(r"[A-Za-z]")
+_FOREIGN_SCRIPT_RE = re.compile(
+    "[\u0370-\u03FF\u0400-\u04FF\u0530-\u058F\u0590-\u05FF"
+    "\u0900-\u097F\u0E00-\u0E7F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]")
+_MARKUP_RE = re.compile(r"<[^>\n]{1,120}>|&(?:nbsp|amp|lt|gt|quot);|```|\*\*")
+_CTA_MARKERS = ("خرید", "سفارش", "تهیه", "پیام", "دایرکت", "همین حالا",
+                "رزرو", "مشاهده", "بگیرید", "بخرید", "ببینید", "تماس")
+_MEDIA_PLACEHOLDERS = frozenset(
+    {"none", "null", "n/a", "na", "image", "img", "photo", "picture"})
+_SIZE_NUMBER_RE = re.compile(r"سایز\s*([0-9\u06F0-\u06F9]{1,4})")
+# «رنگ X» is a colour CLAIM whatever X is: the approved vocabulary covers
+# canonical colours, this catches an invented one outside that vocabulary
+# (e.g. «سرخ» for a brief that only states «شرابی»).
+_COLOUR_PHRASE_RE = re.compile(
+    r"رنگ(?:ها|های)?\s+([\u0600-\u06FF\u200c]{3,})")
+
+
+def _normalise_fa(text: str) -> str:
+    """Fold ZWNJ/whitespace so a stated fact is recognised as stated."""
+    return re.sub(r"\s+", " ", str(text).replace("\u200c", " ")).strip()
+
+
+def caption_text_problems(text: str, path: str, channel: str, *,
+                          require_cta: bool = True) -> List[str]:
+    """Language / markup / CTA problems in ONE user-visible string."""
+    clean = str(text or "")
+    div: List[str] = []
+    if _LATIN_RE.search(clean):
+        div.append(
+            f"{channel}: {path} contains Latin characters — the caption "
+            "must be Persian only (v1.1.0)")
+    if _FOREIGN_SCRIPT_RE.search(clean):
+        div.append(
+            f"{channel}: {path} contains non-Persian script (Cyrillic, "
+            "Devanagari, CJK, …) — Persian only (v1.1.0)")
+    if _MARKUP_RE.search(clean):
+        div.append(
+            f"{channel}: {path} contains HTML/markup — plain text only "
+            "(v1.1.0)")
+    if require_cta and not any(m in clean for m in _CTA_MARKERS):
+        div.append(
+            f"{channel}: {path} has no call to action — the caption must "
+            "end with a clear CTA (v1.1.0)")
+    return div
+
+
+def check_caption_hygiene(payload: Dict, entity: TaskEntity,
+                          channel: str = "instagram_caption") -> List[str]:
+    """Deterministic Instagram hygiene guard (Class B, never repaired).
+
+    Covers what the v1.1.0 prompt asks for but the model may still ignore:
+    Latin/foreign script, HTML/markup, a missing CTA, invented colour/size
+    facts (approved vocabulary the seller never stated), and a placeholder
+    `media_ref` (`None`/`IMAGE`).
+    """
+    payload = payload or {}
+    caption = str(payload.get("caption_fa") or "")
+    alt_text = str(payload.get("alt_text") or "")
+    hashtags = [str(t) for t in (payload.get("hashtags") or [])]
+    div: List[str] = []
+    div += caption_text_problems(caption, "caption_fa", channel)
+    div += caption_text_problems(alt_text, "alt_text", channel,
+                                 require_cta=False)
+    for index, tag in enumerate(hashtags):
+        div += caption_text_problems(tag, f"hashtags[{index}]", channel,
+                                     require_cta=False)
+
+    # Invented product facts: an APPROVED colour the seller never stated.
+    # Quoting the brief is allowed (D-172 §4.2, same rule as
+    # check_invented_facts); the vocabulary itself is the shared one.
+    source = _normalise_fa(json.dumps(entity.payload or {},
+                                      ensure_ascii=False))
+    written = _normalise_fa(" ".join([caption, alt_text, " ".join(hashtags)]))
+    for colour in sorted(_APPROVED_COLORS_FA):
+        if len(colour) >= 2 and colour in written and colour not in source:
+            div.append(
+                f"{channel}: the caption introduces the colour {colour!r} "
+                "which is not in the brief — colours are seller facts, "
+                "never model-authored (AC-4/AC-5, v1.1.0)")
+    for match in _COLOUR_PHRASE_RE.finditer(written):
+        claimed = _normalise_fa(match.group(1))
+        if claimed and claimed not in source:
+            div.append(
+                f"{channel}: the caption introduces the colour {claimed!r} "
+                "which is not in the brief — colours are seller facts, "
+                "never model-authored (AC-4/AC-5, v1.1.0)")
+
+    for match in _SIZE_NUMBER_RE.finditer(written):
+        size = match.group(1)
+        if size not in source:
+            div.append(
+                f"{channel}: the caption introduces the size {size!r} "
+                "which is not in the brief — sizes are seller facts, "
+                "never model-authored (AC-4/AC-5, v1.1.0)")
+
+    media = str(payload.get("media_ref") or "").strip().lower()
+    if media in _MEDIA_PLACEHOLDERS:
+        div.append(
+            f"{channel}: media_ref is the placeholder {media!r} — leave it "
+            "empty or omit it (v1.1.0)")
+    return list(dict.fromkeys(div))
 
 
 def telegram_render(announcement: str, hashtags: List[str],
@@ -326,13 +457,15 @@ class _FashionChannelTask(AiTask):
 
     # -- shared divergence ----------------------------------------------------
 
-    def _vocabulary_divergence(self, payload: Dict) -> List[str]:
-        return check_hashtag_vocabulary(payload.get("hashtags") or [],
-                                        channel=self.channel)
+    def _vocabulary_divergence(self, payload: Dict,
+                               entity: TaskEntity) -> List[str]:
+        return check_hashtag_vocabulary(
+            payload.get("hashtags") or [], channel=self.channel,
+            allow=_merchant_terms(entity))
 
     def _check_divergence(self, proposal, entity: TaskEntity) -> List[str]:
         payload = proposal.payload or {}
-        div = self._vocabulary_divergence(payload)
+        div = self._vocabulary_divergence(payload, entity)
         div += check_invented_facts(payload, entity, self.channel)
         return div
 
@@ -356,6 +489,13 @@ class FashionInstagramCaptionTask(_FashionChannelTask, CaptionTask):
         _FashionChannelTask.__init__(self, router, lifecycle=lifecycle,
                                      template_engine=template_engine)
         self.product_attrs = dict(product_attrs or {})
+
+    def _check_divergence(self, proposal, entity: TaskEntity) -> List[str]:
+        # v1.1.0: the shared guards PLUS the caption hygiene rules.
+        div = super()._check_divergence(proposal, entity)
+        div += check_caption_hygiene(proposal.payload or {}, entity,
+                                     self.channel)
+        return div
 
 
 class FashionTelegramTask(_FashionChannelTask):
@@ -389,12 +529,13 @@ class FashionSeoTask(_FashionChannelTask):
     schema_id = CHANNELS["seo_copy"]["schema_id"]
     template_id = CHANNELS["seo_copy"]["template_id"]
 
-    def _vocabulary_divergence(self, payload: Dict) -> List[str]:
+    def _vocabulary_divergence(self, payload: Dict,
+                               entity: TaskEntity) -> List[str]:
         # SEO keywords are hashtag-shaped identifiers of the same
         # human-owned vocabulary — same rule, no fork.
-        return check_hashtag_vocabulary(payload.get("seo_keywords") or [],
-                                        channel=self.channel,
-                                        noun="keyword")
+        return check_hashtag_vocabulary(
+            payload.get("seo_keywords") or [], channel=self.channel,
+            noun="keyword", allow=_merchant_terms(entity))
 
 
 _TASK_CLASSES = {
@@ -511,6 +652,8 @@ __all__ = [
     "FashionTelegramTask",
     "TONE_PRESETS",
     "TonePreset",
+    "caption_text_problems",
+    "check_caption_hygiene",
     "check_invented_facts",
     "default_template_engine",
     "telegram_render",

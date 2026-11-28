@@ -5752,3 +5752,162 @@ generated ≥8 value stored only in the gitignored operator file
   credential work was performed.
 - **Still open:** D-177 Phase 2A awaits owner visual review (no approval claimed);
   G-4 / decision 9 remains the owner's AI-provider decision.
+
+---
+
+## B7 — Local copy-preview pipeline (Steps 1–3) — **COMPLETE (local/offline), 2026-11-28**
+
+> **Status:** IMPLEMENTED and VERIFIED locally/offline; **UNCOMMITTED** (nothing
+> staged, committed or pushed). Appendix record: **D-178**.
+>
+> **Scope discipline:** B7 was not previously registered in this file; that gap
+> was reported before the work and is recorded here after the fact. This entry is
+> append-only and **does not reopen, re-scope or change any completed phase**
+> (Phase 1–27, D-172 Phase 6, D-173 G0, LSE, MCS, SF-UI phases, D-176, D-177).
+
+- [x] **B7 Step 1 — local dry-run copy-preview CLI.**
+      `local/scripts/fashion_copy_preview.py` reads product-attribute briefs on
+      stdin (single object, JSON array or NDJSON) and generates the three
+      approved channels — Website/SEO (`seo_copy.v1`), Instagram
+      (`caption_proposal.v1`) and Telegram (`telegram_announcement.v1`) — through
+      `FashionCopywritingEngine` on the deterministic `MockAiProvider` with
+      `MOCK_ROUTING_POLICY`, printing ONE JSON document. The process seals sockets
+      (no network), imports no database/credential/shell path, writes nothing to
+      disk, and exits 0 (ok), 1 (generation/contract failure, stderr description)
+      or 2 (input/usage error). Verified with the focused suite
+      `local/tests/test_phase4_fashion_copy.py` (**52/52 pass**) and against three
+      briefs: `مانتو پاییزی`, `شلوار جین`, `پیراهن نخی`.
+- [x] **B7 Step 2 — authenticated admin bridge.**
+      `commerce/src/server/ai/copy-preview.ts` spawns that CLI with a **fixed
+      absolute script path** and argv only (`shell: false`) under a minimal,
+      secret-free environment; `copy-brief-session.ts` holds the current brief
+      server-side for the verified operator; `server/actions/copy-preview.ts` is a
+      **parameterless** `'use server'` action that re-checks `getAdminSession()`
+      and reads the brief from the session, never from the request. Limits: 20 s
+      timeout, 256 KiB stdout, 8 KiB stderr, SIGKILL on breach, then an
+      independent re-check of the document (mock-only, `network: sealed`,
+      `mode: dry-run`, `persisted: false`, exactly three contract-valid channels).
+      No repository or database import exists in the bridge. Tests
+      `commerce/src/server/ai/copy-preview.test.ts` (**13/13 pass**), including one
+      run against the real CLI subprocess.
+- [x] **B7 Step 3 — admin preview UI.**
+      The product edit page renders `CopyPreviewPanel` (from
+      `components/admin/product-edit-form.tsx`) **outside** its `<form>`: separate
+      sections for Website/SEO, Instagram and Telegram; **11 copy buttons**, one
+      per generated text field; exactly **one** «استفاده در فرم محصول» button, for
+      `seo_copy.web_copy_fa` → the form's `descriptionRaw`, which writes React
+      form state only on a direct click and focuses the raw textarea. Explicit
+      Persian states for loading, success, timeout, missing brief, invalid output
+      and unauthorized access; repeated clicks blocked while running (`disabled`,
+      `aria-busy`, in-flight ref, reducer no-op). The panel contains no `<form>`
+      and no submit control. Tests
+      `commerce/src/components/admin/copy-preview-panel.test.ts` (**14/14 pass**):
+      each channel's rendering, copy buttons, transfer into form state, no
+      automatic update, no automatic save/submit, error states, repeat protection.
+- [x] **Verification (2026-11-28).** Step 1 **52/52**; Step 2 **13/13**; Step 3
+      **14/14**; `npm run test:build` exit 0; focused `eslint` exit 0 on every
+      touched file. Browser flow verified end-to-end on a disposable loopback
+      PostgreSQL + throwaway app copy (your `commerce-dev-*` stack untouched):
+      3 sections, 11 copy buttons, 1 apply button, clipboard text exact, the form
+      textarea filled **only after** the click, no save banner, and
+      `md5(description_raw)` identical before and after.
+
+**Restrictions recorded and preserved (no exception taken in any step):**
+
+- Mock provider only.
+- No external or paid AI.
+- No production deployment.
+- No automatic save or publish.
+- No database persistence from preview.
+- No payment or SMS changes.
+- No Docker-to-host Ollama connection.
+- The existing product form remains the source of truth.
+- B7 does not reopen completed phases.
+
+**Known limitations:**
+
+- Mock drafts are canned (keyed by schema, not by brief) and therefore **not
+  product-specific**.
+- Brief session storage is **in-memory** per process with a **30-minute TTL**;
+  after expiry or restart the action answers `NO_BRIEF` (never a guessed brief).
+- **Only SEO body text** (`seo_copy.web_copy_fa`) maps to an existing product
+  form field (`descriptionRaw`); meta description, Instagram caption/alt/hashtags
+  and Telegram announcement/CTA/hashtags are copy-only.
+- The bridge uses a **machine-specific absolute script path**
+  (`/Users/sh/Documents/AI-Online-Business-Engine/local/scripts/fashion_copy_preview.py`);
+  moving the repository requires editing that constant.
+- The **existing unrelated typecheck error** in
+  `commerce/src/app/admin/layout.tsx` (Next typed-route `LinkProps` for
+  `/admin/assistant`) **remains unresolved**; B7 did not touch that file, and the
+  B7 files themselves typecheck clean. `npm run typecheck` therefore still exits
+  non-zero for that pre-existing reason.
+
+**Next step:** no further B7 or local build step is authorized by this entry.
+Production activation stays owner-gated (D-045/D-139); the roadmap's next open
+items are B2/B4/B6 and remain owner-gated.
+
+## P4.1 — Instagram copy-quality hardening (template v1.1.0 + hygiene guard) — **COMPLETE (local/offline), 2026-11-28**
+
+> **Status:** IMPLEMENTED and VERIFIED locally/offline. Appendix record: **D-179**.
+>
+> **Scope discipline:** append-only (`PROJECT_RULES.md` §2.1). This entry does not
+> reopen, re-scope or change any completed phase, and **B7 remains complete,
+> unchanged and mock-only** (D-178): the B7 CLI, its bridge, its session store and
+> its admin preview UI were not modified, and its isolation contract
+> (`mock` provider, sealed network, `dry-run`, `persisted:false`) is unchanged.
+
+- [x] **New immutable template `local/templates/fashion_instagram_caption/v1.1.0.json`.**
+      A NEW version rather than an edit (D-067: a shipped version is immutable;
+      `TemplateRegistry.get()` deterministically selects the highest shipped
+      semver, so no activation code changed). `v1.0.0` is still shipped and
+      byte-identical. The prompt keeps the tone contract
+      (`کد لحن: {tone} — {tone_label}`, `راهنمای لحن: {tone_guidance}`) and adds:
+      Persian-only output (no Latin/Cyrillic), no HTML/markdown, at most two
+      lines, facts restricted to title/fabric/season/seller notes, a required
+      closing CTA, approved-vocabulary hashtags only, and an empty `media_ref`
+      (no `None`/`IMAGE` placeholders). `response_contract` is byte-equal to
+      `caption_proposal.v1` — **no contract, schema or routing change**.
+- [x] **Caption hygiene guard in `local/canonical/fashion_copy.py`.**
+      `caption_text_problems()` + `check_caption_hygiene()` are deterministic,
+      offline, and **Class B (divergence), never repair** (D-052): Latin/foreign
+      script (Cyrillic, Devanagari, CJK), HTML/markup, a missing call to action,
+      an invented colour (approved vocabulary **or** a `رنگ X` claim absent from
+      the brief), an invented numeric size, and a placeholder `media_ref`.
+      Wired into `FashionInstagramCaptionTask._check_divergence` **only** — the
+      Telegram and SEO channels keep their own guards unchanged.
+- [x] **Local evaluation model `qwen2.5:7b` selected through `OLLAMA_MODEL`.**
+      The model is chosen at the loopback factory
+      (`resolve_ollama_settings` → `build_default_ai_router`), so switching it
+      needed **no code change**; `OLLAMA_BASE_URL` stayed
+      `http://127.0.0.1:11434` (non-loopback hosts are refused). The repository
+      hard-codes no model name: `llama3.2` (baseline) and `qwen2.5:7b` (stronger
+      comparison) were both run in dry-run mode through the same engine path.
+      Dry-run only — no persistence, no external or paid AI, zero cost.
+- [x] **Verification (2026-11-28).** `local/tests/test_ai_guard_v1_1_0.py`
+      **22/22**; `local/tests/test_phase4_fashion_copy.py` **52/52**;
+      `local/tests/test_ai_bridge.py` **16/16**; adjacent suites
+      `test_phase4_fashion_trends` 52/52, `test_phase5_social_bundler` 85/85,
+      `test_phase4_provider_gate` 58/58, `test_phase24_portability` 28/28,
+      `test_phase7_ai_runtime_m2` 25/25, `m3` 20/20,
+      `test_fashion_template_renderer` 17/17; commerce
+      `copy-preview.test.ts` **13/13** (`npm run test:build` exit 0); the B7 CLI
+      `local/scripts/fashion_copy_preview.py` still exits 0 with
+      `provider=mock`, `network=sealed`, `persisted:false`.
+
+**Known limitations (stated, not implied done):**
+
+- CTA and hygiene are **hard divergences**: with the current local models the
+  acceptance rate is expected to be near zero until the model obeys v1.1.0
+  (the 10-brief evaluation produced 0/10 captions with a CTA). Fail-closed is
+  the intended behaviour, not a regression.
+- A colour asserted **without** the word «رنگ» and outside the approved
+  vocabulary (e.g. «پیراهن سرخ») is not detected;
+  `test_colour_without_the_word_rang_is_the_known_gap` pins that gap.
+- No live-model or provider selection is made or implied: register row 9
+  (AI provider) and G-4 remain **OPEN**; the local model name is environment
+  configuration, not an approved provider choice.
+- No merchant-panel or storefront caller of the hardened path; publishing stays
+  Phase 5 and owner-gated (D-045/D-139).
+
+**Next step:** no further Phase 4 §4.1 step is authorized by this entry; B2/B4/B6
+remain owner-gated, and production activation stays the owner's act.
