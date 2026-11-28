@@ -10,6 +10,7 @@ import {
   type MerchantProductStatus,
 } from '@/lib/product-status';
 import { updateProductAction } from '@/server/actions/products';
+import { CopyPreviewPanel } from '@/components/admin/copy-preview-panel';
 import { Banner, Card, CardHeader, Field, buttonClass, inputClass } from '@/components/ui/primitives';
 
 /**
@@ -393,6 +394,23 @@ export function ProductEditForm({
           </div>
         </form>
       </Card>
+
+      {/*
+        B7 Step 3 — preview content is written into THIS form's state only when
+        the merchant clicks «استفاده در فرم محصول». The panel sits outside the
+        <form>, so its buttons cannot submit or save anything.
+      */}
+      <CopyPreviewPanel
+        productTitle={product.title}
+        onUseDescription={(text) => {
+          setDescriptionRaw(text);
+          resetOnEdit();
+          const field = typeof document === 'undefined' ? null : document.getElementById('edit-raw');
+          if (field instanceof HTMLTextAreaElement) {
+            field.focus();
+          }
+        }}
+      />
     </div>
   );
 }

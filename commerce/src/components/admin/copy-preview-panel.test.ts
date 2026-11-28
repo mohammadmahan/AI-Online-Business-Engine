@@ -1,0 +1,305 @@
+import assert from 'node:assert/strict';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, it } from 'node:test';
+
+import {
+  INITIAL_PANEL_STATE,
+  applyDraftToForm,
+  applyTargetFor,
+  copyText,
+  failureView,
+  panelReducer,
+  sectionsFor,
+  type PanelState,
+} from '@/components/admin/copy-preview-model';
+import { CopyPreviewView } from '@/components/admin/copy-preview-panel';
+import type { CopyPreviewSuccess } from '@/components/admin/copy-preview-model';
+import type { CopyPreviewFailureCode } from '@/server/ai/copy-preview';
+
+/**
+ * B7 Step 3 — merchant copy-preview UI.
+ *
+ * The view is pure and rendered with `react-dom/server`, so channel sections,
+ * per-field copy buttons, the single transfer button and every error state are
+ * asserted against real markup without adding a test dependency. Interaction
+ * rules (repeat guard, apply-on-click only) are asserted on the exported reducer
+ * and helper, which are the only paths the component uses.
+ */
+
+const RESULT: CopyPreviewSuccess = {
+  ok: true,
+  mode: 'dry-run',
+  persisted: false,
+  brief: {
+    productId: 'p-1',
+    title: 'مانتو پاییزی',
+    fabricType: 'کرپ',
+    season: 'پاییز',
+    notes: '',
+    tone: 'luxury',
+  },
+  verification: {
+    provider: 'mock',
+    model: 'mock-1',
+    routingPolicy: 'mock-only',
+    network: 'sealed',
+    database: 'not-connected',
+    writes: 'none',
+  },
+  channels: {
+    instagram_caption: {
+      taskType: 'generate_caption',
+      schemaId: 'caption_proposal.v1',
+      templateId: 'fashion_instagram_caption',
+      schemaValid: true,
+      provider: 'mock',
+      model: 'mock-1',
+      draft: { caption_fa: 'کپشن آزمایشی', hashtags: ['#پاییز', '#پوشاک'], alt_text: 'تصویر آزمایشی' },
+    },
+    telegram_announcement: {
+      taskType: 'fashion_telegram_announcement',
+      schemaId: 'telegram_announcement.v1',
+      templateId: 'fashion_telegram_announcement',
+      schemaValid: true,
+      provider: 'mock',
+      model: 'mock-1',
+      draft: { announcement_fa: 'اطلاعیهٔ آزمایشی', hashtags: ['#پاییز'], cta_fa: 'پیام دهید' },
+      renderedText: 'اطلاعیهٔ آزمایشی\n\n#پاییز',
+      renderedChars: 24,
+      channelCap: 4096,
+    },
+    seo_copy: {
+      taskType: 'fashion_seo_copy',
+      schemaId: 'seo_copy.v1',
+      templateId: 'fashion_seo_copy',
+      schemaValid: true,
+      provider: 'mock',
+      model: 'mock-1',
+      draft: {
+        meta_description_fa: 'متای آزمایشی',
+        web_copy_fa: 'متن صفحهٔ آزمایشی',
+        seo_keywords: ['مانتو', 'کرپ'],
+        rationale: 'دلیل آزمایشی',
+      },
+      metaDescriptionChars: 12,
+    },
+  },
+};
+
+const READY: PanelState = { kind: 'ready', result: RESULT, copied: null, copyError: null, applied: null };
+
+function render(state: PanelState): string {
+  return renderToStaticMarkup(
+    createElement(CopyPreviewView, {
+      productTitle: 'مانتو پاییزی',
+      state,
+      onPreview: () => undefined,
+      onCopy: () => undefined,
+      onApply: () => undefined,
+    }),
+  );
+}
+
+function count(markup: string, pattern: RegExp): number {
+  return (markup.match(pattern) ?? []).length;
+}
+
+describe('copy preview — channel sections', () => {
+  it('produces three separate sections in reading order', () => {
+    const sections = sectionsFor(RESULT);
+    assert.deepEqual(
+      sections.map((section) => section.id),
+      ['seo_copy', 'instagram_caption', 'telegram_announcement'],
+    );
+    assert.deepEqual(
+      sections.map((section) => section.title),
+      ['متن سایت (سئو)', 'کپشن اینستاگرام', 'اطلاعیهٔ تلگرام'],
+    );
+    assert.deepEqual(
+      sections.map((section) => section.schemaId),
+      ['seo_copy.v1', 'caption_proposal.v1', 'telegram_announcement.v1'],
+    );
+  });
+
+  it('renders each channel with its own values and heading', () => {
+    const markup = render(READY);
+    assert.ok(markup.includes('data-channel="seo_copy"'));
+    assert.ok(markup.includes('data-channel="instagram_caption"'));
+    assert.ok(markup.includes('data-channel="telegram_announcement"'));
+    assert.ok(markup.includes('متن سایت (سئو)'));
+    assert.ok(markup.includes('کپشن اینستاگرام'));
+    assert.ok(markup.includes('اطلاعیهٔ تلگرام'));
+    assert.ok(markup.includes('متن صفحهٔ آزمایشی'));
+    assert.ok(markup.includes('کپشن آزمایشی'));
+    assert.ok(markup.includes('اطلاعیهٔ آزمایشی'));
+    assert.ok(markup.includes('متای آزمایشی'));
+  });
+
+  it('drops an empty optional field instead of rendering a blank copy target', () => {
+    const withoutCta = sectionsFor({
+      ...RESULT,
+      channels: {
+        ...RESULT.channels,
+        telegram_announcement: {
+          ...RESULT.channels.telegram_announcement,
+          draft: { announcement_fa: 'اطلاعیه', hashtags: [], cta_fa: '' },
+          renderedText: '',
+        },
+      },
+    });
+    const telegram = withoutCta[2];
+    assert.deepEqual(
+      telegram?.fields.map((field) => field.id),
+      ['telegram_announcement.announcement_fa'],
+    );
+  });
+});
+
+describe('copy preview — copy buttons', () => {
+  it('renders one copy button per generated text field', () => {
+    const markup = render(READY);
+    const fields = sectionsFor(RESULT).flatMap((section) => section.fields);
+    assert.equal(count(markup, /data-copy-field=/g), fields.length);
+    for (const field of fields) {
+      assert.ok(markup.includes(`data-copy-field="${field.id}"`), field.id);
+    }
+    assert.equal(count(markup, /<button[^>]*type="button"/g), count(markup, /<button /g));
+  });
+
+  it('reports copy success and failure per field', () => {
+    const copied = render({ ...READY, copied: 'seo_copy.web_copy_fa' });
+    assert.ok(copied.includes('کپی شد'));
+    const failed = render({ ...READY, copyError: 'instagram_caption.caption_fa' });
+    assert.ok(failed.includes('کپی نشد'));
+  });
+
+  it('copyText writes the exact field text and never throws', async () => {
+    const written: string[] = [];
+    const clipboard = {
+      writeText: async (text: string) => {
+        written.push(text);
+      },
+    };
+    assert.equal(await copyText('کپشن آزمایشی', clipboard), true);
+    assert.deepEqual(written, ['کپشن آزمایشی']);
+    assert.equal(await copyText('', clipboard), false);
+    assert.equal(await copyText('x', { writeText: async () => Promise.reject(new Error('denied')) }), false);
+    assert.equal(await copyText('x', null), false);
+  });
+});
+
+describe('copy preview — transfer into the product form', () => {
+  it('offers «استفاده در فرم محصول» only for the supported SEO body field', () => {
+    const markup = render(READY);
+    assert.equal(count(markup, /data-apply-field=/g), 1);
+    assert.ok(markup.includes('data-apply-field="seo_copy.web_copy_fa"'));
+    assert.ok(markup.includes('استفاده در فرم محصول'));
+    assert.equal(applyTargetFor('seo_copy.web_copy_fa'), 'descriptionRaw');
+    for (const fieldId of [
+      'seo_copy.meta_description_fa',
+      'seo_copy.seo_keywords',
+      'seo_copy.rationale',
+      'instagram_caption.caption_fa',
+      'instagram_caption.alt_text',
+      'instagram_caption.hashtags',
+      'telegram_announcement.announcement_fa',
+      'telegram_announcement.cta_fa',
+      'telegram_announcement.hashtags',
+      'telegram_announcement.rendered_text',
+    ]) {
+      assert.equal(applyTargetFor(fieldId), null, fieldId);
+    }
+  });
+
+  it('writes form state only when the click handler is invoked', () => {
+    const applied: string[] = [];
+    const apply = (text: string) => {
+      applied.push(text);
+    };
+
+    // Generation alone transfers nothing: the reducer cannot apply.
+    const ready = panelReducer(panelReducer(INITIAL_PANEL_STATE, { type: 'preview' }), {
+      type: 'success',
+      result: RESULT,
+    });
+    assert.equal(ready.kind, 'ready');
+    assert.deepEqual(applied, []);
+
+    assert.equal(applyDraftToForm('instagram_caption.caption_fa', 'کپشن آزمایشی', apply), false);
+    assert.equal(applyDraftToForm('seo_copy.meta_description_fa', 'متای آزمایشی', apply), false);
+    assert.deepEqual(applied, []);
+
+    assert.equal(applyDraftToForm('seo_copy.web_copy_fa', 'متن صفحهٔ آزمایشی', apply), true);
+    assert.deepEqual(applied, ['متن صفحهٔ آزمایشی']);
+  });
+
+  it('refuses an empty body and marks the applied field', () => {
+    const applied: string[] = [];
+    assert.equal(applyDraftToForm('seo_copy.web_copy_fa', '   ', (text) => applied.push(text)), false);
+    assert.deepEqual(applied, []);
+    const state = panelReducer(READY, { type: 'applied', fieldId: 'seo_copy.web_copy_fa' });
+    assert.equal(state.kind === 'ready' ? state.applied : null, 'seo_copy.web_copy_fa');
+    assert.ok(render(state).includes('در فرم قرار گرفت'));
+  });
+});
+
+describe('copy preview — no automatic save or submit', () => {
+  it('renders no form and no submit control of its own', () => {
+    const markup = render(READY);
+    assert.equal(count(markup, /<form/g), 0);
+    assert.equal(count(markup, /type="submit"/g), 0);
+    assert.ok(!markup.includes('ذخیرهٔ تغییرات'));
+  });
+
+  it('states explicitly that applying only fills the form', () => {
+    const markup = render(READY);
+    assert.ok(markup.includes('ذخیره، انتشار یا ارسال خودکار انجام نمی‌شود'));
+    assert.ok(markup.includes('در پایگاه داده نوشته شد'));
+  });
+});
+
+describe('copy preview — loading, repeat protection and errors', () => {
+  it('disables the preview button and shows the Persian loading state', () => {
+    const markup = render({ kind: 'busy' });
+    assert.ok(markup.includes('data-state="busy"'));
+    assert.ok(markup.includes('disabled=""'));
+    assert.ok(markup.includes('در حال ساخت پیش‌نمایش…'));
+    assert.ok(markup.includes('در حال ساخت پیش‌نمایش؛ لطفاً صبر کنید…'));
+  });
+
+  it('ignores repeated preview actions while a request is running', () => {
+    const busy = panelReducer(INITIAL_PANEL_STATE, { type: 'preview' });
+    assert.equal(busy.kind, 'busy');
+    const again = panelReducer(busy, { type: 'preview' });
+    assert.equal(again, busy);
+    const lateSuccess = panelReducer(again, { type: 'success', result: RESULT });
+    assert.equal(lateSuccess.kind, 'ready');
+    assert.equal(panelReducer(INITIAL_PANEL_STATE, { type: 'success', result: RESULT }).kind, 'idle');
+  });
+
+  it('shows a Persian state for every failure code', () => {
+    const codes: CopyPreviewFailureCode[] = [
+      'UNAUTHORIZED',
+      'NO_BRIEF',
+      'PREVIEW_TIMEOUT',
+      'PREVIEW_INVALID_OUTPUT',
+      'PREVIEW_TOO_LARGE',
+      'PREVIEW_UNAVAILABLE',
+      'PREVIEW_FAILED',
+    ];
+    for (const code of codes) {
+      const view = failureView(code, 'SERVER_DETAIL');
+      assert.ok(view.title.length > 0, code);
+      assert.ok(view.message.length > 0, code);
+      const markup = render({ kind: 'error', code, message: 'SERVER_DETAIL' });
+      assert.ok(markup.includes(`data-error-code="${code}"`), code);
+      assert.ok(markup.includes(view.title), code);
+      assert.equal(count(markup, /data-copy-field=/g), 0, code);
+      assert.equal(count(markup, /data-apply-field=/g), 0, code);
+    }
+    assert.ok(render({ kind: 'error', code: 'UNAUTHORIZED', message: '' }).includes('نشست مدیر معتبر نیست'));
+    assert.ok(failureView('PREVIEW_FAILED', 'پل محلی کپی رد کرد').message.includes('پل محلی کپی رد کرد'));
+    assert.ok(failureView('PREVIEW_FAILED', '   ').message.includes('ناموفق'));
+  });
+});

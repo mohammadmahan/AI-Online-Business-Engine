@@ -1,0 +1,276 @@
+'use client';
+
+import { useReducer, useRef } from 'react';
+
+import { Banner, Card, CardHeader, buttonClass } from '@/components/ui/primitives';
+import { generateCopyPreviewAction } from '@/server/actions/copy-preview';
+import type { CopyPreviewResult } from '@/server/ai/copy-preview';
+import {
+  INITIAL_PANEL_STATE,
+  applyDraftToForm,
+  applyTargetFor,
+  copyText,
+  failureView,
+  panelReducer,
+  sectionsFor,
+  type PanelState,
+} from '@/components/admin/copy-preview-model';
+
+/**
+ * B7 Step 3 — the merchant copy-preview surface on the product edit page.
+ *
+ * Security and authority properties (unchanged from Step 2):
+ *  - the action takes NO arguments and reads the brief from the server session;
+ *  - the bridge stays mock-only, dry-run, network-sealed, timeout/output-capped;
+ *  - nothing here writes to the database, publishes, or submits the form.
+ *
+ * UI properties:
+ *  - three separate sections (website/SEO, Instagram, Telegram);
+ *  - every generated text field has its own copy button;
+ *  - `Use in product form` exists ONLY for `seo_copy.web_copy_fa`, the single
+ *    generated field with a matching editable input (`descriptionRaw`), and it
+ *    writes that input's React state on a direct click — never on render.
+ */
+
+const COPY_LABEL = 'کپی';
+const COPIED_LABEL = 'کپی شد';
+const COPY_FAILED_LABEL = 'کپی نشد';
+
+export interface CopyPreviewViewProps {
+  productTitle: string;
+  state: PanelState;
+  onPreview: () => void;
+  onCopy: (fieldId: string, value: string) => void;
+  onApply: (fieldId: string, value: string) => void;
+}
+
+function FieldRow({
+  field,
+  state,
+  onCopy,
+  onApply,
+}: {
+  field: { id: string; label: string; value: string };
+  state: PanelState;
+  onCopy: CopyPreviewViewProps['onCopy'];
+  onApply: CopyPreviewViewProps['onApply'];
+}) {
+  const copied = state.kind === 'ready' && state.copied === field.id;
+  const copyFailed = state.kind === 'ready' && state.copyError === field.id;
+  const applied = state.kind === 'ready' && state.applied === field.id;
+  const canApply = applyTargetFor(field.id) !== null;
+
+  return (
+    <div className="grid gap-1 border-t border-edge pt-2 first:border-t-0 first:pt-0" data-field={field.id}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-cp-caption font-semibold text-ink-muted">{field.label}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={buttonClass.neutral}
+            data-copy-field={field.id}
+            onClick={() => onCopy(field.id, field.value)}
+            aria-label={`کپی ${field.label}`}
+          >
+            {copied ? COPIED_LABEL : copyFailed ? COPY_FAILED_LABEL : COPY_LABEL}
+          </button>
+          {canApply ? (
+            <button
+              type="button"
+              className={buttonClass.primary}
+              data-apply-field={field.id}
+              onClick={() => onApply(field.id, field.value)}
+            >
+              {applied ? 'در فرم قرار گرفت' : 'استفاده در فرم محصول'}
+            </button>
+          ) : null}
+        </div>
+      </div>
+      <p
+        className="whitespace-pre-wrap text-cp-body text-ink"
+        data-copy-value={field.id}
+      >
+        {field.value}
+      </p>
+      {canApply ? (
+        <p className="text-cp-caption text-ink-muted">
+          فقط فیلد «توضیح خام» را در فرم پر می‌کند؛ ذخیره، انتشار یا ارسال خودکار انجام نمی‌شود.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Pure presentation surface (no hooks): renderable in tests without a DOM. */
+export function CopyPreviewView({ productTitle, state, onPreview, onCopy, onApply }: CopyPreviewViewProps) {
+  const busy = state.kind === 'busy';
+  const sections = state.kind === 'ready' ? sectionsFor(state.result) : [];
+
+  return (
+    <Card>
+      <CardHeader
+        title="پیش‌نمایش کپی محصول (B7)"
+        description="سه کانال از بریف همین محصول در نشست ساخته می‌شود؛ فقط خواندنی، بدون ذخیره یا انتشار."
+      />
+      <div className="grid gap-3 p-4" data-testid="copy-preview" data-state={state.kind}>
+        <p className="text-cp-caption text-ink-muted">
+          بریف نشست: <span className="font-semibold text-ink">{productTitle}</span> — ورودی‌ای از این فرم
+          پذیرفته نمی‌شود.
+        </p>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            className={buttonClass.primary}
+            onClick={onPreview}
+            disabled={busy}
+            aria-busy={busy}
+            data-preview-button
+          >
+            {busy ? 'در حال ساخت پیش‌نمایش…' : 'ساخت پیش‌نمایش سه کانال'}
+          </button>
+          {state.kind === 'ready' ? (
+            <span className="rounded-full bg-surface-muted px-3 py-1 text-cp-caption font-semibold text-ink">
+              پل تأیید شد · mock · شبکه بسته · بدون نوشتن
+            </span>
+          ) : null}
+          {busy ? (
+            <span className="text-cp-caption text-ink-muted" role="status" data-loading>
+              در حال ساخت پیش‌نمایش؛ لطفاً صبر کنید…
+            </span>
+          ) : null}
+        </div>
+
+        {state.kind === 'idle' ? (
+          <p className="text-cp-body text-ink-muted">هنوز پیش‌نمایشی ساخته نشده است.</p>
+        ) : null}
+
+        {state.kind === 'error'
+          ? (() => {
+              const view = failureView(state.code, state.message);
+              return (
+                <Banner tone={view.tone} title={view.title}>
+                  <span className="cp-code" data-error-code={state.code}>
+                    {state.code}
+                  </span>{' '}
+                  — {view.message}
+                </Banner>
+              );
+            })()
+          : null}
+
+        {state.kind === 'ready' ? (
+          <>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-cp-caption text-ink-muted sm:grid-cols-3">
+              <div>
+                مدل: <span className="cp-code">{state.result.verification.model}</span>
+              </div>
+              <div>
+                سیاست مسیر: <span className="cp-code">{state.result.verification.routingPolicy}</span>
+              </div>
+              <div>
+                شبکه: <span className="cp-code">{state.result.verification.network}</span>
+              </div>
+              <div>
+                پایگاه داده: <span className="cp-code">{state.result.verification.database}</span>
+              </div>
+              <div>
+                نوشتن: <span className="cp-code">{state.result.verification.writes}</span>
+              </div>
+              <div>
+                حالت: <span className="cp-code">{state.result.mode}</span>
+              </div>
+            </dl>
+
+            {sections.map((section) => (
+              <section
+                key={section.id}
+                className="grid gap-2 rounded-[--radius-cp] border border-edge p-3"
+                data-channel={section.id}
+              >
+                <header className="flex flex-wrap items-baseline gap-2">
+                  <h4 className="text-cp-label font-semibold text-ink">{section.title}</h4>
+                  <span className="cp-code text-cp-caption text-ink-muted">{section.schemaId}</span>
+                  <span className="text-cp-caption text-ink-muted">قرارداد: معتبر</span>
+                </header>
+                {section.fields.map((field) => (
+                  <FieldRow
+                    key={field.id}
+                    field={field}
+                    state={state}
+                    onCopy={onCopy}
+                    onApply={onApply}
+                  />
+                ))}
+              </section>
+            ))}
+
+            <p className="text-cp-caption text-ink-muted">
+              خروجی فقط برای بازبینی انسانی است؛ نه در پایگاه داده نوشته شد و نه به‌صورت خودکار ذخیره یا
+              منتشر می‌شود.
+            </p>
+          </>
+        ) : null}
+      </div>
+    </Card>
+  );
+}
+
+export function CopyPreviewPanel({
+  productTitle,
+  onUseDescription,
+}: {
+  productTitle: string;
+  /** Writes the PRODUCT FORM's own state; never the database. */
+  onUseDescription: (text: string) => void;
+}) {
+  const [state, dispatch] = useReducer(panelReducer, INITIAL_PANEL_STATE);
+  const inFlight = useRef(false);
+
+  async function preview() {
+    if (inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
+    dispatch({ type: 'preview' });
+    let result: CopyPreviewResult;
+    try {
+      result = await generateCopyPreviewAction();
+    } catch {
+      dispatch({
+        type: 'failure',
+        code: 'PREVIEW_UNAVAILABLE',
+        message: 'ارتباط با پل محلی کپی برقرار نشد؛ هیچ پیش‌نمایشی ساخته نشد.',
+      });
+      inFlight.current = false;
+      return;
+    }
+    if (result.ok) {
+      dispatch({ type: 'success', result });
+    } else {
+      dispatch({ type: 'failure', code: result.code, message: result.message });
+    }
+    inFlight.current = false;
+  }
+
+  async function copy(fieldId: string, value: string) {
+    const copied = await copyText(value);
+    dispatch(copied ? { type: 'copied', fieldId } : { type: 'copy-failed', fieldId });
+  }
+
+  function apply(fieldId: string, value: string) {
+    if (applyDraftToForm(fieldId, value, onUseDescription)) {
+      dispatch({ type: 'applied', fieldId });
+    }
+  }
+
+  return (
+    <CopyPreviewView
+      productTitle={productTitle}
+      state={state}
+      onPreview={() => void preview()}
+      onCopy={(fieldId, value) => void copy(fieldId, value)}
+      onApply={apply}
+    />
+  );
+}

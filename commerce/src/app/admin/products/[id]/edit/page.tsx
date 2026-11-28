@@ -8,6 +8,8 @@ import type { Tone } from '@/components/ui/primitives';
 import { Badge, PageHeader, Placeholder, buttonClass } from '@/components/ui/primitives';
 import { PRODUCT_STATUS_LABELS } from '@/lib/product-status';
 import { isUuid } from '@/lib/validation';
+import { rememberCurrentCopyBrief } from '@/server/ai/copy-brief-session';
+import { getAdminSession } from '@/server/auth/admin-request';
 import { getRepository } from '@/server/db-context';
 
 /**
@@ -76,6 +78,21 @@ async function ProductEditor({
   }
   const categories = await repository.listCategories();
 
+  // B7 Step 2 — the copy-preview brief is captured HERE, server-side, from the
+  // stored product row and the verified session. The preview action accepts no
+  // input, so the browser cannot supply its own product facts.
+  const session = await getAdminSession();
+  if (session !== null) {
+    rememberCurrentCopyBrief(session.username, {
+      productId: product.id,
+      title: product.title,
+      fabricType: product.fabricType,
+      season: product.season,
+      notes: '',
+      tone: 'luxury',
+    });
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <p className="flex flex-wrap items-center gap-2 rounded-[--radius-cp] border border-edge bg-surface-muted p-3 text-cp-label text-ink-muted">
@@ -103,6 +120,7 @@ async function ProductEditor({
         }}
         categories={categories.map((category) => ({ id: category.id, name: category.name }))}
       />
+
     </div>
   );
 }
