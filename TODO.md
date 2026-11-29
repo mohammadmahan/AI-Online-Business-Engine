@@ -5911,3 +5911,49 @@ items are B2/B4/B6 and remain owner-gated.
 
 **Next step:** no further Phase 4 §4.1 step is authorized by this entry; B2/B4/B6
 remain owner-gated, and production activation stays the owner's act.
+
+## B7 — commit record (2026-11-28)
+
+> **Append-only status note** (`PROJECT_RULES.md` §2.1). The B7 entry above and
+> D-178 stay exactly as written; their **"UNCOMMITTED"** line records the state at
+> the time they were authored and is superseded here as a *state* note only.
+
+- [x] **B7 Steps 1–3 committed** as **`b6de86d`** — `feat(commerce): add the B7
+      local copy-preview pipeline` (10 files): the CLI
+      `local/scripts/fashion_copy_preview.py`, the authenticated bridge
+      (`copy-preview.ts`, `copy-brief-session.ts`, `actions/copy-preview.ts`),
+      the preview model/panel plus its test, the product-edit-page wiring and the
+      bridge test. Nothing was amended, reset or rebased; D-178's scope,
+      restrictions and known limitations are unchanged and still binding
+      (mock provider only, no external/paid AI, no auto-save or publish, no DB
+      persistence from preview, product form is the source of truth).
+- [x] **Local stack launcher fixed and committed** as **`d595e9c`** —
+      `fix(local): resolve the repo root and compose project correctly`.
+      `local/scripts/local_env.py` resolved `ROOT` one directory short
+      (`local/local/infra/docker-compose.yml`) and targeted compose project
+      `engine-local` while the running stack belongs to `infra`. Verified on this
+      machine against the live container label and the declared volume set; no
+      container was recreated and no volume was deleted.
+- [x] **Verification for those commits.** Local `test_phase4_fashion_copy`
+      52/52 + `test_ai_bridge` 16/16 (68/68 together); CLI smoke over three
+      briefs exits 0 with `provider=mock`, `network=sealed`, `persisted:false`;
+      commerce `npm test` **635/635** including the copy-preview bridge, panel and
+      transfer suites. The six failures in the full `local` discovery run
+      (ai_bridge root-discovery import, two security-sweep findings in the
+      committed `test_ai_bridge.py`, the pinned D-168 chain digest, the live-PG
+      analytics cursor, and the Docker-image pull in the dokploy runtime drill)
+      reproduce identically on untouched `HEAD` `94072f9` and are **not** caused
+      by these commits.
+
+**Deliberately left uncommitted (not part of any completed, authorized unit):**
+
+- `local/canonical/fashion_template_renderer.py` + `local/tests/test_fashion_template_renderer.py`
+  — a deterministic non-AI renderer with its own 17 passing tests, but **no
+  caller anywhere** and no decision entry, so it is neither wired nor scoped:
+  committing it would add an unreferenced code path.
+- `local/scripts/prototype_narrow_ai_preview.py` — a bounded, write-nothing
+  diagnostic prototype used for the copy-quality evaluation; it is a throwaway
+  experiment, not a supported entry point.
+
+**Next step:** no further B7 or local build step is authorized by this note;
+B2/B4/B6 remain owner-gated and production activation stays the owner's act.

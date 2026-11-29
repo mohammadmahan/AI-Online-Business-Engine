@@ -7068,3 +7068,57 @@ no change to B7, Phase 5 publishing, payment or SMS · no reopening of any
 completed phase.
 
 **Status:** IMPLEMENTED and VERIFIED locally/offline.
+
+## D-180 — B7 and the local-stack launcher committed; unreferenced local modules left out
+
+**Date:** 2026-11-28
+**Status:** **Recorded** (commit record). This decision grants no new authority and
+reopens nothing.
+**Related:** D-178 (B7), D-179 (Instagram copy hardening), PROJECT_RULES §19
+(git rules), §16 (secrets).
+
+**Situation.** After D-178 was written, the B7 files were still uncommitted, and
+the local stack launcher carried an unrelated defect. The working tree also held
+two local modules that no caller imports.
+
+**Decision.**
+
+1. **B7 Steps 1–3 are committed** as **`b6de86d`** (`feat(commerce): add the B7
+   local copy-preview pipeline`). D-178's "UNCOMMITTED" statement records the
+   state when it was authored and is superseded here as a state note only — the
+   original text is not edited (append-only, PROJECT_RULES §2.1). D-178's scope,
+   restrictions and known limitations continue to bind: mock provider only, no
+   external or paid AI, no automatic save or publish, no database persistence
+   from the preview, no payment/SMS change, product form remains the source of
+   truth, and no completed phase is reopened.
+2. **`local/scripts/local_env.py` is committed** as **`d595e9c`**
+   (`fix(local): resolve the repo root and compose project correctly`). ROOT was
+   one directory short, so `COMPOSE_FILE` pointed at
+   `local/local/infra/docker-compose.yml`, and the compose project was
+   `engine-local` while the running stack belongs to `infra`. Verified on the
+   live machine (`COMPOSE_FILE` exists; container label
+   `com.docker.compose.project=infra`; the reset message names the six volumes the
+   compose file declares). No container was recreated and no volume deleted.
+3. **Left uncommitted on purpose:** `local/canonical/fashion_template_renderer.py`
+   with `local/tests/test_fashion_template_renderer.py` (a deterministic non-AI
+   renderer that passes its own 17 tests but has **no caller** and no decision
+   entry, so it is not an authorized, integrated path), and
+   `local/scripts/prototype_narrow_ai_preview.py` (a write-nothing diagnostic
+   prototype from the copy-quality evaluation, not a supported entry point).
+   Discarding them was not done; they remain in the working tree.
+
+**Verification.** Local `test_phase4_fashion_copy` 52/52 and `test_ai_bridge`
+16/16 (68/68 together); CLI smoke over three briefs exits 0 with
+`provider=mock`, `network=sealed`, `persisted:false`; commerce `npm test`
+**635/635** including the copy-preview bridge, panel and transfer suites. The six
+failures in the full `local` discovery run reproduce identically on untouched
+`HEAD` `94072f9` (ai_bridge root-discovery import, two security-sweep findings in
+the committed `test_ai_bridge.py`, the pinned D-168 chain digest, the live-PG
+analytics cursor, and the Docker-image pull in the dokploy runtime drill); none
+is attributable to these commits.
+
+**Not in this decision.** No code, contract, schema or routing change beyond the
+two commits above · no secret, credential, database, cache, build output or
+runtime artifact committed · no provider selection (row 9 / G-4 stay open) · no
+deployment or production activation (D-045/D-139) · no amendment, reset or
+rebase of `5b3a7c7` or any earlier commit.
