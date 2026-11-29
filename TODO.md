@@ -5957,3 +5957,83 @@ remain owner-gated, and production activation stays the owner's act.
 
 **Next step:** no further B7 or local build step is authorized by this note;
 B2/B4/B6 remain owner-gated and production activation stays the owner's act.
+
+---
+
+## B7 — acceptance walkthrough record (2026-11-29)
+
+> **Append-only state note** (`PROJECT_RULES.md` §2.1). The B7 entry above and its
+> 2026-11-28 commit record stay exactly as written; this records later verified
+> behavior and one environment limitation as *state*, and authorizes no new work.
+
+- [x] **Criteria 1–7 verified (2026-11-29).** All seven acceptance criteria
+      passed — 1, 2 and 4–7 in a browser, criterion 3 by an anonymous HTTP action
+      POST — against a local demo fixture served by a **temporary
+      host-run `next dev` bound to `127.0.0.1`** (port 13002) and backed by the
+      local demo database on `127.0.0.1:55433`: the edit page rendered for an
+      existing product; the panel showed **3 channel sections, 11 copy buttons and
+      one** «استفاده در فرم محصول»; the preview reported `mock-1`,
+      `mock-only`, `sealed`, `not-connected`, `writes: none`, `mode: dry-run`;
+      an anonymous POST carrying the real `Next-Action` id of
+      `generateCopyPreviewAction` answered **307** to `/admin/login` with no
+      preview payload; and `md5(description_raw)` was **identical** before and
+      after both the preview and the apply click.
+- [x] **Explicit apply only.** The raw-description textarea kept its seeded text
+      (75 characters) through the preview and changed to the generated SEO body
+      (142 characters) **only after** the operator clicked «استفاده در فرم
+      محصول»; the button then read «در فرم قرار گرفت». Nothing was saved,
+      published or dispatched, and the product form stayed the source of truth.
+- [x] **Container limitation recorded (not fixed).** Served from
+      **`commerce-dev-web`** on `127.0.0.1:13001`, the same panel answers
+      `PREVIEW_UNAVAILABLE` («پل محلی در دسترس نیست») with the documented error
+      state and no write: that service runs `node:20-alpine` **without
+      `python3`**, while the bridge spawns `python3` on a fixed absolute script
+      path, so the spawn fails `ENOENT` and the bridge fails closed. The container
+      was not repaired here (no package mirror reachable from it, image registry
+      refused with 403, no local Python image), so **no compose, image or code
+      change was made or claimed**.
+- [x] **Local fixture loading.** The demo database was populated in place with the
+      committed, insert-only `commerce/scripts/seed-catalog.sql` (3 categories / 3
+      products / 15 variants); `npm run db:seed` refuses that database by design
+      (harness-only target guard). Method recorded in
+      `docs/runbooks/local-commerce-demo.md` §7. No schema, migration, product
+      edit or other record changed.
+- [ ] **Open (owner-gated).** B7 preview inside `commerce-dev-web` requires
+      `python3` in an image built with registry/network access; until then the
+      container path is expected to answer `PREVIEW_UNAVAILABLE`.
+
+**Next step:** no B7 code, compose, image or provider change is authorized by this
+note; B2/B4/B6 remain owner-gated and production activation stays the owner's act.
+
+**Update (2026-11-29, same day) — the container limitation above is resolved.**
+`commerce-dev-web` now runs a **locally built** `commerce-dev-web:node20-python3`
+image (`node:20-alpine` + a vendored musl/aarch64 CPython 3.13.18, built offline)
+with the repository's `local/` tree mounted read-only at the bridge's fixed
+absolute path. Inside the container `python3 -V` answers (3.13.18), the bridge CLI
+returns `mode: dry-run` / `persisted: false` / `provider: mock`, and the
+authenticated panel on `127.0.0.1:13001` returns a **valid preview** (`ready`,
+3 channels, 11 copy buttons, 1 apply button, `mock-1` · `mock-only` · `sealed` ·
+`not-connected` · `writes: none`) instead of `PREVIEW_UNAVAILABLE`, with
+`md5(description_raw)` unchanged and the apply click still writing form state
+only. Rebuild recipe: `docs/runbooks/local-commerce-demo.md` §7.3. The image tag
+is local-only and no production configuration changed; D-181's limitation text
+stays as written (append-only) — its condition ("until an image carries
+`python3`") is now satisfied.
+
+**Portability update (2026-11-29, same day).** The bridge's machine-specific
+script path is no longer part of the dev setup: `commerce-web` mounts `../local`
+read-only at the stable path `/opt/b7/local` and sets
+`COMMERCE_COPY_PREVIEW_SCRIPT=/opt/b7/local/scripts/fashion_copy_preview.py`.
+`resolveCopyPreviewScriptPath()` accepts **only** an absolute path ending in
+`fashion_copy_preview.py` (no relative path, no other file name, no suffixed
+value) and otherwise falls back to the checkout default, so a host-run dev server
+keeps working while the container stops depending on where the repository lives.
+Spawn semantics are unchanged: argv only, `shell: false`, minimal secret-free
+environment, same timeout/output caps, same mock/sealed/dry-run re-validation.
+Verified: `npm run test:build` exit 0 with the bridge suite **16/16** (3 new path
+cases), focused `eslint` exit 0, the image rebuilt from runbook §7.3, and a single
+`commerce-web` recreate restored `state: ready` (3 channels, 11 copy buttons,
+1 apply button, `mock-1` · `mock-only` · `sealed` · `not-connected` · `none`) with
+`md5(description_raw)` unchanged and the apply click still writing form state
+only. D-178's note that moving the repository requires editing the constant now
+applies to the host-run default only.

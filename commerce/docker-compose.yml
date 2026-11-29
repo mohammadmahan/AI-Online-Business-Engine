@@ -56,7 +56,13 @@ services:
     restart: "no"
 
   commerce-web:
-    image: node:20-alpine
+    # Base image + a Python 3 interpreter for the B7 copy-preview bridge
+    # (`src/server/ai/copy-preview.ts` spawns `python3` on a fixed absolute
+    # script path). Built LOCALLY, offline, from `node:20-alpine` plus a vendored
+    # musl/aarch64 CPython tree: no apk and no registry are used, because the
+    # container has no egress and Docker Hub answers 403 here. Rebuild recipe is
+    # in the runbook (§7.3); the tag is local-only and never a deployment image.
+    image: commerce-dev-web:node20-python3
     container_name: commerce-dev-web
     working_dir: /app
     # Install once per `node_modules` volume, then migrate, then serve. `exec`
@@ -67,10 +73,30 @@ services:
       - |
         if [ ! -x node_modules/.bin/next ]; then npm ci --no-audit --no-fund; fi
         npm run db:migrate
+        # AI copy assistant (D-176): the bridge binds 127.0.0.1 and the canonical
+        # layer REFUSES a non-loopback OLLAMA_BASE_URL, so it must run in THIS
+        # container. The relay publishes the host's local Ollama at 127.0.0.1:11434
+        # inside the container; both hops stay on this machine, no paid provider.
+        # NOTE: `$$` escapes compose interpolation, so these are read by the
+        # shell INSIDE the container. A bare `$VAR` here would be substituted at
+        # parse time and bake the bridge token into the container's config.
+        if [ -n "$$AI_BRIDGE_TOKEN" ] && [ -n "$$OLLAMA_MODEL" ]; then
+          python3 scripts/ai-ollama-relay.py --listen 127.0.0.1:11434 --target "$$HOST_OLLAMA_ADDR" > /tmp/ollama-relay.log 2>&1 &
+          PYTHONPATH=/opt/b7/local python3 /opt/b7/local/services/ai_bridge.py --port 8099 > /tmp/ai-bridge.log 2>&1 &
+        else
+          echo "AI bridge NOT started: AI_BRIDGE_TOKEN / OLLAMA_MODEL unset" >&2
+        fi
         exec npm run dev -- -H 0.0.0.0 -p 3000
     volumes:
       - .:/app
       - commerce-dev-node-modules:/app/node_modules
+      # B7 copy-preview bridge, second half: the bridge spawns a script that does
+      # not exist in an alpine node image (only `commerce/` is mounted, at /app).
+      # Mount the repository's `local/` tree READ-ONLY at a STABLE container path
+      # (the source stays relative), and point the bridge at it with
+      # COMMERCE_COPY_PREVIEW_SCRIPT below. The bridge then resolves its canonical
+      # engine from this mount and cannot write to the host tree.
+      - ../local:/opt/b7/local:ro
     environment:
       # The stack's own database: the service name is resolvable on the compose
       # network, so nothing here depends on the host or on `host.docker.internal`.
@@ -87,6 +113,23 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME:-}
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
       ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:-}
+      # B7 copy-preview bridge: absolute path of the mounted script (see the
+      # `../local` volume above). Deployment configuration only — never request
+      # input. Omitted/unusable values fall back to the checkout-path default in
+      # `src/server/ai/copy-preview.ts`.
+      COMMERCE_COPY_PREVIEW_SCRIPT: /opt/b7/local/scripts/fashion_copy_preview.py
+      # AI copy assistant (D-176). The panel calls ONLY a loopback bridge; both
+      # values must be present or the action refuses with AI_NOT_CONFIGURED.
+      # Empty is a REFUSAL by design — there is no paid-provider fallback.
+      AI_ASSISTANT_URL: ${AI_ASSISTANT_URL:-}
+      AI_ASSISTANT_TOKEN: ${AI_ASSISTANT_TOKEN:-}
+      # Consumed by the bridge process started in `command` above, never by Next.
+      AI_BRIDGE_TOKEN: ${AI_BRIDGE_TOKEN:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      # Loopback on purpose: the relay in `command` serves the host daemon here.
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://127.0.0.1:11434}
+      # Where that relay forwards to (the host's own Ollama).
+      HOST_OLLAMA_ADDR: ${HOST_OLLAMA_ADDR:-host.docker.internal:11434}
       # Phase 5 local media: `local` writes to a directory on the mounted volume
       # and serves it from GET /media/…; unset keeps the MinIO/S3 branch. The
       # directory lives under the bind mount, so an upload survives a container

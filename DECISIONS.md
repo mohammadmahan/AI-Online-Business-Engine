@@ -7122,3 +7122,55 @@ two commits above · no secret, credential, database, cache, build output or
 runtime artifact committed · no provider selection (row 9 / G-4 stay open) · no
 deployment or production activation (D-045/D-139) · no amendment, reset or
 rebase of `5b3a7c7` or any earlier commit.
+
+## D-181 — B7 acceptance walkthrough verified on a host-run local server; container Python gap recorded
+
+**Date:** 2026-11-29
+**Status:** **Recorded** (verification and limitation record only). This entry
+grants no new authority and reopens nothing.
+**Related:** D-178 (B7 scope, restrictions, known limitations), D-180 (B7 commit
+record), PROJECT_RULES §2.1 (append-only), §16 (secrets).
+
+**Situation.** D-178 and D-180 recorded B7 as implemented and verified through
+unit suites plus a browser flow on a throwaway app copy. The feature had not been
+re-run as a criterion-by-criterion acceptance pass against the live local demo
+stack, and its container runtime had never been exercised.
+
+**Recorded verification (2026-11-29).** Acceptance criteria 1–7 all passed —
+criteria 1, 2 and 4–7 in a browser, criterion 3 by an anonymous HTTP action
+POST — against a local demo fixture, served by a **temporary host-run
+`next dev` bound to `127.0.0.1`** and backed by the local demo database on
+`127.0.0.1:55433`. Observed surface: 3 channel sections, 11 copy buttons and
+exactly one «استفاده در فرم محصول»; the preview reported `mock-1`, routing
+`mock-only`, `network: sealed`, `database: not-connected`, `writes: none`,
+`mode: dry-run`, `persisted: false`; that POST carried the real `Next-Action` id
+and redirected (`307`) to the login screen, returning **no** preview payload; the
+form textarea was untouched by the preview and changed only
+after a direct apply click; and `md5(description_raw)` was identical before and
+after. D-178's binding restrictions (mock provider only, no external or paid AI,
+no automatic save or publish, no database persistence from the preview, product
+form remains the source of truth) were observed unchanged.
+
+**Recorded limitation (container runtime).** Served from `commerce-dev-web`, the
+same panel answers `PREVIEW_UNAVAILABLE`: the dev service runs `node:20-alpine`
+with **no `python3` interpreter**, while the bridge spawns `python3` on a fixed
+absolute script path, so the spawn fails `ENOENT` and the bridge fails closed.
+The container was not repaired in this environment — no package mirror was
+reachable from the container and the image registry answered `403` — therefore
+**no compose, image or code change was made or implied**. B7 preview inside that
+container stays unavailable until an image carries `python3`. A host-run
+development server is the only configuration in which B7 has been verified so
+far; this entry does **not** establish it as a supported long-term deployment
+shape, and it does not change the documented demo runtime (the
+`commerce-dev` stack in `docs/runbooks/local-commerce-demo.md`).
+
+**Documentation.** The walkthrough state is recorded in `TODO.md` (append-only B7
+record, 2026-11-29); the fixture-loading method and the host-run prerequisite are
+recorded in `docs/runbooks/local-commerce-demo.md` §7.
+
+**Not in this decision.** No new B7 implementation authority · no change to the
+B7 panel, bridge, action, CLI, contracts or isolation rules · no compose,
+Dockerfile or image change · no provider selection (row 9 / G-4 stay open) · no
+Phase 6 entry, deployment or production activation (D-045/D-139) · no username,
+password, password hash, session secret, database credential or environment-file
+content recorded.

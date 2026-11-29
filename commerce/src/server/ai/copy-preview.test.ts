@@ -4,7 +4,9 @@ import { describe, it } from 'node:test';
 import { readCurrentCopyBrief, rememberCurrentCopyBrief } from '@/server/ai/copy-brief-session';
 import {
   COPY_PREVIEW_CHANNELS,
+  COPY_PREVIEW_DEFAULT_SCRIPT_PATH,
   COPY_PREVIEW_SCRIPT_PATH,
+  resolveCopyPreviewScriptPath,
   runCopyPreview,
   type CopyPreviewBrief,
   type CopyPreviewRunner,
@@ -244,6 +246,40 @@ describe('copy preview bridge — real local CLI', () => {
     }
     assert.ok((result.channels.telegram_announcement.renderedChars ?? 0) > 0);
     assert.ok(COPY_PREVIEW_SCRIPT_PATH.startsWith('/'));
+  });
+});
+
+describe('copy preview bridge — script path resolution', () => {
+  const MOUNTED = '/opt/b7/local/scripts/fashion_copy_preview.py';
+
+  it('defaults to this checkout when nothing usable is configured', () => {
+    for (const value of [undefined, '', '   ', 'relative/scripts/fashion_copy_preview.py']) {
+      const env = value === undefined ? {} : { COMMERCE_COPY_PREVIEW_SCRIPT: value };
+      assert.equal(resolveCopyPreviewScriptPath(env), COPY_PREVIEW_DEFAULT_SCRIPT_PATH, String(value));
+    }
+  });
+
+  it('refuses a foreign file name, a suffixed command and a non-absolute path', () => {
+    const rejected = [
+      '/opt/b7/local/scripts/other.py',
+      '/opt/b7/local/scripts/fashion_copy_preview.py; rm -rf /',
+      '/opt/b7/local/scripts/fashion_copy_preview.py.bak',
+      'opt/b7/local/scripts/fashion_copy_preview.py',
+    ];
+    for (const value of rejected) {
+      assert.equal(
+        resolveCopyPreviewScriptPath({ COMMERCE_COPY_PREVIEW_SCRIPT: value }),
+        COPY_PREVIEW_DEFAULT_SCRIPT_PATH,
+        value,
+      );
+    }
+  });
+
+  it('accepts an absolute path to the fixed script (the container mount)', () => {
+    assert.equal(
+      resolveCopyPreviewScriptPath({ COMMERCE_COPY_PREVIEW_SCRIPT: MOUNTED }),
+      MOUNTED,
+    );
   });
 });
 

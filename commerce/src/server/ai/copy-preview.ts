@@ -18,9 +18,45 @@
  */
 
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { dirname } from 'node:path';
 
-export const COPY_PREVIEW_SCRIPT_PATH =
-  '/Users/sh/Documents/AI-Online-Business-Engine/local/scripts/fashion_copy_preview.py';
+/** The script's own file name — a relocated path must still end with it. */
+const COPY_PREVIEW_SCRIPT_NAME = 'fashion_copy_preview.py';
+
+/** Default location: this checkout's script, used when nothing is configured. */
+export const COPY_PREVIEW_DEFAULT_SCRIPT_PATH =
+  `/Users/sh/Documents/AI-Online-Business-Engine/local/scripts/${COPY_PREVIEW_SCRIPT_NAME}`;
+
+/**
+ * Resolves the script location.
+ *
+ * WHY AN OVERRIDE EXISTS: the container stack (`docker-compose.yml`) mounts the
+ * repository's `local/` tree at a stable internal path, so the dev setup does not
+ * have to know where the checkout lives. The default keeps a host-run dev server
+ * working unchanged.
+ *
+ * Boundaries this does NOT move: the value is deployment configuration, never
+ * anything from a request; it must be an ABSOLUTE path ending in the fixed script
+ * name (anything else falls back to the default rather than being trusted); the
+ * child is still spawned with argv, `shell: false`, a minimal secret-free
+ * environment and the same timeout/output caps.
+ */
+export function resolveCopyPreviewScriptPath(
+  env: Record<string, string | undefined> = process.env,
+): string {
+  const configured = env.COMMERCE_COPY_PREVIEW_SCRIPT?.trim() ?? '';
+  if (configured === '' || !configured.startsWith('/')) {
+    return COPY_PREVIEW_DEFAULT_SCRIPT_PATH;
+  }
+  if (!configured.endsWith(`/${COPY_PREVIEW_SCRIPT_NAME}`)) {
+    return COPY_PREVIEW_DEFAULT_SCRIPT_PATH;
+  }
+  return configured;
+}
+
+export const COPY_PREVIEW_SCRIPT_PATH = resolveCopyPreviewScriptPath();
+/** The spawn cwd follows the script, so a relocated script keeps its own root. */
+export const COPY_PREVIEW_SCRIPT_DIR = dirname(COPY_PREVIEW_SCRIPT_PATH);
 export const COPY_PREVIEW_PYTHON = 'python3';
 
 /** Cold Python start plus three mock channels is well under a second locally. */
@@ -147,7 +183,7 @@ const defaultRunner: CopyPreviewRunner = (brief) =>
     try {
       child = spawn(COPY_PREVIEW_PYTHON, [COPY_PREVIEW_SCRIPT_PATH], {
         shell: false,
-        cwd: '/Users/sh/Documents/AI-Online-Business-Engine/local/scripts',
+        cwd: COPY_PREVIEW_SCRIPT_DIR,
         // Minimal, secret-free environment: nothing from the admin session,
         // DATABASE_URL or the AI bridge token is exposed to the child.
         env: {
