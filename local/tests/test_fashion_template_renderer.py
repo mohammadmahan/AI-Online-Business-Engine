@@ -237,6 +237,10 @@ class ContractAndFrameworkTests(unittest.TestCase):
         self.assertIn("مشخصات این محصول:", web)
         self.assertIn("• جنس: کرپ", web)
         self.assertIn("صفحهٔ محصول", web)
+        self.assertIn("سفارش", web)
+        # The SEO channel is the website: ordering points at the existing
+        # product page, never at a messaging channel.
+        self.assertNotIn("پیام", web)
         self.assertIn("عنوان", payload["rationale"])
 
     # -- fact discipline ---------------------------------------------------
@@ -511,6 +515,11 @@ class VariantBankTests(unittest.TestCase):
                         for token in (FORBIDDEN_COPY_TOKENS
                                       + UNSUPPORTED_CLAIM_TOKENS):
                             self.assertNotIn(token, candidate)
+                        # SEO is a website snippet: it may point at the
+                        # product page, never at a messaging action.
+                        self.assertNotIn("پیام", candidate)
+                        if "ثبت سفارش" in candidate:
+                            self.assertIn("صفحهٔ محصول", candidate)
                     eligible = [c for c in candidates
                                 if SEO_META_DESCRIPTION_MIN <= len(c)
                                 <= SEO_META_DESCRIPTION_MAX]
@@ -519,6 +528,8 @@ class VariantBankTests(unittest.TestCase):
                     self.assertTrue(
                         SEO_META_DESCRIPTION_MIN <= len(meta)
                         <= SEO_META_DESCRIPTION_MAX, len(meta))
+                    self.assertNotIn("پیام", meta)
+                    self.assertIn(meta, candidates)
         for title, fabric, season in matrix:
             metas = {
                 tone: _seo_meta(ProductFacts(

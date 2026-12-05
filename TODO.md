@@ -6155,3 +6155,27 @@ contracts and safety boundaries untouched · no commit, push or deployment.
 **Unchanged:** three channels, three tones, contracts, hard caps, fail-closed
 behaviour, CLI/bridge/action/panel/session, no colour/fit/variants/hashtags/
 SMS/category/notes/persistence change.
+
+## B7 — SEO order CTA accuracy (product page, not messaging) — 2026-12-05
+
+> **Status:** IMPLEMENTED and VERIFIED locally/offline. Decision record: **D-185**.
+> No stage/commit/push/deploy.
+
+- [x] **SEO meta closers.** Ordering frames now say «… سفارش را از همان‌جا ثبت
+      کنید» with «صفحهٔ محصول»; the details intent still points there. No SEO
+      frame contains «پیام» and no new payment/delivery/pricing/availability
+      claim was introduced.
+- [x] **Web copy.** `seo_copy.web_copy_fa` orders through the product page:
+      «… و سفارش را از همان صفحه ثبت کنید».
+- [x] **Tests.** No-SEO-message and product-page-order assertions added to the
+      bank audit; selected meta must be a member of its candidate set. Matrix:
+      short/medium/long keep 140–160 metas, 3 distinct tone metas, and 3–8
+      eligible frames per tone; titles 2–40 with long fabric/season keep ≥3
+      eligible frames. `test_fashion_template_renderer` **38/38**;
+      `test_copy_quality_benchmark` **32/32**; commerce build exit 0, bridge
+      **16/16**, panel **14/14**.
+- [x] **Fallback retained.** Titles that cannot fit 140–160 still use the
+      documented 50–160 clipped fallback.
+
+**Unchanged:** three channels/tones, contracts, Instagram/Telegram CTAs,
+colour/fit, hashtags, SMS, category, raw notes, persistence, deployment.

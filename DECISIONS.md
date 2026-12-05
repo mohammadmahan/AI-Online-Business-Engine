@@ -7364,3 +7364,42 @@ boundaries. No new channel, field, tone, data source or service is introduced.
 hashtags, SMS, tones, category fields, raw notes, persistence, migration, paid
 AI, deployment, Docker or Ollama change. Existing fail-closed behaviour,
 schemas, length caps and exact three-channel output are preserved.
+
+## D-185 — B7 SEO order CTA points at the product page, not messaging
+
+**Date:** 2026-12-05
+**Status:** Approved by direct owner instruction; **IMPLEMENTED** locally/offline.
+Nothing staged, committed, pushed or deployed. D-182–D-184 remain in force.
+**Source:** the read-only acceptance review finding that SEO order CTAs said
+«… برای ثبت سفارش پیام دهید» with no messaging destination on the website.
+
+**Decision.** Inside the existing `seo_copy.v1` contract, an order CTA in the
+SEO meta frames and rendered web copy now sends the shopper to the existing
+product page instead of an unspecified message action. The details intent
+continues to point at the same product page; no other channel or intent changed.
+
+- Meta closers that mention an order now say «… سفارش را از همان‌جا ثبت کنید»
+  (or «… همان‌جا ثبت کنید») alongside «صفحهٔ محصول»; no SEO frame contains
+  «پیام».
+- `_render_seo` web copy says «… و سفارش را از همان صفحه ثبت کنید».
+- No claim about live payment, delivery, pricing, availability or any other
+  service was added. The product page and checkout routes are the real,
+  existing destinations (`(storefront)/products/[slug]`, `(storefront)/checkout`).
+
+**Verification (2026-12-05).**
+
+- Every SEO candidate was re-measured against title lengths 2–40 with short and
+  long fabric/season values: **at least 3 eligible 140–160 frames per tone** in
+  every case. The short/medium/long matrix keeps 3–8 eligible frames per tone,
+  the selected meta is 140–160 and is a member of its candidate set, and the
+  three tones still select three distinct metas.
+- Tests now assert that no SEO frame contains «پیام», every ordering frame also
+  contains «صفحهٔ محصول», the selected meta is one of the candidates, and web
+  copy orders through the product page.
+- `test_fashion_template_renderer` **38/38**; `test_copy_quality_benchmark`
+  **32/32**; commerce build exit 0, bridge **16/16**, panel **14/14**.
+- The documented 50–160 fallback for titles that cannot fit 140–160 is retained.
+
+**Unchanged / not in this batch.** Three channels and tones; contracts; the
+Instagram/Telegram intent CTAs; colour/fit; hashtags; SMS; category; raw notes;
+persistence; paid AI; deployment; Docker/Ollama.
