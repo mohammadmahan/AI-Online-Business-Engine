@@ -6037,3 +6037,52 @@ cases), focused `eslint` exit 0, the image rebuilt from runbook §7.3, and a sin
 `md5(description_raw)` unchanged and the apply click still writing form state
 only. D-178's note that moving the repository requires editing the constant now
 applies to the host-run default only.
+
+## B7 — finalization: Arm A deterministic renderer, local LLMs dropped (2026-12-05)
+
+> **Status:** IMPLEMENTED and VERIFIED locally/offline. Decision record: **D-182**
+> (append-only; supersedes nothing, narrows B7's engine choice).
+>
+> This entry does not reopen completed phases and does not change D-176 for
+> non-B7 AI tasks. Production activation remains owner-gated (D-045/D-139).
+
+- [x] **Drop local LLMs for B7.** `partai/dorna-llama3:8b-instruct-q4_0` was
+      removed from the local Ollama store with `ollama rm` (temporary loopback
+      daemon started for the removal only, then stopped). Verified: the tag is
+      absent from `ollama list`, no manifest references `dorna` remain, the
+      4,661,211,712-byte model layer and the tag's other layers are gone.
+      Available disk rose **18,424,652 KiB → 22,976,604 KiB** (+4,551,952 KiB
+      ≈ **4.34 GiB**). No other model was deleted (`qwen2.5:7b`,
+      `llama3.2:latest` and the unrelated HF GGUF remain).
+- [x] **Finalize Arm A.** The deterministic template renderer
+      (`local/canonical/fashion_template_renderer.py`) is the permanent
+      production copy engine for merchant preview. No model, Ollama daemon,
+      provider selection or environment variable participates in the B7 path.
+- [x] **Verify the wiring end to end (renderer-only, fail-closed).**
+      `local/scripts/fashion_copy_preview.py` renders the three channels from
+      the brief's verified fields and validates each against its registered
+      contract (`seo_copy.v1`, `caption_proposal.v1`,
+      `telegram_announcement.v1`), the shared vocabulary guard and the Telegram
+      cap; any failure exits 1 with no drafts. Two runs over the same brief were
+      **byte-identical** (SHA-256 `185807a6b877b829fcf0f35e2b2cb2c4c343245ee59b07d5cbc989f2363f692f`),
+      `mode: dry-run`, `persisted: false`, `provider: mock`,
+      `routing_policy: mock-only`, `network: sealed`, `database: not-connected`.
+      `commerce/src/server/ai/copy-preview.ts` still spawns only that fixed
+      script with argv and `shell: false`, under the same timeout/output caps,
+      and independently rejects a non-mock provider, a missing channel, a
+      falsified `schema_valid`, a persisted run or an over-cap Telegram draft.
+      The Server Action remains parameterless and re-checks
+      `getAdminSession()`; the panel only calls that action.
+- [x] **Clean up benchmark scratch.** `/tmp/b7-copy-benchmark` (arm manifests,
+      logs, blind bundle/key, probe, RESULTS) and the temporary removal-daemon
+      log were deleted. The reproducible benchmark harness, fixture and tests
+      are retained in-repo and committed as evidence for D-182.
+- [x] **Tests.** `local/tests/test_fashion_template_renderer.py` **32/32** and
+      `local/tests/test_copy_quality_benchmark.py` **32/32** pass
+      (`PYTHONPATH=local python3 -m unittest ...`, 64 tests together).
+      `commerce` bridge suite compiles with `npm run test:build` exit 0.
+
+**Restrictions preserved:** renderer/mock only · no local or external LLM in B7 ·
+no automatic save or publish · no database persistence from preview · no
+payment/SMS change · no Docker-to-host Ollama connection · product form remains
+the source of truth · B7 does not reopen completed phases.

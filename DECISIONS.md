@@ -7174,3 +7174,76 @@ Dockerfile or image change · no provider selection (row 9 / G-4 stay open) · n
 Phase 6 entry, deployment or production activation (D-045/D-139) · no username,
 password, password hash, session secret, database credential or environment-file
 content recorded.
+
+## D-182 — B7 copy engine finalized: deterministic Arm A renderer; local LLMs dropped
+
+**Date:** 2026-12-05
+**Status:** Approved by direct owner instruction; **IMPLEMENTED** locally (model tag
+removed, decision recorded, wiring verified, benchmark scratch cleaned). Nothing
+was deployed or published.
+**Source:** the owner's instruction after the B7 copy-quality benchmark (three
+arms compared on 24 briefs / 72 channel outputs).
+
+**Decision.**
+
+1. **Local LLMs are dropped for B7.** No Ollama model — including
+   `partai/dorna-llama3:8b-instruct-q4_0` and the pre-existing `qwen2.5:7b` — is
+   part of the B7 copy path, its acceptance criteria or its runtime.
+2. **Arm A is final.** The deterministic template renderer
+   (`local/canonical/fashion_template_renderer.py`, exposed through
+   `local/scripts/fashion_copy_preview.py`) is the **permanent production copy
+   engine for merchant preview**.
+3. **One path, fail-closed.** The B7 chain — CLI → `commerce/src/server/ai/copy-preview.ts`
+   → the parameterless authenticated Server Action → the admin panel — stays
+   renderer-only. Each layer validates the same registered contracts
+   (`seo_copy.v1`, `caption_proposal.v1`, `telegram_announcement.v1`) and refuses
+   rather than repairs. No provider selection, model name, environment variable
+   or routed task can move the B7 path onto a model; there is no fallback.
+
+**Benchmark basis and its limits.** Arm A produced contract-valid drafts for
+**72/72** channel outputs (**24/24** briefs) with zero invented claims and zero
+placeholders. Dorna-1 8B and `qwen2.5:7b` each produced **20/72** valid outputs
+and **0/24** complete briefs, failing the copy-quality, schema/hygiene and
+vocabulary gates (G1, G4, G5); determinism was mixed (6/6 and 5/6) and the
+human-rubric gates (G2/G3, Krippendorff α) were never assessed because no human
+scores exist. **No benchmark adoption verdict was issued** — the two model arms
+did not clear the required gates. Dropping local LLMs for B7 is therefore an
+**owner product decision**, not a claim that the benchmark proved a model
+unsuitable on every axis.
+
+**Model store (2026-12-05).** The Dorna tag was removed with `ollama rm` through a
+short-lived loopback daemon (started only for the removal and stopped
+afterwards). The registry manifest, the 4,661,211,712-byte model layer and the
+tag's other layers were deleted; no manifest references `dorna` remain and
+`ollama list` no longer shows the tag. Available space rose from 18,424,652 KiB
+to 22,976,604 KiB (**+4,551,952 KiB ≈ 4.34 GiB**). No other model was deleted:
+`qwen2.5:7b`, `llama3.2:latest` and the unrelated HF GGUF remain in the store.
+
+**Wiring verified (2026-12-05).** Two CLI runs over the same brief produced
+byte-identical output (SHA-256 `185807a6b877b829fcf0f35e2b2cb2c4c343245ee59b07d5cbc989f2363f692f`),
+with exactly the three channels, `mode: dry-run`, `persisted: false`,
+`provider: mock`, `routing_policy: mock-only`, `network: sealed`,
+`database: not-connected`. The TypeScript bridge still spawns only the fixed
+script path with argv and `shell: false`, and re-checks mock/sealed/dry-run,
+exactly three contract-valid channels and the Telegram cap. The action remains
+parameterless and re-checks `getAdminSession()`. Suites:
+`test_fashion_template_renderer` **32/32** and `test_copy_quality_benchmark`
+**32/32** pass.
+
+**Unchanged.** D-176 (the local-AI runtime default for *other* AI tasks) is not
+amended; B7 simply does not use it. D-178/D-181 restrictions remain: mock /
+renderer only, no external or paid AI, no automatic save or publish, no database
+persistence from preview, no Docker-to-host Ollama connection, product form stays
+the source of truth. Production activation remains owner-gated (D-045/D-139)
+even though the engine choice is final.
+
+**Record retained.** The benchmark harness
+(`local/scripts/benchmark_copy_quality.py`), its fixtures
+(`local/fixtures/copy_benchmark_v1.json`) and its tests
+(`local/tests/test_copy_quality_benchmark.py`) are committed as the reproducible
+evidence for this decision. The `/tmp/b7-copy-benchmark` scratch directory and
+other temporary run files were removed after the numbers above were recorded.
+
+**Not in this decision.** No deployment or publication · no provider selection
+for non-B7 AI tasks · no change to contracts, panel UI, database, payments, SMS
+or Docker · no reopening of completed phases.

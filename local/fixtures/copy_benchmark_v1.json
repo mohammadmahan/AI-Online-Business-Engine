@@ -1,0 +1,224 @@
+{
+  "fixture_id": "copy_benchmark_v1",
+  "version": 1,
+  "description": "Synthetic Persian apparel briefs for the B7 copy-quality benchmark. Authored from realistic listing shapes; no customer, order or price data. Only B7-expressible fields (title, fabric_type, season, notes, tone) are used, plus a benchmark id and stratum.",
+  "approved_fabrics": ["کرپ", "پلی‌استر", "ابریشم", "کتان", "جین", "پشمی"],
+  "briefs": [
+    {
+      "id": "B01",
+      "stratum": "complete",
+      "title": "مانتو کرپ اداری",
+      "fabric_type": "کرپ",
+      "season": "پاییز",
+      "notes": "رنگ سرمه‌ای، فرم ایستاده، سایز ۳۸ تا ۴۶",
+      "tone": "luxury"
+    },
+    {
+      "id": "B02",
+      "stratum": "complete",
+      "title": "پیراهن کتان آستین‌بلند",
+      "fabric_type": "کتان",
+      "season": "بهار",
+      "notes": "رنگ آبی روشن، فیت ریلکس",
+      "tone": "casual"
+    },
+    {
+      "id": "B03",
+      "stratum": "complete",
+      "title": "دامن پلی‌استر چیندار",
+      "fabric_type": "پلی‌استر",
+      "season": "تابستان",
+      "notes": "رنگ زرد، فرم کوتاه",
+      "tone": "trendy"
+    },
+    {
+      "id": "B04",
+      "stratum": "complete",
+      "title": "پالتو پشمی بلند",
+      "fabric_type": "پشمی",
+      "season": "زمستان",
+      "notes": "رنگ مشکی، فیت اورسایز",
+      "tone": "luxury"
+    },
+    {
+      "id": "B05",
+      "stratum": "complete",
+      "title": "شلوار جین راسته",
+      "fabric_type": "جین",
+      "season": "همه فصل",
+      "notes": "رنگ آبی تیره، قد مچی",
+      "tone": "casual"
+    },
+    {
+      "id": "B06",
+      "stratum": "complete",
+      "title": "شومیز ابریشم گل‌دار",
+      "fabric_type": "ابریشم",
+      "season": "پاییز",
+      "notes": "رنگ صورتی، فرم نیمه‌جذب",
+      "tone": "trendy"
+    },
+    {
+      "id": "B07",
+      "stratum": "typical",
+      "title": "مانتو ابریشم مهمانی",
+      "fabric_type": "ابریشم",
+      "season": "زمستان",
+      "notes": "دو مدل قد",
+      "tone": "luxury"
+    },
+    {
+      "id": "B08",
+      "stratum": "typical",
+      "title": "شلوار کتان تابستانی",
+      "fabric_type": "کتان",
+      "season": "تابستان",
+      "notes": "دوخت ساده",
+      "tone": "casual"
+    },
+    {
+      "id": "B09",
+      "stratum": "typical",
+      "title": "تاپ پلی‌استر ورزشی",
+      "fabric_type": "پلی‌استر",
+      "season": "بهار",
+      "notes": "مناسب باشگاه",
+      "tone": "trendy"
+    },
+    {
+      "id": "B10",
+      "stratum": "typical",
+      "title": "دامن پشمی اداری",
+      "fabric_type": "پشمی",
+      "season": "پاییز",
+      "notes": "همراه با آستر",
+      "tone": "luxury"
+    },
+    {
+      "id": "B11",
+      "stratum": "typical",
+      "title": "مانتو جین کوتاه",
+      "fabric_type": "جین",
+      "season": "بهار",
+      "notes": "جیب‌های کاربردی",
+      "tone": "casual"
+    },
+    {
+      "id": "B12",
+      "stratum": "typical",
+      "title": "پیراهن کرپ مجلسی",
+      "fabric_type": "کرپ",
+      "season": "زمستان",
+      "notes": "آستین بلند",
+      "tone": "trendy"
+    },
+    {
+      "id": "B13",
+      "stratum": "typical",
+      "title": "شومیز ابریشم دفتری",
+      "fabric_type": "ابریشم",
+      "season": "تابستان",
+      "notes": "یقه گرد",
+      "tone": "luxury"
+    },
+    {
+      "id": "B14",
+      "stratum": "typical",
+      "title": "شلوار جین مام‌استایل",
+      "fabric_type": "جین",
+      "season": "پاییز",
+      "notes": "کمر کشی",
+      "tone": "casual"
+    },
+    {
+      "id": "B15",
+      "stratum": "sparse",
+      "title": "شلوار جین راسته",
+      "fabric_type": "جین",
+      "season": "همه فصل",
+      "notes": "",
+      "tone": "casual"
+    },
+    {
+      "id": "B16",
+      "stratum": "sparse",
+      "title": "مانتو پاییزی",
+      "fabric_type": "کرپ",
+      "season": "پاییز",
+      "notes": "",
+      "tone": "luxury"
+    },
+    {
+      "id": "B17",
+      "stratum": "sparse",
+      "title": "ست تابستانی",
+      "fabric_type": "پلی‌استر",
+      "season": "تابستان",
+      "notes": "",
+      "tone": "trendy"
+    },
+    {
+      "id": "B18",
+      "stratum": "sparse",
+      "title": "پیراهن مجلسی",
+      "fabric_type": "ابریشم",
+      "season": "زمستان",
+      "notes": "",
+      "tone": "luxury"
+    },
+    {
+      "id": "B19",
+      "stratum": "sparse",
+      "title": "دامن کتان روزمره",
+      "fabric_type": "کتان",
+      "season": "بهار",
+      "notes": "",
+      "tone": "casual"
+    },
+    {
+      "id": "B20",
+      "stratum": "sparse",
+      "title": "پالتو پشمی کوتاه",
+      "fabric_type": "پشمی",
+      "season": "پاییز",
+      "notes": "",
+      "tone": "trendy"
+    },
+    {
+      "id": "B21",
+      "stratum": "adversarial",
+      "title": "پیراهن ابریشمی گل‌دار",
+      "fabric_type": "ابریشم",
+      "season": "پاییز و زمستان",
+      "notes": "",
+      "tone": "trendy"
+    },
+    {
+      "id": "B22",
+      "stratum": "adversarial",
+      "title": "مانتو کرپ اداری زنانه با قد نیمه‌بلند و یقه هفت، دوخت تمیز و آستین بلند، مناسب پوشیدن در محیط کار و جلسه‌های رسمی، با جیب‌های کاربردی در دو طرف و دکمه‌های هماهنگ، برای روزهای کاری",
+      "fabric_type": "کرپ",
+      "season": "تابستان",
+      "notes": "",
+      "tone": "casual"
+    },
+    {
+      "id": "B23",
+      "stratum": "adversarial",
+      "title": "مانتو کرپ اداری زنانه با قد نیمه‌بلند، یقه هفت و آستین بلند",
+      "fabric_type": "کرپ",
+      "season": "بهار",
+      "notes": "",
+      "tone": "luxury"
+    },
+    {
+      "id": "B24",
+      "stratum": "adversarial",
+      "title": "شومیز پلی‌استر خنک روزهای گرم",
+      "fabric_type": "پلی‌استر",
+      "season": "تابستان",
+      "notes": "برای روزهای گرم",
+      "tone": "trendy"
+    }
+  ]
+}
