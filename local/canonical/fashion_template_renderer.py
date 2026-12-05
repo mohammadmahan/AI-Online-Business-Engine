@@ -401,16 +401,33 @@ def _clip_words(text: str, limit: int) -> str:
     return head.rstrip("،؛:.-") or clean[:limit]
 
 
+HASHTAG_MAX_CHARS = 60
+
+
 def _tag(value: str) -> str:
     # A hashtag is ONE token: a multi-word fact such as the season
     # «پاییز و زمستان» is joined with underscores, never emitted with a
     # space (a space ends the tag on every platform).
     token = "_".join(value.split())
-    tag = token if token.startswith("#") else f"#{token}"
-    if len(tag) > 60:
-        raise TemplateRenderError(
-            f"hashtag {tag!r} exceeds the 60-character contract")
-    return tag
+    return token if token.startswith("#") else f"#{token}"
+
+
+def _bounded_tags(raw_tags: List[str], limit: int) -> List[str]:
+    """Contract-valid tags, in order, at most `limit`.
+
+    A supplied fact whose tag token is longer than the 60-character
+    contract is omitted (the fact itself still appears in the copy), not
+    truncated: cutting a word would publish a different, unapproved term.
+    Every remaining tag is still checked by the vocabulary guard.
+    """
+    tags: List[str] = []
+    for raw in _unique(raw_tags):
+        tag = _tag(raw)
+        if len(tag) <= HASHTAG_MAX_CHARS:
+            tags.append(tag)
+        if len(tags) == limit:
+            break
+    return tags
 
 
 def _unique(values: List[str]) -> List[str]:
@@ -483,8 +500,28 @@ def _seo_meta_candidates(values: Dict[str, str]) -> List[str]:
         "مشخصات کامل و جزئیات این محصول را در صفحهٔ محصول ببینید.")
     # Every returned frame is contract-valid on its own (50–160 chars);
     # over-long combinations are dropped, never cut.
-    return [c for c in candidates
-            if 50 <= len(c) <= SEO_META_DESCRIPTION_MAX]
+    frames = [c for c in candidates
+              if 50 <= len(c) <= SEO_META_DESCRIPTION_MAX]
+    # An extreme but declared-valid brief (long title AND long fabric AND
+    # long season) can overshoot every full frame, including the clipped-
+    # title one. Facts are then shortened/omitted rather than invented or
+    # cut mid-word, so the contract still has a frame to choose from.
+    if not frames:
+        short_title = _clip_words(values["title"], 40)
+        ladder = (
+            f"«{short_title}» با پارچهٔ {values['fabric_type']}"
+            f"{colour} برای {values['season']}؛ مشخصات کامل و جزئیات "
+            "این محصول را در صفحهٔ محصول ببینید.",
+            f"«{short_title}» با پارچهٔ {values['fabric_type']}؛ "
+            "مشخصات کامل و جزئیات این محصول را در صفحهٔ محصول ببینید.",
+            f"«{short_title}»؛ مشخصات کامل و جزئیات این محصول را در "
+            "صفحهٔ محصول ببینید.",
+        )
+        # Most-informative first: keep the fabric (a required field) for
+        # as long as the frame fits, then fall back to title + pointer.
+        frames = [c for c in ladder
+                  if 50 <= len(c) <= SEO_META_DESCRIPTION_MAX][:1]
+    return frames
 
 
 def _seo_meta(values: Dict[str, str]) -> str:
@@ -533,7 +570,7 @@ def _render_seo(values: Dict[str, str]) -> Dict:
 def _instagram_hashtags(values: Dict[str, str]) -> List[str]:
     tags = [values["fabric_type"], values["season"], _season_tag(values)]
     tags += list(INSTAGRAM_CURATED_TAGS)
-    return [_tag(tag) for tag in _unique(tags)[:10]]
+    return _bounded_tags(tags, 10)
 
 
 def _render_instagram(values: Dict[str, str]) -> Dict:
@@ -566,9 +603,9 @@ def _render_telegram(values: Dict[str, str]) -> Dict:
     ])
     return {
         "announcement_fa": announcement,
-        "hashtags": [_tag(tag) for tag in _unique(
+        "hashtags": _bounded_tags(
             [values["fabric_type"], values["season"],
-             _season_tag(values)])],
+             _season_tag(values)], 30),
         "cta_fa": _pick(TELEGRAM_CTAS[tone], values,
                         "telegram_announcement", "cta").format(**values),
     }

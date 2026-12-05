@@ -142,6 +142,26 @@ class ContractAndFrameworkTests(unittest.TestCase):
             self.assertNotIn(" ", tag, f"{tag} is not a single hashtag token")
             self.assertLessEqual(len(tag), 60)
 
+    def test_max_length_fabric_still_renders_all_three_channels(self):
+        # Declared max fabric (60 chars) would make a 61-char tag token,
+        # over the contract's 60-char tag bound. The tag is omitted while
+        # the fact stays in the copy, so the shared three-channel path and
+        # the SEO fallback both succeed instead of failing closed.
+        facts = {**SPARSE, "fabric_type": "پ" * 60, "season": "ص" * 40}
+        pack = render_pack(**facts)
+        self.assertTrue(pack.to_dict()["channels"])
+        for channel in ("instagram_caption", "telegram_announcement"):
+            tags = pack.channel(channel)["hashtags"]
+            self.assertGreaterEqual(len(tags), 1, channel)
+            self.assertTrue(all(len(tag) <= 60 for tag in tags), channel)
+            self.assertNotIn("#" + "پ" * 60, tags)
+        caption = pack.channel("instagram_caption")["caption_fa"]
+        self.assertIn("پ" * 60, caption)
+        meta = pack.channel("seo_copy")["meta_description_fa"]
+        self.assertGreaterEqual(len(meta), 50)
+        self.assertLessEqual(len(meta), 160)
+        self.assertIn("صفحهٔ محصول", meta)
+
     def test_multiword_season_is_rendered_as_single_token_tags(self):
         # The demo product's season is «پاییز و زمستان»: a space would end
         # a hashtag on every platform, so the tag joins words with "_".
@@ -203,12 +223,23 @@ class ContractAndFrameworkTests(unittest.TestCase):
                 self.assertLessEqual(length, SEO_META_DESCRIPTION_MAX)
 
     def test_seo_meta_description_stays_in_contract_for_extreme_titles(self):
-        for title in ("ع" * 200, "کت"):
-            payload = render_channel("seo_copy", **{**SPARSE, "title": title})
-            length = len(payload["meta_description_fa"])
-            with self.subTest(title=title[:10], length=length):
-                self.assertGreaterEqual(length, 50)
-                self.assertLessEqual(length, 160)
+        for extra in (
+            {"title": "ع" * 200},
+            {"title": "کت"},
+            # Declared-valid maxima: a long title alone cannot fit, and
+            # long fabric/season values push every full frame over 160.
+            {"title": "ع" * 200, "fabric_type": "پ" * 60,
+             "season": "ص" * 40},
+            {"title": "مانتو", "fabric_type": "پ" * 60,
+             "season": "ص" * 40},
+        ):
+            payload = render_channel("seo_copy", **{**SPARSE, **extra})
+            meta = payload["meta_description_fa"]
+            with self.subTest(extra=extra, length=len(meta)):
+                self.assertGreaterEqual(len(meta), 50)
+                self.assertLessEqual(len(meta), 160)
+                self.assertIn("صفحهٔ محصول", meta)
+                self.assertNotIn("پیام", meta)
 
     def test_seo_meta_title_is_under_sixty_chars(self):
         for facts in PRODUCTS + ({**SPARSE, "title": "ع" * 200},):

@@ -7403,3 +7403,64 @@ continues to point at the same product page; no other channel or intent changed.
 **Unchanged / not in this batch.** Three channels and tones; contracts; the
 Instagram/Telegram intent CTAs; colour/fit; hashtags; SMS; category; raw notes;
 persistence; paid AI; deployment; Docker/Ollama.
+
+## D-186 — B7 extreme valid briefs get a contract-valid SEO fallback
+
+**Date:** 2026-12-05
+**Status:** Implemented locally/offline after the B7 quality review.
+Nothing staged, committed, pushed or deployed. D-182–D-185 remain in force.
+**Source:** corpus review of declared-valid maxima (`title` 200,
+`fabric_type` 60, `season` 40) — every SEO frame, including the clipped-title
+fallback, exceeded 160 characters, so a valid brief was refused fail-closed.
+
+**Decision.** Keep the 140–160 preference and the 50–160 contract, but make
+the fallback a short ladder that omits (never invents or cuts) facts when even
+the clipped-title frame overshoots: title stays clipped on a word boundary,
+then colour/season may be omitted. The ladder is consulted only when no frame
+is 50–160, so candidate sets and byte-identical output for ordinary briefs are
+unchanged.
+
+**Verification (2026-12-05).**
+
+- `test_fashion_template_renderer` 38/38 incl. new max-title + max-fabric +
+  max-season cases; meta 50–160, points at «صفحهٔ محصول», no «پیام».
+- Normal corpus unchanged; replay byte-identical; renderer median **0.4228 ms**
+  per three-channel pack vs **0.4236 ms** at HEAD (same host, 9×200 runs,
+  warm — no regression; difference within noise).
+- `test_copy_quality_benchmark` 32/32; commerce build exit 0, bridge 16/16,
+  panel 14/14.
+
+**Known remaining limitation (not fixed here).** A 60-character
+`fabric_type` is still refused by the pre-existing 60-character hashtag cap
+(`#<fabric>` is 61), before SEO rendering. That is a separate guard and left
+unchanged for a dedicated fix.
+
+## D-187 — B7 max-length fabric: omit the over-long tag, keep the fact
+
+**Date:** 2026-12-05
+**Status:** Implemented locally/offline during the D-186 boundary review.
+Nothing staged, committed, pushed or deployed. D-186 stays as written; this
+entry supersedes its "known remaining limitation" only.
+**Source:** `fabric_type` is valid up to 60 characters, but its hashtag token
+`#<fabric>` is 61 and hit the 60-character tag cap in the hashtag stage, so a
+declared-valid brief failed closed before SEO/contract validation. Reproduced
+through `render_pack` and the CLI (exit 1, empty stdout).
+
+**Decision.** `_bounded_tags` filters tags whose token exceeds 60 characters
+and keeps the rest (IG ≤10, Telegram ≤3). The fact itself stays in the caption,
+alt text and meta; only the unusable tag is omitted. Tags are never truncated,
+so no unapproved term is published, and the vocabulary guard still runs over
+every emitted tag. The SEO fallback ladder now keeps the first (most
+informative) fitting frame, so a 60-character fabric stays in the meta instead
+of being dropped because of hash selection.
+
+**Verification (2026-12-05).**
+
+- `test_fashion_template_renderer` **39/39**, incl. a full three-channel
+  `render_pack` case at 60-char fabric + 40-char season: ≥1 tag per channel,
+  all ≤60 chars, fact still in the caption, meta 50–160 with «صفحهٔ محصول».
+- CLI boundary brief: exit 0; IG 7 tags, Telegram 2, meta 136 chars; replay
+  byte-identical. Genuinely invalid input still fails closed (title 201,
+  fabric 61, tabs, unknown tone → `TemplateRenderError`; CLI exit 2/1).
+- Normal corpus (18 cases) byte-identical to HEAD; benchmark 32/32; commerce
+  build exit 0, bridge 16/16, panel 14/14.

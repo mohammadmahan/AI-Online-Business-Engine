@@ -6179,3 +6179,51 @@ SMS/category/notes/persistence change.
 
 **Unchanged:** three channels/tones, contracts, Instagram/Telegram CTAs,
 colour/fit, hashtags, SMS, category, raw notes, persistence, deployment.
+
+## B7 — contract-valid SEO fallback for extreme valid briefs — 2026-12-05
+
+> **Status:** IMPLEMENTED and VERIFIED locally/offline after the B7 quality
+> review. Decision record: **D-186**. No stage/commit/push/deploy.
+
+- [x] **Defect.** A brief at the declared maxima (`title` 200, `fabric_type` 60,
+      `season` 40) failed closed: every SEO frame, including the clipped-title
+      fallback, exceeded 160 characters.
+- [x] **Fix.** Added an SEO fallback ladder used only when no candidate is
+      50–160: clipped title, then omit colour/season instead of inventing or
+      cutting facts. Ordinary candidate sets and byte-identical output unchanged.
+- [x] **Regression coverage.** `test_seo_meta_description_stays_in_contract_for
+      _extreme_titles` now covers max title alone, max title + fabric + season,
+      and short title + max fabric + season; asserts 50–160, product-page
+      pointer and no «پیام».
+- [x] **Tests.** `test_fashion_template_renderer` **38/38**; benchmark
+      **32/32**; commerce build exit 0, bridge **16/16**, panel **14/14**; CLI
+      replay byte-identical.
+- [x] **Runtime.** Three-channel pack median **0.4228 ms** vs **0.4236 ms** at
+      HEAD (same host, 9 rounds × 200 warm iterations) — no measurable
+      regression; difference is within noise, no baseline claim beyond this.
+
+**Remaining limitation (separate, not fixed):** a 60-character `fabric_type`
+is still refused by the pre-existing 60-character hashtag cap.
+
+**Unchanged:** three channels/tones, contracts, SEO CTAs, colour/fit, SMS,
+category, notes, persistence, deployment.
+
+## B7 — max-length fabric no longer fails in the hashtag stage — 2026-12-05
+
+> **Status:** IMPLEMENTED and VERIFIED locally/offline. Decision: **D-187**.
+> Resolves the limitation recorded in D-186. No stage/commit/push/deploy.
+
+- [x] **Defect.** `fabric_type` 60 (declared valid) produced a 61-character tag
+      and failed closed in IG/TG before the SEO fallback; CLI exited 1 with no
+      stdout.
+- [x] **Fix.** `_bounded_tags` omits only over-long tag tokens (never truncates
+      a fact) and keeps the remaining tags; the SEO fallback keeps the first,
+      most informative fitting frame.
+- [x] **Coverage.** New three-channel regression at 60-char fabric + 40-char
+      season; existing extreme-SEO test retained.
+- [x] **Tests.** renderer **39/39**; benchmark **32/32**; commerce build exit 0,
+      bridge **16/16**, panel **14/14**; normal 18-case corpus byte-identical to
+      HEAD; CLI boundary exit 0, replay byte-identical.
+
+**Remaining:** no known B7 boundary refusal. Truly invalid input still fails
+closed; colour/fit, SMS, integrations, deployment unchanged.
