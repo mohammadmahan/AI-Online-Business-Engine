@@ -42,6 +42,8 @@ smuggle new vocabulary into a proposal.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import asdict, dataclass
 from typing import Dict, List, Tuple
 
@@ -77,32 +79,154 @@ SEO_META_TITLE_MAX = 60
 # quality, a comfort level, a fit or any other benefit the seller did
 # not state.
 
-INSTAGRAM_HOOKS: Dict[str, str] = {
-    "luxury": "{title}؛ انتخابی ساده و هماهنگ برای {season}.",
-    "casual": "{title} رسید؛ همان چیزی که برای {season} می‌خواستی.",
-    "trendy": "{title}؛ برای {season} به‌روز باش و همین را بردار.",
+#
+# Each tone owns a small bank of interchangeable blocks. A bank entry is
+# still a fact-safe template: it may only restate supplied facts, give a
+# styling/ordering instruction, or point at the product page / DM / the
+# channel's own ID. There is no price, link, discount, delivery,
+# availability or size-service claim in any of them.
+#
+# VARIETY WITHOUT RANDOMNESS: `_stable_variant_index` hashes the canonical,
+# validated facts plus the channel and slot name, so the same brief always
+# selects the same entry (byte-identical replay), while different products
+# spread across the bank.
+
+INSTAGRAM_HOOKS: Dict[str, Tuple[str, ...]] = {
+    "luxury": (
+        "{title}؛ انتخابی ساده و هماهنگ برای {season}.",
+        "{title}؛ با پارچهٔ {fabric_type}، انتخابی آرام برای {season}.",
+        "{title}؛ یک انتخاب ساده برای {season}.",
+    ),
+    "casual": (
+        "{title}؛ همان چیزی که برای {season} می‌خواستی.",
+        "{title} برای {season}؛ یک ست ساده.",
+        "{title}؛ همان انتخابی که برای {season} کم داشتی.",
+    ),
+    "trendy": (
+        "{title}؛ برای {season} به‌روز باش و همین را بردار.",
+        "{title}؛ استایل {season_style} را با همین کامل کن.",
+        "{title}؛ برای {season}، یک ست متفاوت ببند.",
+    ),
 }
-INSTAGRAM_BODIES: Dict[str, str] = {
-    "luxury": "پارچهٔ {fabric_type} را با کفش و کیف {season_style} ست کن.",
-    "casual": "پارچهٔ {fabric_type} برای روزهای {season_style}؛ بپوش، ست کن "
-              "و برو.",
-    "trendy": "پارچهٔ {fabric_type} را با استایل {season_style} ترکیب کن.",
+INSTAGRAM_BODIES: Dict[str, Tuple[str, ...]] = {
+    "luxury": (
+        "پارچهٔ {fabric_type} را با کفش و کیف {season_style} ست کن.",
+        "پارچهٔ {fabric_type} را با کفش و کیف {season_style} هماهنگ کن.",
+        "جنس {fabric_type} را برای ست‌های {season_style} انتخاب کن.",
+    ),
+    "casual": (
+        "پارچهٔ {fabric_type} برای روزهای {season_style}؛ بپوش، ست کن "
+        "و برو.",
+        "پارچهٔ {fabric_type} برای روزهای {season_style}؛ یک ست ساده ببند.",
+        "با پارچهٔ {fabric_type}، ست کردن برای {season_style} ساده است.",
+    ),
+    "trendy": (
+        "پارچهٔ {fabric_type} را با استایل {season_style} ترکیب کن.",
+        "پارچهٔ {fabric_type} را با استایل {season_style} ترکیب کن و متمایز شو.",
+        "برای ست‌های {season_style}، پارچهٔ {fabric_type} را انتخاب کن.",
+    ),
 }
-INSTAGRAM_CTAS: Dict[str, str] = {
-    "luxury": "برای دیدن جزئیات و ثبت سفارش، به دایرکت پیام دهید.",
-    "casual": "برای سفارش، همین حالا دایرکت پیام بده.",
-    "trendy": "برای دیدن جزئیات دایرکت بده و سفارشت را ثبت کن.",
+
+# CTA banks differ by USER INTENT, not word order: view the product
+# details, start an order, or ask a general product question. Every intent
+# uses only the destination the preview already has (Instagram DM or the
+# Telegram channel ID); there is no literal URL, size/colour consultation
+# or other service in any entry.
+INSTAGRAM_CTAS: Dict[str, Tuple[str, ...]] = {
+    "luxury": (
+        "برای دیدن جزئیات، به دایرکت پیام دهید.",
+        "برای ثبت سفارش، به دایرکت پیام دهید.",
+        "اگر پرسشی دربارهٔ این محصول دارید، در دایرکت پیام دهید.",
+    ),
+    "casual": (
+        "برای دیدن جزئیات، دایرکت پیام بده.",
+        "برای ثبت سفارش، دایرکت پیام بده.",
+        "پرسشی داری؟ در دایرکت پیام بده.",
+    ),
+    "trendy": (
+        "برای دیدن جزئیات، همین حالا دایرکت بده.",
+        "برای ثبت سفارش، همین حالا دایرکت بده.",
+        "سؤالت را دربارهٔ این محصول در دایرکت پیام بده.",
+    ),
 }
-TELEGRAM_LEADS: Dict[str, str] = {
-    "luxury": "برای {season}؛ با پارچهٔ {fabric_type}.",
-    "casual": "برای روزهای {season}؛ بپوش و ست کن.",
-    "trendy": "استایل {season_style} را با همین ست کامل کن.",
+TELEGRAM_LEADS: Dict[str, Tuple[str, ...]] = {
+    "luxury": (
+        "برای {season}؛ با پارچهٔ {fabric_type}.",
+        "برای {season}؛ جنس {fabric_type}.",
+        "برای {season}؛ با پارچهٔ {fabric_type} و یک ست ساده.",
+    ),
+    "casual": (
+        "برای روزهای {season}؛ بپوش و ست کن.",
+        "برای {season}؛ یک ست ساده ببند.",
+        "برای {season}؛ با پارچهٔ {fabric_type} و ست روزمره.",
+    ),
+    "trendy": (
+        "استایل {season_style} را با همین ست کامل کن.",
+        "برای {season}؛ با پارچهٔ {fabric_type} به‌روز بمان.",
+        "ست {season_style} را با همین کامل کن.",
+    ),
 }
-TELEGRAM_CTAS: Dict[str, str] = {
-    "luxury": "برای مشاورهٔ رنگ و ثبت سفارش، به آیدی همین کانال پیام دهید.",
-    "casual": "برای سفارش، همین حالا به آیدی کانال پیام بده.",
-    "trendy": "برای جزئیات و ثبت سفارش، به آیدی کانال پیام بده.",
+TELEGRAM_CTAS: Dict[str, Tuple[str, ...]] = {
+    "luxury": (
+        "برای دیدن جزئیات، به آیدی همین کانال پیام دهید.",
+        "برای ثبت سفارش، به آیدی همین کانال پیام دهید.",
+        "پرسش‌هایتان دربارهٔ این محصول را به آیدی همین کانال "
+        "پیام دهید.",
+    ),
+    "casual": (
+        "برای دیدن جزئیات، به آیدی کانال پیام بده.",
+        "برای ثبت سفارش، به آیدی کانال پیام بده.",
+        "سؤالت را دربارهٔ این محصول به آیدی کانال پیام بده.",
+    ),
+    "trendy": (
+        "برای دیدن جزئیات، همین حالا به آیدی کانال پیام بده.",
+        "برای ثبت سفارش، همین حالا به آیدی کانال پیام بده.",
+        "پرسشت را دربارهٔ این محصول به آیدی کانال پیام بده.",
+    ),
 }
+
+SEO_WEB_LEADS: Dict[str, str] = {
+    "luxury": "این {title} با پارچهٔ {fabric_type} برای {season} "
+              "انتخاب شده است.",
+    "casual": "این {title} برای {season} است؛ با پارچهٔ {fabric_type} "
+              "و یک ست ساده.",
+    "trendy": "برای {season}، {title} با پارچهٔ {fabric_type} را بردار "
+              "و متفاوت ست کن.",
+}
+
+# SEO meta frames are composed from a tone-specific opener and a shared
+# workflow closer, plus the title/fabric/season head. The empty opener is
+# deliberate: long titles need a shorter frame to stay inside 140–160.
+# Openers are styling instructions and closers point at the existing
+# product page / order flow only.
+SEO_META_OPENERS: Dict[str, Tuple[str, ...]] = {
+    "luxury": (
+        "",
+        "ست‌کردن آن با کفش و کیف ساده است. ",
+        "برای ست‌های روزمره، آن را با کفش و کیف هماهنگ کن. ",
+    ),
+    "casual": (
+        "",
+        "برای روزهای {season_style}، یک ست ساده ببند. ",
+        "آن را با کفش و کیف ست کن و بپوش. ",
+    ),
+    "trendy": (
+        "",
+        "برای ست {season_style}، همین را بردار. ",
+        "استایل {season_style} را با همین کامل کن. ",
+    ),
+}
+SEO_META_CLOSERS: Tuple[str, ...] = (
+    "مشخصات کامل این محصول را در صفحهٔ محصول ببینید و برای ثبت "
+    "سفارش پیام دهید.",
+    "مشخصات کامل و جزئیات این محصول را در صفحهٔ محصول ببینید و برای "
+    "ثبت سفارش پیام دهید.",
+    "مشخصات کامل و جزئیات این محصول را در صفحهٔ محصول ببینید و برای "
+    "ثبت سفارش یا پرسش پیام دهید.",
+    "مشخصات کامل و جزئیات این محصول را در صفحهٔ محصول ببینید.",
+    "مشخصات کامل را در صفحهٔ محصول ببینید.",
+    "جزئیات این محصول را در صفحهٔ محصول ببینید.",
+)
 
 # Curated Persian fashion tags. These are topical words, not product
 # facts: the shared vocabulary guard still runs over every one of them,
@@ -242,6 +366,29 @@ def _season_adjective(season: str) -> str:
     return f"{value}ی"
 
 
+def _stable_variant_index(values: Dict[str, str], channel: str,
+                          slot: str, size: int) -> int:
+    """Deterministic bank index for one channel/slot.
+
+    The hash covers ONLY canonical validated facts (title, fabric, season,
+    colour, fit, tone) plus the channel and slot name. No randomness, no
+    clock, no process state: the same brief always picks the same entry, so
+    output stays byte-identical, while different products spread across the
+    bank. Not cryptographic; only a stable selector.
+    """
+    material = json.dumps(
+        {key: values[key] for key in
+         ("title", "fabric_type", "season", "color", "fit", "tone")},
+        ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    seed = f"b7|{channel}|{slot}|{material}".encode("utf-8")
+    return int.from_bytes(hashlib.sha256(seed).digest()[:8], "big") % size
+
+
+def _pick(bank: Tuple[str, ...], values: Dict[str, str], channel: str,
+          slot: str) -> str:
+    return bank[_stable_variant_index(values, channel, slot, len(bank))]
+
+
 def _clip_words(text: str, limit: int) -> str:
     """Trim to `limit` chars on a word boundary (deterministic)."""
     clean = " ".join(text.split())
@@ -311,54 +458,66 @@ def _seo_keywords(values: Dict[str, str]) -> List[str]:
     return keywords
 
 
+def _seo_meta_candidates(values: Dict[str, str]) -> List[str]:
+    """Every complete meta frame for these validated facts and tone.
+
+    Each frame is `head + tone opener + shared closer`. Openers and closers
+    are complete sentences; nothing is ever cut or padded. The empty
+    opener exists so a long title still has a short enough frame.
+    """
+    colour = f" و رنگ {values['color']}" if values["color"] else ""
+    head = (f"«{values['title']}» با پارچهٔ {values['fabric_type']}"
+            f"{colour} برای {values['season']}؛ ")
+    candidates = [
+        head + opener.format(**values) + closer
+        for opener in SEO_META_OPENERS[values["tone"]]
+        for closer in SEO_META_CLOSERS
+    ]
+    # Only a title too long for every full frame is shortened, on a word
+    # boundary; the sentence itself stays complete.
+    candidates.append(
+        f"«{_clip_words(values['title'], 40)}» با پارچهٔ "
+        f"{values['fabric_type']}{colour} برای {values['season']}؛ "
+        "مشخصات کامل و جزئیات این محصول را در صفحهٔ محصول ببینید.")
+    # Every returned frame is contract-valid on its own (50–160 chars);
+    # over-long combinations are dropped, never cut.
+    return [c for c in candidates
+            if 50 <= len(c) <= SEO_META_DESCRIPTION_MAX]
+
+
 def _seo_meta(values: Dict[str, str]) -> str:
     """SERP meta description: prefer 140–160 chars, always 50–160.
 
-    The ladder is longest-first: a candidate that overshoots 160 is
-    skipped (never cut) and the next, shorter frame is tried.
+    Frames that would overshoot the snippet are excluded, never cut; the
+    eligible frames are chosen from by the stable variant hash, so products
+    and tones do not all receive the same meta description.
     """
-    colour = f" و رنگ {values['color']}" if values["color"] else ""
-    title = values["title"]
-    fabric = values["fabric_type"]
-    season = values["season"]
-    candidates = [
-        f"«{title}» با پارچهٔ {fabric}{colour} برای {season}؛ مشخصات، "
-        "رنگ‌های موجود، سایزبندی و راهنمای خرید را در صفحهٔ همین محصول "
-        "ببینید و برای مشاورهٔ سایز و ثبت سفارش پیام دهید.",
-        f"«{title}» با پارچهٔ {fabric}{colour}، انتخابی هماهنگ برای "
-        f"{season}؛ مشخصات، رنگ‌های موجود، سایزبندی و راهنمای خرید را در "
-        "صفحهٔ همین محصول ببینید.",
-        f"«{title}» با پارچهٔ {fabric}{colour} برای {season}؛ جزئیات، "
-        "رنگ‌های موجود و راهنمای سایز را در صفحهٔ محصول ببینید و "
-        "سفارشتان را ثبت کنید.",
-        f"«{title}» با پارچهٔ {fabric}{colour} برای {season}؛ مشخصات، "
-        "سایزبندی و راهنمای خرید را در صفحهٔ محصول ببینید و برای مشاورهٔ "
-        "سایز پیام دهید.",
-        f"«{_clip_words(title, 40)}» با پارچهٔ {fabric} برای {season}؛ "
-        "مشخصات، سایزبندی و راهنمای خرید را در صفحهٔ محصول ببینید.",
-    ]
-    for candidate in candidates:
-        if SEO_META_DESCRIPTION_MIN <= len(candidate) <= \
-                SEO_META_DESCRIPTION_MAX:
-            return candidate
-    # No candidate fills the snippet: use the longest one that still
-    # satisfies the contract (50–160) rather than cutting a word.
+    candidates = _seo_meta_candidates(values)
+    preferred = [c for c in candidates
+                 if SEO_META_DESCRIPTION_MIN <= len(c)
+                 <= SEO_META_DESCRIPTION_MAX]
+    if preferred:
+        return preferred[_stable_variant_index(
+            values, "seo_copy", "meta", len(preferred))]
+    # No candidate fills the snippet: choose among the frames that still
+    # satisfy the contract (50–160) rather than cutting a word.
     fitting = [c for c in candidates
                if 50 <= len(c) <= SEO_META_DESCRIPTION_MAX]
     if not fitting:
         raise TemplateRenderError(
             "SEO meta description does not fit the 50–160 character contract")
-    return max(fitting, key=len)
+    fitting.sort(key=len, reverse=True)
+    return fitting[_stable_variant_index(
+        values, "seo_copy", "meta-fallback", len(fitting))]
 
 
 def _render_seo(values: Dict[str, str]) -> Dict:
     bullets = "\n".join(_spec_bullets(values))
+    lead = SEO_WEB_LEADS[values["tone"]].format(**values)
     web_copy = (
         f"{SEO_TITLE_TEMPLATE.format(**values)}\n\n"
-        f"با پارچهٔ {values['fabric_type']} برای {values['season']} انتخاب "
-        "شده است. مشخصات همین محصول، رنگ‌های "
-        "موجود و سایزبندی را در صفحهٔ محصول بررسی کنید و برای مشاورهٔ "
-        f"سایز پیام دهید.\n\n"
+        f"{lead} مشخصات همین محصول و جزئیات آن را در صفحهٔ محصول "
+        "بررسی کنید و برای ثبت سفارش پیام دهید.\n\n"
         f"مشخصات این محصول:\n{bullets}"
     )
     return {
@@ -378,10 +537,13 @@ def _instagram_hashtags(values: Dict[str, str]) -> List[str]:
 def _render_instagram(values: Dict[str, str]) -> Dict:
     tone = values["tone"]
     blocks = [
-        INSTAGRAM_HOOKS[tone].format(**values),
-        INSTAGRAM_BODIES[tone].format(**values),
+        _pick(INSTAGRAM_HOOKS[tone], values,
+              "instagram_caption", "hook").format(**values),
+        _pick(INSTAGRAM_BODIES[tone], values,
+              "instagram_caption", "body").format(**values),
         "✨ مشخصات:\n" + "\n".join(_spec_bullets(values)),
-        INSTAGRAM_CTAS[tone],
+        _pick(INSTAGRAM_CTAS[tone], values,
+              "instagram_caption", "cta").format(**values),
     ]
     return {
         "caption_fa": "\n\n".join(blocks),
@@ -395,7 +557,8 @@ def _render_telegram(values: Dict[str, str]) -> Dict:
     tone = values["tone"]
     announcement = "\n\n".join([
         f"«{values['title']}»",
-        TELEGRAM_LEADS[tone].format(**values),
+        _pick(TELEGRAM_LEADS[tone], values,
+              "telegram_announcement", "lead").format(**values),
         "🧵 مشخصات:\n" + "\n".join(_spec_bullets(values)),
         TELEGRAM_ORDER_GUIDE,
     ])
@@ -404,7 +567,8 @@ def _render_telegram(values: Dict[str, str]) -> Dict:
         "hashtags": [_tag(tag) for tag in _unique(
             [values["fabric_type"], values["season"],
              _season_tag(values)])],
-        "cta_fa": TELEGRAM_CTAS[tone],
+        "cta_fa": _pick(TELEGRAM_CTAS[tone], values,
+                        "telegram_announcement", "cta").format(**values),
     }
 
 

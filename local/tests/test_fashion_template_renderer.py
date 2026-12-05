@@ -23,8 +23,15 @@ from canonical.fashion_copy import telegram_render
 from canonical.fashion_template_renderer import (
     CHANNEL_ORDER,
     CHANNEL_SCHEMAS,
+    INSTAGRAM_BODIES,
+    INSTAGRAM_CTAS,
+    INSTAGRAM_HOOKS,
+    TELEGRAM_CTAS,
+    TELEGRAM_LEADS,
     FashionTemplateRenderer,
     ProductFacts,
+    _seo_meta,
+    _seo_meta_candidates,
     SEO_META_DESCRIPTION_MAX,
     SEO_META_DESCRIPTION_MIN,
     SEO_META_TITLE_MAX,
@@ -54,6 +61,11 @@ PRODUCTS = (
 # this renderer: a price, a link, a discount, a phone number, a percent.
 FORBIDDEN_COPY_TOKENS = ("تومان", "ریال", "تخفیف", "http", "www.", "t.me/",
                          "0912", "%", "٪")
+# Claims/services this preview cannot support: price/link/availability,
+# delivery, guarantees and any consultation or size-guide service.
+UNSUPPORTED_CLAIM_TOKENS = ("ارسال", "موجودی", "موجود", "تخفیف", "رایگان",
+                            "ضمانت", "لینک", "سایت", "مشاوره",
+                            "راهنمای سایز", "تلفن", "آدرس")
 
 
 def _strings(value):
@@ -111,9 +123,12 @@ class ContractAndFrameworkTests(unittest.TestCase):
         self.assertIn("✨ مشخصات:", blocks[2])
         self.assertIn("• جنس: کرپ", blocks[2])
         self.assertIn("• فصل مناسب: پاییز", blocks[2])
-        # 3. the caption closes with a direct CTA
+        # 3. the caption closes with a direct CTA, one supported intent
         self.assertIn("دایرکت", blocks[-1])
-        self.assertIn("سفارش", blocks[-1])
+        self.assertTrue(
+            any(intent in blocks[-1]
+                for intent in ("دیدن جزئیات", "ثبت سفارش", "پرسش")),
+            blocks[-1])
 
     def test_instagram_hashtags_are_curated_single_tokens(self):
         instagram = render_channel("instagram_caption", **SPARSE)
@@ -142,8 +157,8 @@ class ContractAndFrameworkTests(unittest.TestCase):
                       pack.channel("instagram_caption")["hashtags"])
         caption = pack.channel("instagram_caption")["caption_fa"]
         self.assertIn("پاییز و زمستان", caption)
-        # no adjective form exists: the styling phrase says «همین فصل»
-        self.assertIn("کفش و کیف همین فصل", caption)
+        # no adjective form exists: every styling phrase says «همین فصل»
+        self.assertIn("همین فصل", caption)
         self.assertNotIn("کیف پاییز و زمستان", caption)
 
     def test_instagram_alt_text_is_persian_and_factual(self):
@@ -303,6 +318,216 @@ class ContractAndFrameworkTests(unittest.TestCase):
         self.assertEqual(json.dumps(a, ensure_ascii=False),
                          json.dumps(render_pack(**FULL).to_dict(),
                                     ensure_ascii=False))
+
+
+class VariantBankTests(unittest.TestCase):
+    """Deterministic variety: stable hash selection, no randomness."""
+
+    VARIETY_PRODUCTS = (
+        dict(title="مانتو پاییزی", fabric_type="کرپ", season="پاییز"),
+        dict(title="شومیز بهاری", fabric_type="کتان", season="بهار"),
+        dict(title="ست تابستانی", fabric_type="نخ", season="تابستان",
+             tone="trendy"),
+        dict(title="پیراهن مجلسی", fabric_type="حریر", season="زمستان",
+             color="مشکی"),
+        dict(title="پالتو زمستانی", fabric_type="پشم", season="زمستان",
+             tone="casual"),
+        dict(title="دامن میدی", fabric_type="پلی‌استر",
+             season="پاییز و زمستان"),
+        dict(title="تی‌شرت نخی", fabric_type="نخ", season="تابستان",
+             tone="casual"),
+        dict(title="کاپشن ورزشی", fabric_type="نایلون", season="پاییز",
+             tone="trendy"),
+    )
+
+    def _parts(self, facts):
+        pack = render_pack(**facts)
+        blocks = pack.channel("instagram_caption")["caption_fa"].split(
+            "\n\n")
+        telegram = pack.channel("telegram_announcement")
+        return {
+            "hook": blocks[0],
+            "body": blocks[1],
+            "cta": blocks[-1],
+            "lead": telegram["announcement_fa"].split("\n\n")[1],
+            "tg_cta": telegram["cta_fa"],
+            "meta": pack.channel("seo_copy")["meta_description_fa"],
+            "web": pack.channel("seo_copy")["web_copy_fa"],
+        }
+
+    def test_representative_products_show_variety(self):
+        parts = [self._parts(facts) for facts in self.VARIETY_PRODUCTS]
+        for slot in ("hook", "body", "cta", "lead", "tg_cta", "meta"):
+            with self.subTest(slot=slot):
+                self.assertGreaterEqual(
+                    len({part[slot] for part in parts}), 2,
+                    f"{slot} never varies across representative products")
+
+    def test_same_brief_always_picks_the_same_variants(self):
+        first = self._parts(self.VARIETY_PRODUCTS[0])
+        for _ in range(3):
+            self.assertEqual(
+                first, self._parts(self.VARIETY_PRODUCTS[0]))
+
+    def test_seo_copy_responds_to_tone(self):
+        webs = {}
+        for tone in ("luxury", "casual", "trendy"):
+            parts = self._parts({**SPARSE, "tone": tone})
+            webs[tone] = parts["web"]
+            meta = parts["meta"]
+            self.assertTrue(
+                SEO_META_DESCRIPTION_MIN <= len(meta)
+                <= SEO_META_DESCRIPTION_MAX, (tone, len(meta)))
+        self.assertEqual(len(set(webs.values())), 3, webs)
+
+    # Documented fixed corpus for bank reachability: 20 valid titles ×
+    # tones, with varied fabrics/seasons. It is stable on purpose.
+    CORPUS_TITLES = (
+        "مانتو پاییزی", "شومیز بهاری", "ست تابستانی", "پیراهن مجلسی",
+        "دامن میدی", "پالتو زمستانی", "تی‌شرت نخی", "کاپشن ورزشی",
+        "بلوز بافت", "شلوار جین", "کت کتان", "سارافون نخی",
+        "لباس مجلسی", "شومیز ابریشمی", "مانتو کوتاه", "ست ورزشی",
+        "پیراهن نخی", "دامن بلند", "شال پشمی", "بلوز کشمیر",
+    )
+    CORPUS_FABRICS = ("کرپ", "کتان", "نخ", "حریر", "پلی‌استر", "پشم",
+                      "جین")
+    CORPUS_SEASONS = ("پاییز", "بهار", "تابستان", "زمستان",
+                      "پاییز و زمستان")
+
+    @staticmethod
+    def _corpus():
+        tones = ("luxury", "casual", "trendy")
+        return [
+            (title,
+             VariantBankTests.CORPUS_FABRICS[i % len(VariantBankTests.CORPUS_FABRICS)],
+             VariantBankTests.CORPUS_SEASONS[i % len(VariantBankTests.CORPUS_SEASONS)],
+             tone)
+            for i, title in enumerate(VariantBankTests.CORPUS_TITLES)
+            for tone in tones
+        ]
+
+    @staticmethod
+    def _selected(title, fabric, season, tone):
+        channels = render_pack(title=title, fabric_type=fabric,
+                               season=season, tone=tone).channels
+        caption = channels["instagram_caption"]["caption_fa"].split("\n\n")
+        telegram = channels["telegram_announcement"]
+        return {
+            "hook": caption[0],
+            "body": caption[1],
+            "ig_cta": caption[-1],
+            "tg_lead": telegram["announcement_fa"].split("\n\n")[1],
+            "tg_cta": telegram["cta_fa"],
+        }
+
+    def test_every_bank_entry_is_fact_safe_and_supported(self):
+        values = ProductFacts(**FULL).template_values()
+        banks = {
+            "instagram_hook": INSTAGRAM_HOOKS,
+            "instagram_body": INSTAGRAM_BODIES,
+            "instagram_cta": INSTAGRAM_CTAS,
+            "telegram_lead": TELEGRAM_LEADS,
+            "telegram_cta": TELEGRAM_CTAS,
+        }
+        unsupported = UNSUPPORTED_CLAIM_TOKENS
+        markup = re.compile(r"<[^>\n]+>|```|\*\*|&(?:nbsp|amp|lt|gt);")
+        for name, bank in banks.items():
+            for tone, entries in bank.items():
+                for entry in entries:
+                    with self.subTest(bank=name, tone=tone, entry=entry):
+                        text = entry.format(**values)
+                        for token in FORBIDDEN_COPY_TOKENS + unsupported:
+                            self.assertNotIn(token, text)
+                        self.assertIsNone(re.search(r"[A-Za-z]", text))
+                        self.assertIsNone(markup.search(text))
+                        self.assertFalse(
+                            any(ord(ch) < 32 for ch in text), repr(text))
+        for tone, entries in INSTAGRAM_CTAS.items():
+            for entry in entries:
+                text = entry.format(**values)
+                self.assertIn("دایرکت", text)
+                self.assertEqual(
+                    sum(intent in text for intent in
+                        ("دیدن جزئیات", "ثبت سفارش", "پرسش", "سؤال")), 1, text)
+        for tone, entries in TELEGRAM_CTAS.items():
+            for entry in entries:
+                text = entry.format(**values)
+                self.assertIn("آیدی", text)
+                self.assertEqual(
+                    sum(intent in text for intent in
+                        ("دیدن جزئیات", "ثبت سفارش", "پرسش", "سؤال")), 1, text)
+
+    def test_every_instagram_and_telegram_variant_is_reachable(self):
+        banks = {
+            "hook": INSTAGRAM_HOOKS,
+            "body": INSTAGRAM_BODIES,
+            "ig_cta": INSTAGRAM_CTAS,
+            "tg_lead": TELEGRAM_LEADS,
+            "tg_cta": TELEGRAM_CTAS,
+        }
+        for slot, bank in banks.items():
+            for tone, entries in bank.items():
+                with self.subTest(slot=slot, tone=tone):
+                    expected = set(entries)
+                    reached = set()
+                    for title, fabric, season, corpus_tone in self._corpus():
+                        if corpus_tone != tone:
+                            continue
+                        text = self._selected(title, fabric, season,
+                                              tone)[slot]
+                        values = ProductFacts(
+                            title=title, fabric_type=fabric,
+                            season=season).validated().template_values()
+                        for entry in entries:
+                            if entry.format(**values) == text:
+                                reached.add(entry)
+                    self.assertEqual(reached, expected,
+                                     f"unreachable {slot}/{tone}: "
+                                     f"{expected - reached}")
+
+    def test_seo_meta_banks_are_valid_and_tone_reachable(self):
+        matrix = (
+            ("کت", "کرپ", "پاییز"),
+            ("مانتو پاییزی", "کرپ", "پاییز"),
+            ("مانتو کتان بلند با یقهٔ گرد و آستین بلند", "کرپ", "پاییز"),
+        )
+        for tone in ("luxury", "casual", "trendy"):
+            for title, fabric, season in matrix:
+                values = ProductFacts(
+                    title=title, fabric_type=fabric, season=season,
+                    tone=tone).validated().template_values()
+                candidates = _seo_meta_candidates(values)
+                with self.subTest(tone=tone, title=title):
+                    self.assertGreaterEqual(len(candidates), 2)
+                    for candidate in candidates:
+                        self.assertTrue(
+                            50 <= len(candidate) <= SEO_META_DESCRIPTION_MAX,
+                            (len(candidate), candidate))
+                        self.assertIsNone(re.search(r"[A-Za-z]", candidate))
+                        self.assertIsNone(
+                            re.search(r"<[^>\n]+>|```|\*\*", candidate))
+                        self.assertFalse(
+                            any(ord(ch) < 32 for ch in candidate), candidate)
+                        for token in (FORBIDDEN_COPY_TOKENS
+                                      + UNSUPPORTED_CLAIM_TOKENS):
+                            self.assertNotIn(token, candidate)
+                    eligible = [c for c in candidates
+                                if SEO_META_DESCRIPTION_MIN <= len(c)
+                                <= SEO_META_DESCRIPTION_MAX]
+                    self.assertGreaterEqual(len(eligible), 2)
+                    meta = _seo_meta(values)
+                    self.assertTrue(
+                        SEO_META_DESCRIPTION_MIN <= len(meta)
+                        <= SEO_META_DESCRIPTION_MAX, len(meta))
+        for title, fabric, season in matrix:
+            metas = {
+                tone: _seo_meta(ProductFacts(
+                    title=title, fabric_type=fabric, season=season,
+                    tone=tone).validated().template_values())
+                for tone in ("luxury", "casual", "trendy")
+            }
+            with self.subTest(title=title):
+                self.assertEqual(len(set(metas.values())), 3, metas)
 
 
 class RefusalTests(unittest.TestCase):

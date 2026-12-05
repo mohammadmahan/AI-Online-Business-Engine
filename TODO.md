@@ -6086,3 +6086,72 @@ applies to the host-run default only.
 no automatic save or publish · no database persistence from preview · no
 payment/SMS change · no Docker-to-host Ollama connection · product form remains
 the source of truth · B7 does not reopen completed phases.
+
+## B7 — copy variety batch (stable-hash banks + tone-aware SEO) — 2026-12-05
+
+> **Status:** IMPLEMENTED and VERIFIED locally/offline. Decision record: **D-183**
+> (append-only; engine choice and restrictions from D-182 unchanged).
+> **Blocked:** optional colour/fit propagation — no verified product-level fact
+> exists; see D-183 and the note below.
+
+- [x] **Deterministic variant banks.** `fashion_template_renderer.py` now holds
+      three Instagram hooks, bodies and CTAs per tone, three Telegram leads and
+      CTAs per tone, and graduated SEO meta frames plus tone-specific web leads.
+      Selection is `sha256(title|fabric|season|color|fit|tone|channel|slot)` —
+      no randomness or clock, so one brief is byte-identical on replay.
+- [x] **SEO responds to tone** through the web-copy lead and tone-specific meta
+      frames; all contract lengths (meta 50–160, web body 40–3000) still hold.
+- [x] **Claim hygiene.** New and touched copy keeps every CTA to a destination
+      the preview already supports (product page, DM, channel ID). Removed the
+      touched frames' «مشاورهٔ سایز» service claim and «رنگ‌های موجود»
+      availability claim; no link, price, discount, delivery, availability or
+      service was added.
+- [x] **Tests.** `test_fashion_template_renderer` **36/36** (4 new tests:
+      representative-product variety, deterministic replay, tone-aware SEO,
+      per-entry fact-safety and CTA destinations); `test_copy_quality_benchmark`
+      **32/32**; commerce `npm run test:build` exit 0 with `copy-preview.test.ts`
+      **16/16** and `copy-preview-panel.test.ts` **14/14**.
+- [x] **Replay check.** A 3-brief, 3-tone CLI document produced identical
+      SHA-256 output twice (`5246a1a8…`), `mode: dry-run`, `persisted: false`,
+      meta descriptions 147–148 chars.
+
+**Blocked — optional colour/fit.** The `products` row has no colour or fit
+column. Colour and size live only in the multi-row `product_variants` matrix
+(`color_name`, `size`), which `getProductForEdit` does not load; there is no fit
+field at all. Carrying either field would need a new multi-row fact source or a
+migration, so it was **not** implemented. `ProductFacts.color`/`fit` and their
+existing when-supplied/when-absent guards are unchanged, and the CLI still
+rejects `color`/`fit` as unknown brief fields (exit 2).
+
+**Unchanged:** three channels only (no SMS) · three tones · no category/occasion
+fields · raw `notes` never rendered · bridge, action, panel, session store,
+contracts and safety boundaries untouched · no commit, push or deployment.
+
+## B7 — second copy-quality batch (editorial, SEO metas, intent CTAs) — 2026-12-05
+
+> **Status:** IMPLEMENTED and VERIFIED locally/offline. Decision record: **D-184**
+> (append-only; D-182/D-183 restrictions unchanged). No stage/commit/push.
+
+- [x] **Editorial review of every Instagram/Telegram entry.** Removed
+      «ساده بمان», «پارچه را امتحان کن», «کار را تمام کن», «… رسید»,
+      «راحت و بی‌دردسر», «آمادهٔ ست شدن» and the readiness-flavoured Telegram
+      lead; wording is now factual styling/fact statements only.
+- [x] **CTA variants by intent.** Details, order and general product question
+      per tone, using only Instagram DM and the Telegram channel ID; no URL,
+      sizing/colour consultation or unsupported service.
+- [x] **Reachable tone-aware SEO meta bank.** Composed from a tone opener +
+      shared workflow closer with a graduated empty-opener frame for long
+      titles; over-length frames are dropped (never cut) and every emitted
+      candidate is 50–160. Matrix check: 3–8 eligible 140–160 frames per tone,
+      3 distinct selected metas per title across tones.
+- [x] **Tests.** `test_fashion_template_renderer` **38/38** (new: full bank
+      claim/character/contract audit incl. SEO frames; fixed 20-title corpus
+      proving every IG/TG variant reachable; SEO short/medium/long eligibility
+      and tone variation); `test_copy_quality_benchmark` **32/32**; commerce
+      build exit 0, bridge **16/16**, panel **14/14**.
+- [x] **Determinism preserved.** Stable-hash selection unchanged; CLI replay
+      byte-identical; sample metas 143–157 chars.
+
+**Unchanged:** three channels, three tones, contracts, hard caps, fail-closed
+behaviour, CLI/bridge/action/panel/session, no colour/fit/variants/hashtags/
+SMS/category/notes/persistence change.

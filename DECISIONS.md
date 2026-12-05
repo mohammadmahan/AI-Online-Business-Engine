@@ -7247,3 +7247,120 @@ other temporary run files were removed after the numbers above were recorded.
 **Not in this decision.** No deployment or publication · no provider selection
 for non-B7 AI tasks · no change to contracts, panel UI, database, payments, SMS
 or Docker · no reopening of completed phases.
+
+## D-183 — B7 copy variety batch: stable-hash variant banks and tone-aware SEO
+
+**Date:** 2026-12-05
+**Status:** Approved by direct owner instruction; **IMPLEMENTED** locally/offline
+(renderer + tests + docs). Nothing deployed or published; no commit or push.
+**Source:** the owner's instruction to implement the first scoped B7
+copy-quality improvement batch after D-182.
+
+**Decision.** The deterministic renderer gains a small bank of fact-safe Persian
+blocks per channel and tone, selected by a stable hash of the canonical,
+validated inputs; SEO becomes tone-aware. The three channels, the three tones,
+the fact inputs and every isolation/fail-closed rule are unchanged.
+
+1. **Variant banks.** Instagram now has three hooks, three bodies and three CTAs
+   per tone; Telegram has three leads and three CTAs per tone; SEO has graduated
+   meta-description frames plus a tone-specific web-copy lead. Every block may
+   only restate a supplied fact, give a styling/ordering instruction, or point
+   at the product page / DM / the channel's own ID.
+2. **Deterministic selection.** `_stable_variant_index()` hashes
+   `title|fabric_type|season|color|fit|tone`, the channel and the slot name with
+   SHA-256 and takes the first 8 bytes modulo the bank size. No randomness,
+   clock or process state: the same brief is byte-identical on every run, while
+   different products spread across the bank.
+3. **SEO tones.** `seo_copy` now varies its web-copy lead by tone and selects
+   its meta description from tone-specific plus shared frames. The four
+   contract lengths (50–160 meta, 40–3000 web body) are unchanged.
+4. **Claim removal.** The SEO frames this batch touched no longer offer
+   «مشاورهٔ سایز» (an unsupported sizing service) or «رنگ‌های موجود» (an
+   availability claim); they point at the product page and order-by-message
+   instead. No new CTA destination, link, price, discount, delivery,
+   availability or service was introduced.
+
+**Blocked item — optional colour/fit propagation.** Tracing found no verified
+single-valued product fact to carry:
+- `products` has no colour or fit column; colour and size exist only as rows of
+  `product_variants` (`color_name`, `size`), a multi-row size × colour matrix,
+  and `getProductForEdit` does not load variants. Choosing one row's colour as
+  "the" product colour would invent a product-level fact and could contradict
+  the variant matrix.
+- There is no fit field anywhere; the closest existing data is the variant
+  `size` matrix, which is not a fit attribute.
+Adding a colour/fit field to the brief would therefore require either a new
+repository read with multi-row aggregation semantics (a new fact source) or a
+schema migration, which this batch is not authorised to add. Per the
+instruction, that part was **not implemented**; `ProductFacts.color`/`fit`,
+their guards and their absence-when-unset behaviour are unchanged and remain
+covered by the existing FULL/SPARSE tests. The CLI still rejects `color`/`fit`
+as unknown brief fields (exit 2), exactly as before.
+
+**Verification (2026-12-05).**
+- `local/tests/test_fashion_template_renderer.py` **36/36** pass (4 new
+  variant-bank tests: representative-product variety, deterministic replay,
+  tone-aware SEO, and per-entry fact-safety/destination checks).
+- `local/tests/test_copy_quality_benchmark.py` **32/32** pass.
+- Commerce `npm run test:build` exit 0; `copy-preview.test.js` **16/16**;
+  `copy-preview-panel.test.js` **14/14** (real CLI subprocess path unchanged).
+- CLI replay of a 3-brief, 3-tone document produced the same SHA-256 twice
+  (`5246a1a8…`), `mode: dry-run`, `persisted: false`, all channels contract-valid;
+  meta descriptions measured 147–148 chars.
+
+**Not in this batch.** No SMS channel · no new tones · no category or occasion
+fields · no raw `notes` in copy · no change to contracts, bridge, action, panel,
+session store, database, Docker, payments or deployment · no commit or push.
+
+## D-184 — B7 editorial polish, reachable tone-aware SEO metas, intent-based CTAs
+
+**Date:** 2026-12-05
+**Status:** Approved by direct owner instruction; **IMPLEMENTED** locally/offline.
+Nothing staged, committed, pushed or deployed. D-182/D-183 remain in force.
+**Source:** the second scoped B7 copy-quality batch, on top of the uncommitted
+D-183 change.
+
+**Decision.** Persian wording, SEO meta selection and CTA design are improved
+inside the existing three channels, three tones, contracts and safety
+boundaries. No new channel, field, tone, data source or service is introduced.
+
+1. **Editorial pass over every Instagram and Telegram bank entry.** Weak or
+   unnatural fragments were replaced: «ساده بمان», «پارچه را امتحان کن»,
+   «کار را تمام کن», «… رسید», «راحت و بی‌دردسر», «آمادهٔ ست شدن» and the
+   availability-flavoured Telegram lead «برای {season} آماده است» are gone.
+   Entries now give styling instructions or state supplied facts only.
+2. **Intent-based CTAs.** Both channels now offer three distinct intents per
+   tone — viewing product details, starting an order, and asking a general
+   product question — through the destinations the preview already has
+   (Instagram DM, the Telegram channel ID). No literal URL, size/colour
+   consultation or other service appears. Each entry contains a CTA marker
+   the shared Telegram/Instagram hygiene guard recognises.
+3. **Reachable tone-aware SEO metas.** The meta bank is now compositional:
+   `head(title/fabric/season) + tone opener + shared workflow closer`, with an
+   empty opener for long titles. Frames that would exceed 160 are dropped, never
+   cut, and every emitted frame is contract-valid on its own (50–160). The
+   stable hash selects among the 140–160-eligible frames.
+4. **No contract or flow change.** `seo_copy.v1`, `caption_proposal.v1` and
+   `telegram_announcement.v1` are untouched; the CLI, bridge, action, session
+   store and panel were not modified.
+
+**Measured verification (2026-12-05).**
+
+- On a short/medium/long title matrix (2, 12 and 40-character titles), each tone
+  has **3–8 eligible meta frames**, every emitted candidate is 50–160, the
+  selected meta is 140–160, and the three tones select **3 distinct metas** for
+  each title. Longer seasons/fabrics were also exercised down to 2-character
+  titles with at least two eligible frames per tone.
+- A fixed 20-title × 3-tone corpus (60 briefs) reaches **every** Instagram and
+  Telegram bank entry in all three tones (hook, body, CTA, lead, CTA); no
+  unreachable entry remains.
+- `local/tests/test_fashion_template_renderer.py` **38/38**; 
+  `local/tests/test_copy_quality_benchmark.py` **32/32**; commerce
+  `npm run test:build` exit 0, bridge **16/16**, panel **14/14**.
+- CLI replay of the same three-brief document is byte-identical; sample metas
+  measured 143–157 characters.
+
+**Unchanged / not in this batch.** No colour, fit, variant aggregation, new
+hashtags, SMS, tones, category fields, raw notes, persistence, migration, paid
+AI, deployment, Docker or Ollama change. Existing fail-closed behaviour,
+schemas, length caps and exact three-channel output are preserved.
