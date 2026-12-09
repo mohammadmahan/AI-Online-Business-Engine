@@ -492,17 +492,25 @@ class CategoryCopyQualityTests(unittest.TestCase):
     FORMAL = ("پیراهن مجلسی", "حریر", "زمستان")
     OUTERWEAR = ("کاپشن کتان", "کتان", "پاییز")
     KNITWEAR = ("بلوز بافت", "پشم", "زمستان")
+    SPORTY = ("ست ورزشی", "نخ", "تابستان")
+    LOUNGEWEAR = ("ست خانگی", "نخ", "زمستان")
+    ACCESSORIES = ("کیف چرم", "چرم", "پاییز")
 
     def _pack(self, product, tone="luxury"):
         title, fabric, season = product
         return render_pack(title=title, fabric_type=fabric,
                            season=season, tone=tone)
 
-    def test_three_sample_classes_are_inferred(self):
+    def test_sample_classes_are_inferred(self):
         self.assertEqual(infer_garment_category(self.FORMAL[0]), "formal")
         self.assertEqual(infer_garment_category(self.OUTERWEAR[0]), "casual")
         self.assertEqual(infer_garment_category(self.KNITWEAR[0]),
                          "seasonal")
+        self.assertEqual(infer_garment_category(self.SPORTY[0]), "sporty")
+        self.assertEqual(infer_garment_category(self.LOUNGEWEAR[0]),
+                         "loungewear")
+        self.assertEqual(infer_garment_category(self.ACCESSORIES[0]),
+                         "accessories")
 
     def test_formal_dress_has_no_everyday_styling(self):
         for tone in ("luxury", "casual", "trendy"):
@@ -536,6 +544,41 @@ class CategoryCopyQualityTests(unittest.TestCase):
                 self.assertEqual(len(set(metas.values())), 3, metas)
                 for meta in metas.values():
                     self.assertTrue(50 <= len(meta) <= 160, len(meta))
+
+    def test_new_categories_use_their_own_pairings(self):
+        pairings = {
+            self.SPORTY: "کتانی",
+            self.LOUNGEWEAR: "صندل خانگی",
+            self.ACCESSORIES: "ست ساده",
+        }
+        for product, piece in pairings.items():
+            text = json.dumps(self._pack(product).to_dict(),
+                              ensure_ascii=False)
+            with self.subTest(product=product[0]):
+                self.assertIn(piece, text)
+                self.assertNotIn("رسمی", text)
+
+    def test_promo_tone_renders_all_channels_without_a_discount(self):
+        for product in (self.FORMAL, self.OUTERWEAR, self.SPORTY,
+                        self.LOUNGEWEAR, self.ACCESSORIES):
+            pack = self._pack(product, "promo")
+            text = json.dumps(pack.to_dict(), ensure_ascii=False)
+            with self.subTest(product=product[0]):
+                self.assertNotIn("تخفیف", text)
+                self.assertIn("پیشنهاد ویژه", text)
+                for channel, payload in pack.channels.items():
+                    self.assertTrue(payload, channel)
+
+    def test_compound_season_brief_renders_cleanly(self):
+        # The seeded «مانتو کتان جلو بسته» used to fail the near-miss guard.
+        product = ("مانتو کتان جلو بسته", "کتان", "بهار و تابستان")
+        for tone in ("luxury", "promo", "minimal"):
+            pack = self._pack(product, tone)
+            with self.subTest(tone=tone):
+                self.assertIn("#بهار_و_تابستان",
+                              pack.channel("instagram_caption")["hashtags"])
+                meta = pack.channel("seo_copy")["meta_description_fa"]
+                self.assertTrue(50 <= len(meta) <= 160, len(meta))
 
     def test_all_fixture_briefs_avoid_a_size_guide_keyword(self):
         renderer = bench.FashionTemplateRenderer()

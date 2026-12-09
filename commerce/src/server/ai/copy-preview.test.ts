@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { readCurrentCopyBrief, rememberCurrentCopyBrief } from '@/server/ai/copy-brief-session';
+import {
+  readCurrentCopyBrief,
+  rememberCurrentCopyBrief,
+  updateCurrentCopyBriefTone,
+} from '@/server/ai/copy-brief-session';
 import {
   COPY_PREVIEW_CHANNELS,
+  COPY_PREVIEW_TONES,
   COPY_PREVIEW_DEFAULT_SCRIPT_PATH,
   COPY_PREVIEW_SCRIPT_PATH,
   resolveCopyPreviewScriptPath,
@@ -230,6 +235,23 @@ describe('copy preview bridge — contract of the subprocess answer', () => {
 });
 
 describe('copy preview bridge — real local CLI', () => {
+  for (const tone of COPY_PREVIEW_TONES) {
+    it(`renders three contract-valid channels for tone ${tone}`, async () => {
+      const result = await runCopyPreview({ ...BRIEF, tone }, { authorized: true });
+      assert.equal(result.ok, true, result.ok ? '' : `${result.code}: ${result.message}`);
+      if (!result.ok) return;
+      assert.equal(result.brief.tone, tone);
+      assert.deepEqual(Object.keys(result.channels).sort(), [...COPY_PREVIEW_CHANNELS].sort());
+      for (const name of COPY_PREVIEW_CHANNELS) {
+        assert.equal(result.channels[name].schemaValid, true, `${tone}/${name}`);
+      }
+      assert.ok((result.channels.telegram_announcement.renderedChars ?? 0) > 0, tone);
+      const meta = result.channels.seo_copy.metaDescriptionChars ?? 0;
+      assert.ok(meta > 0 && meta <= 160, `${tone}: meta ${meta}`);
+      assert.match(result.channels.instagram_caption.draft.caption_fa as string, /.+/);
+    });
+  }
+
   it('runs the fixed script with no shell and returns three contract-valid channels', async () => {
     const result = await runCopyPreview(BRIEF, { authorized: true });
     assert.equal(result.ok, true, result.ok ? '' : `${result.code}: ${result.message}`);
@@ -246,6 +268,19 @@ describe('copy preview bridge — real local CLI', () => {
     }
     assert.ok((result.channels.telegram_announcement.renderedChars ?? 0) > 0);
     assert.ok(COPY_PREVIEW_SCRIPT_PATH.startsWith('/'));
+  });
+});
+
+describe('copy preview bridge — tone allowlist', () => {
+  it('publishes exactly the five renderer tones', () => {
+    assert.deepEqual([...COPY_PREVIEW_TONES], ['luxury', 'casual', 'trendy', 'promo', 'minimal']);
+  });
+
+  it('keeps the two new tones on the real subprocess path', async () => {
+    for (const tone of ['promo', 'minimal'] as const) {
+      const result = await runCopyPreview({ ...BRIEF, tone }, { authorized: true });
+      assert.equal(result.ok, true, result.ok ? '' : `${result.code}: ${result.message}`);
+    }
   });
 });
 
@@ -291,5 +326,16 @@ describe('copy brief session store', () => {
     assert.equal(readCurrentCopyBrief('someone-else'), null);
     if (read !== null) read.title = 'mutated';
     assert.equal(readCurrentCopyBrief('owner-a')?.title, 'مانتو پاییزی');
+  });
+
+  it('changes only the tone and keeps every product fact', () => {
+    rememberCurrentCopyBrief('owner-b', { ...BRIEF, title: 'مانتو کتان', tone: 'luxury' });
+    assert.equal(updateCurrentCopyBriefTone('owner-b', 'promo'), true);
+    const read = readCurrentCopyBrief('owner-b');
+    assert.equal(read?.tone, 'promo');
+    assert.equal(read?.title, 'مانتو کتان');
+    assert.equal(read?.fabricType, BRIEF.fabricType);
+    assert.equal(read?.season, BRIEF.season);
+    assert.equal(updateCurrentCopyBriefTone('nobody', 'minimal'), false);
   });
 });

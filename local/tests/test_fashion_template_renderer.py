@@ -43,6 +43,7 @@ from canonical.fashion_template_renderer import (
     SEO_META_DESCRIPTION_MAX,
     SEO_META_DESCRIPTION_MIN,
     SEO_META_TITLE_MAX,
+    TONES,
     TemplateRenderError,
     render_channel,
     render_pack,
@@ -77,7 +78,6 @@ CATEGORY_CASES = {
         ("مانتو کوتاه", "کرپ", "بهار"),
         ("پیراهن نخی", "نخ", "تابستان"),
         ("دامن بلند", "پلی‌استر", "بهار"),
-        ("ست ورزشی", "نخ", "تابستان"),
         ("شال ساده", "کرپ", "پاییز"),
     ),
     "formal": (
@@ -112,6 +112,39 @@ CATEGORY_CASES = {
         ("بارانی", "نایلون", "پاییز"),
         ("بافت کوتاه", "نخ", "بهار"),
         ("بافتنی ساده", "پشم", "پاییز"),
+    ),
+    "sporty": (
+        ("ست ورزشی", "نخ", "تابستان"),
+        ("شلوار ورزشی", "نخ", "بهار"),
+        ("لباس ورزشی", "پلی‌استر", "پاییز"),
+        ("لباس اسپرت", "نخ", "تابستان"),
+        ("ست تمرین", "نخ", "زمستان"),
+        ("شلوار اسپرت", "پلی‌استر", "بهار"),
+        ("لباس باشگاه", "نخ", "پاییز"),
+        ("ست دویدن", "نخ", "تابستان"),
+        ("لباس تمرین", "پلی‌استر", "زمستان"),
+    ),
+    "loungewear": (
+        ("ست خانگی", "نخ", "تابستان"),
+        ("لباس خانگی", "نخ", "زمستان"),
+        ("ست راحتی", "کرپ", "بهار"),
+        ("لباس راحتی", "نخ", "پاییز"),
+        ("پیژامه نخی", "نخ", "زمستان"),
+        ("پیژامه کتان", "کتان", "تابستان"),
+        ("لباس خانگی نخی", "نخ", "بهار"),
+        ("ست راحتی کتان", "کتان", "پاییز"),
+        ("پیژامه ساده", "نخ", "تابستان"),
+    ),
+    "accessories": (
+        ("کیف چرم", "چرم", "پاییز"),
+        ("کفش کتان", "کتان", "بهار"),
+        ("بوت چرم", "چرم", "زمستان"),
+        ("کوله", "نخ", "تابستان"),
+        ("اکسسوری ساده", "کرپ", "زمستان"),
+        ("صندل", "چرم", "تابستان"),
+        ("دمپایی", "نخ", "تابستان"),
+        ("کیف دوشی", "چرم", "زمستان"),
+        ("کتونی", "کتان", "پاییز"),
     ),
 }
 CATEGORY_TONES = ("luxury", "casual", "trendy")
@@ -560,7 +593,9 @@ class VariantBankTests(unittest.TestCase):
         entry behind one unlucky hash.
         """
         prefix = {"neutral": "لباس", "formal": "ست مجلسی",
-                  "casual": "تی‌شرت", "seasonal": "بافت"}[category]
+                  "casual": "تی‌شرت", "seasonal": "بافت",
+                  "sporty": "ست ورزشی", "loungewear": "ست خانگی",
+                  "accessories": "کیف"}[category]
         fabrics = ("کرپ", "نخ", "حریر", "پشم", "پلی‌استر")
         seasons = ("بهار", "تابستان", "پاییز", "زمستان")
         return [(f"{prefix} {index}", fabrics[index % len(fabrics)],
@@ -666,6 +701,12 @@ class CategoryMatrixTests(unittest.TestCase):
             "بارانی کوتاه": "seasonal",
             "مانتو پاییزی": "neutral",
             "روسری ابریشمی": "neutral",
+            "ست ورزشی": "sporty",
+            "لباس اسپرت": "sporty",
+            "ست خانگی": "loungewear",
+            "پیژامه نخی": "loungewear",
+            "کیف چرم": "accessories",
+            "کفش کتان": "accessories",
         }
         for title, expected in cases.items():
             with self.subTest(title=title):
@@ -675,6 +716,9 @@ class CategoryMatrixTests(unittest.TestCase):
         self.assertEqual(infer_garment_category("مانتو کتان"), "neutral")
         # A title naming two classes takes the strictest one.
         self.assertEqual(infer_garment_category("کت بافت"), "formal")
+        # Everyday outerwear keeps its wardrobe framing even when a sport
+        # word is present, so no sneaker-only styling leaks onto a coat.
+        self.assertEqual(infer_garment_category("کاپشن ورزشی"), "casual")
 
     def test_formal_copy_has_no_casual_styling(self):
         for title, fabric, season in CATEGORY_CASES["formal"]:
@@ -858,6 +902,97 @@ class CategoryMatrixTests(unittest.TestCase):
                             self.assertNotIn(token, text)
 
 
+class SeasonAndToneExpansionTests(unittest.TestCase):
+    """D-029/D-031 season guard + the promo/minimal tone presets."""
+
+    def test_compound_seasons_render_on_all_channels(self):
+        for season in ("بهار و تابستان", "پاییز و زمستان"):
+            for tone in TONES:
+                pack = render_pack(title="مانتو کتان جلو بسته",
+                                   fabric_type="کتان", season=season,
+                                   tone=tone)
+                with self.subTest(season=season, tone=tone):
+                    for channel in CHANNEL_ORDER:
+                        self.assertTrue(pack.channel(channel))
+                    tags = pack.channel("instagram_caption")["hashtags"]
+                    expected = "#" + "_".join(season.split())
+                    self.assertIn(expected, tags)
+                    self.assertIn("#استایل_" + "_".join(season.split()),
+                                  tags)
+
+    def test_seeded_manto_renders_without_preview_failure(self):
+        # The seeded product that used to fail with PREVIEW_FAILED.
+        pack = render_pack(title="مانتو کتان جلو بسته", fabric_type="کتان",
+                           season="بهار و تابستان", tone="luxury")
+        meta = pack.channel("seo_copy")["meta_description_fa"]
+        self.assertTrue(50 <= len(meta) <= SEO_META_DESCRIPTION_MAX, len(meta))
+        self.assertIn("بهار و تابستان", meta)
+        self.assertIn("#بهار_و_تابستان",
+                      pack.channel("instagram_caption")["hashtags"])
+
+    def test_promo_and_minimal_are_registered_tones(self):
+        self.assertIn("promo", TONES)
+        self.assertIn("minimal", TONES)
+        for tone in ("promo", "minimal"):
+            ProductFacts(**{**SPARSE, "tone": tone}).validated()
+
+    def test_every_tone_has_a_distinct_hook(self):
+        hooks = {
+            tone: render_channel("instagram_caption", **SPARSE,
+                                 tone=tone)["caption_fa"].split("\n\n")[0]
+            for tone in TONES
+        }
+        self.assertEqual(len(set(hooks.values())), len(TONES), hooks)
+
+    def test_promo_and_minimal_stay_fact_safe(self):
+        for tone in ("promo", "minimal"):
+            for facts in PRODUCTS:
+                pack = render_pack(**{**facts, "tone": tone})
+                text = _all_text(pack)
+                with self.subTest(tone=tone, product=facts["title"]):
+                    # No discount, price, link or percentage is claimed: the
+                    # campaign tone frames the offer without inventing one.
+                    for token in ("تخفیف", "تومان", "%", "٪"):
+                        self.assertNotIn(token, text)
+                    meta = pack.channel("seo_copy")[
+                        "meta_description_fa"]
+                    self.assertGreaterEqual(len(meta), 50)
+                    self.assertLessEqual(len(meta), SEO_META_DESCRIPTION_MAX)
+
+    def test_promo_tone_uses_offer_wording(self):
+        caption = render_channel("instagram_caption", **SPARSE,
+                                 tone="promo")["caption_fa"]
+        self.assertIn("پیشنهاد ویژه", caption)
+        minimal = render_channel("instagram_caption", **SPARSE,
+                                 tone="minimal")["caption_fa"]
+        self.assertNotIn("پیشنهاد ویژه", minimal)
+        self.assertNotIn("تخفیف", minimal)
+
+    def test_new_categories_pair_with_real_wardrobe_pieces(self):
+        pairings = {
+            "sporty": ("کتانی",),
+            "loungewear": ("صندل خانگی", "شلوار خانگی", "شلوار راحتی"),
+            "accessories": ("ست ساده", "لباس ساده", "ست روزمره"),
+        }
+        for category, pieces in pairings.items():
+            title, fabric, season = CATEGORY_CASES[category][0]
+            text = _all_text(render_pack(title=title, fabric_type=fabric,
+                                         season=season))
+            with self.subTest(category=category):
+                self.assertTrue(any(piece in text for piece in pieces), text)
+                # No category re-uses the pairings of another class.
+                self.assertNotIn("رسمی", text)
+                self.assertNotIn("لایه‌بندی را", text)
+
+    def test_accessories_never_suggest_a_bag_to_match_a_bag(self):
+        for title, fabric, season in CATEGORY_CASES["accessories"]:
+            for tone in CATEGORY_TONES:
+                text = _all_text(render_pack(title=title, fabric_type=fabric,
+                                             season=season, tone=tone))
+                with self.subTest(title=title, tone=tone):
+                    self.assertNotIn("کفش و کیف", text)
+
+
 class RefusalTests(unittest.TestCase):
 
     def test_unknown_channel_is_refused(self):
@@ -983,6 +1118,17 @@ class CliIntegrationTests(unittest.TestCase):
         brief = {"title": "شومیز بهاری", "fabric_type": "کتان",
                  "season": "بهار", "notes": "", "tone": "casual"}
         self.assertEqual(self._run(brief), self._run(brief))
+
+    def test_cli_accepts_promo_tone_and_compound_season(self):
+        document = json.loads(self._run({
+            "title": "مانتو کتان جلو بسته", "fabric_type": "کتان",
+            "season": "بهار و تابستان", "notes": "", "tone": "promo",
+        }))
+        channels = document["briefs"][0]["channels"]
+        caption = channels["instagram_caption"]["draft"]
+        self.assertTrue(caption["hashtags"])
+        self.assertIn("پیشنهاد ویژه", caption["caption_fa"])
+        self.assertTrue(channels["seo_copy"]["schema_valid"])
 
     def test_cli_rejects_an_unknown_brief_field(self):
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")

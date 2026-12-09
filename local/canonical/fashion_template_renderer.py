@@ -64,7 +64,8 @@ CHANNEL_SCHEMAS: Dict[str, str] = {
     "telegram_announcement": "telegram_announcement.v1",
 }
 
-TONES: Tuple[str, ...] = ("luxury", "casual", "trendy")
+TONES: Tuple[str, ...] = ("luxury", "casual", "trendy", "promo",
+                         "minimal")
 DEFAULT_TONE = "luxury"
 
 # --- garment categories (deterministic title matcher) ------------------------
@@ -80,16 +81,25 @@ GARMENT_CATEGORIES: Tuple[str, ...] = (
     "formal",
     "seasonal",
     "casual",
+    "sporty",
+    "loungewear",
+    "accessories",
     "neutral",
 )
 GARMENT_KEYWORDS: Dict[str, Tuple[str, ...]] = {
     "formal": ("مجلسی", "کت", "شومیز", "کراوات", "کتوشلوار"),
     "seasonal": ("بافت", "بافتنی", "پالتو", "بارانی"),
     "casual": ("کاپشن", "تیشرت", "هودی", "جین", "شلوارک", "سویشرت"),
+    "sporty": ("ورزشی", "اسپرت", "ورزش", "تمرین", "دویدن", "باشگاه"),
+    "loungewear": ("راحتی", "خانگی", "پیژامه", "لباسخواب"),
+    "accessories": ("اکسسوری", "کیف", "کفش", "کوله", "کتونی", "صندل",
+                    "بوت", "دمپایی"),
 }
-# Priority is fixed: the strictest framing wins when a title names more than
-# one class (e.g. «کت بافت» is styled as formal, never as everyday).
-GARMENT_PRIORITY: Tuple[str, ...] = ("formal", "seasonal", "casual")
+# Priority is fixed: the stricter framing wins when a title names more than
+# one class (e.g. «کت بافت» is styled as formal, never as everyday, and
+# «کاپشن ورزشی» keeps the everyday outerwear framing).
+GARMENT_PRIORITY: Tuple[str, ...] = ("formal", "seasonal", "casual",
+                                     "sporty", "loungewear", "accessories")
 NEUTRAL_CATEGORY = "neutral"
 
 # Styling words that do not fit a formal garment. Every formal bank entry
@@ -138,6 +148,16 @@ INSTAGRAM_HOOKS: Dict[str, Tuple[str, ...]] = {
         "{title}؛ استایل {season_style} را با همین کامل کن.",
         "{title}؛ برای {season}، یک ست متفاوت ببند.",
     ),
+    "promo": (
+        "{title}؛ پیشنهاد ویژهٔ {season}.",
+        "{title}؛ با پارچهٔ {fabric_type}، پیشنهاد ویژه برای {season}.",
+        "{title}؛ همین حالا، پیشنهاد ویژهٔ {season}.",
+    ),
+    "minimal": (
+        "{title}؛ {season}.",
+        "{title}؛ انتخاب {season}.",
+        "{title}؛ ساده و هماهنگ با {season}.",
+    ),
 }
 INSTAGRAM_BODIES: Dict[str, Tuple[str, ...]] = {
     "luxury": (
@@ -155,6 +175,17 @@ INSTAGRAM_BODIES: Dict[str, Tuple[str, ...]] = {
         "پارچهٔ {fabric_type} را با استایل {season_style} ترکیب کن.",
         "پارچهٔ {fabric_type} را با استایل {season_style} ترکیب کن و متمایز شو.",
         "برای ست‌های {season_style}، پارچهٔ {fabric_type} را انتخاب کن.",
+    ),
+    "promo": (
+        "پارچهٔ {fabric_type} را با کفش و کیف {season_style} ست کن و همین "
+        "مدل را بردار.",
+        "برای روزهای {season_style}، پارچهٔ {fabric_type} را بردار.",
+        "این مدل را برای {season} در نظر بگیر.",
+    ),
+    "minimal": (
+        "جنس {fabric_type}.",
+        "این مدل با پارچهٔ {fabric_type}.",
+        "انتخاب ساده برای روزهای {season_style}.",
     ),
 }
 
@@ -179,6 +210,16 @@ INSTAGRAM_CTAS: Dict[str, Tuple[str, ...]] = {
         "برای ثبت سفارش، همین حالا دایرکت بده.",
         "سؤالت را دربارهٔ این محصول در دایرکت پیام بده.",
     ),
+    "promo": (
+        "برای دیدن جزئیات این پیشنهاد، دایرکت بده.",
+        "برای ثبت سفارش این پیشنهاد، دایرکت بده.",
+        "برای ثبت سفارش، در دایرکت پیام بده.",
+    ),
+    "minimal": (
+        "برای دیدن جزئیات، دایرکت بده.",
+        "برای ثبت سفارش، دایرکت بده.",
+        "برای پرسش، دایرکت بده.",
+    ),
 }
 # Leads use `{fabric_part}` (" با پارچهٔ <fabric>" or ""): the fabric is
 # named only when the title does not already name it.
@@ -198,6 +239,16 @@ TELEGRAM_LEADS: Dict[str, Tuple[str, ...]] = {
         "برای {season}{fabric_part}؛ به‌روز بمان.",
         "ست {season_style} را با همین کامل کن.",
     ),
+    "promo": (
+        "برای {season}{fabric_part}؛ پیشنهاد ویژه.",
+        "برای {season}؛ پیشنهاد ویژه.",
+        "برای {season}{fabric_part}؛ همین را بردار.",
+    ),
+    "minimal": (
+        "برای {season}؛ انتخاب ساده.",
+        "برای {season}{fabric_part}؛ ساده.",
+        "برای {season}؛ همین مدل.",
+    ),
 }
 TELEGRAM_CTAS: Dict[str, Tuple[str, ...]] = {
     "luxury": (
@@ -215,6 +266,16 @@ TELEGRAM_CTAS: Dict[str, Tuple[str, ...]] = {
         "برای دیدن جزئیات، همین حالا به آیدی کانال پیام بده.",
         "برای ثبت سفارش، همین حالا به آیدی کانال پیام بده.",
         "پرسشت را دربارهٔ این محصول به آیدی کانال پیام بده.",
+    ),
+    "promo": (
+        "برای دیدن جزئیات این پیشنهاد، به آیدی کانال پیام بده.",
+        "برای ثبت سفارش این پیشنهاد، به آیدی کانال پیام بده.",
+        "برای ثبت سفارش پیشنهاد، به آیدی کانال پیام بده.",
+    ),
+    "minimal": (
+        "برای دیدن جزئیات، به آیدی همین کانال پیام بده.",
+        "برای ثبت سفارش، به آیدی همین کانال پیام بده.",
+        "برای پرسش، به آیدی همین کانال پیام بده.",
     ),
 }
 
@@ -283,6 +344,57 @@ INSTAGRAM_HOOKS_BY_CATEGORY: Dict[str, Dict[str, Tuple[str, ...]]] = {
             "{title}؛ برای {season}، یک ست لایه‌ای ببند.",
         ),
     },
+    "sporty": {
+        "luxury": (
+            "{title}؛ انتخابی ساده برای تمرین و روزهای {season_style}.",
+            "{title}؛ با پارچهٔ {fabric_type}، همراه تمرین‌های {season_style}.",
+            "{title}؛ یک انتخاب اسپرت برای {season}.",
+        ),
+        "casual": (
+            "{title}؛ همان چیزی که برای تمرین می‌خواستی.",
+            "{title} برای {season}؛ یک ست ورزشی ساده.",
+            "{title}؛ برای تمرین، همین را بردار.",
+        ),
+        "trendy": (
+            "{title}؛ برای تمرین {season_style}، همین را بردار.",
+            "{title}؛ ست اسپرت {season_style} را با همین کامل کن.",
+            "{title}؛ برای {season}، یک ست ورزشی متفاوت ببند.",
+        ),
+    },
+    "loungewear": {
+        "luxury": (
+            "{title}؛ انتخابی ساده برای خانه و روزهای {season_style}.",
+            "{title}؛ با پارچهٔ {fabric_type}، برای وقت خانه.",
+            "{title}؛ یک انتخاب خانگی برای {season}.",
+        ),
+        "casual": (
+            "{title}؛ همان چیزی که برای خانه می‌خواستی.",
+            "{title} برای {season}؛ یک ست خانگی ساده.",
+            "{title}؛ برای وقت خانه، همین را بردار.",
+        ),
+        "trendy": (
+            "{title}؛ برای {season}، ست خانگی را با همین کامل کن.",
+            "{title}؛ ست خانگی {season_style} را با همین کامل کن.",
+            "{title}؛ برای {season}، یک ست خانگی متفاوت ببند.",
+        ),
+    },
+    "accessories": {
+        "luxury": (
+            "{title}؛ انتخابی ساده برای تکمیل ست {season_style}.",
+            "{title}؛ با پارچهٔ {fabric_type}، برای ست {season_style}.",
+            "{title}؛ یک انتخاب هماهنگ برای {season}.",
+        ),
+        "casual": (
+            "{title}؛ همان چیزی که برای تکمیل ست می‌خواستی.",
+            "{title} برای {season}؛ یک تکمیل ساده.",
+            "{title}؛ همین را به ست {season_style} اضافه کن.",
+        ),
+        "trendy": (
+            "{title}؛ برای {season}، ست را با همین کامل کن.",
+            "{title}؛ ست {season_style} را با همین تکمیل کن.",
+            "{title}؛ برای {season}، یک ست متفاوت ببند.",
+        ),
+    },
 }
 INSTAGRAM_BODIES_BY_CATEGORY: Dict[str, Dict[str, Tuple[str, ...]]] = {
     "formal": {
@@ -344,6 +456,57 @@ INSTAGRAM_BODIES_BY_CATEGORY: Dict[str, Dict[str, Tuple[str, ...]]] = {
             "برای ست‌های {season_style}، پارچهٔ {fabric_type} را لایه کن.",
         ),
     },
+    "sporty": {
+        "luxury": (
+            "این مدل را با کتانی و شلوار ورزشی ست کن.",
+            "این مدل را برای تمرین با کتانی هماهنگ کن.",
+            "این مدل را با یک ست اسپرت ساده ترکیب کن.",
+        ),
+        "casual": (
+            "این مدل را با کتانی بپوش و برو تمرین.",
+            "این مدل را با شلوار ورزشی ست کن.",
+            "برای باشگاه، همین مدل را با کتانی بردار.",
+        ),
+        "trendy": (
+            "این مدل را با کتانی {season_style} ترکیب کن.",
+            "ست اسپرت {season_style} را با همین کامل کن.",
+            "این مدل را با کتانی و سویشرت ست کن و متمایز شو.",
+        ),
+    },
+    "loungewear": {
+        "luxury": (
+            "این مدل را با صندل خانگی ست کن.",
+            "این مدل را با شلوار راحتی هماهنگ کن.",
+            "این مدل را برای وقت خانه انتخاب کن.",
+        ),
+        "casual": (
+            "این مدل را با صندل خانگی بپوش.",
+            "این مدل را با شلوار خانگی ست کن.",
+            "برای خانه، همین مدل را بردار.",
+        ),
+        "trendy": (
+            "این مدل را با صندل خانگی {season_style} ترکیب کن.",
+            "ست خانگی {season_style} را با همین کامل کن.",
+            "این مدل را با صندل خانگی و شلوار ساده ست کن.",
+        ),
+    },
+    "accessories": {
+        "luxury": (
+            "این مدل را با یک ست ساده هماهنگ کن.",
+            "این مدل را با لباس ساده ست کن.",
+            "این مدل را برای تکمیل ست {season_style} انتخاب کن.",
+        ),
+        "casual": (
+            "این مدل را با لباس ساده ست کن و برو.",
+            "این مدل را به ست روزمره اضافه کن.",
+            "این مدل را با یک ست ساده ببند.",
+        ),
+        "trendy": (
+            "این مدل را با ست {season_style} ترکیب کن.",
+            "این مدل را با ست {season_style} ترکیب کن و متمایز شو.",
+            "برای ست {season_style}، همین مدل را انتخاب کن.",
+        ),
+    },
 }
 TELEGRAM_LEADS_BY_CATEGORY: Dict[str, Dict[str, Tuple[str, ...]]] = {
     "formal": {
@@ -397,6 +560,57 @@ TELEGRAM_LEADS_BY_CATEGORY: Dict[str, Dict[str, Tuple[str, ...]]] = {
             "ست {season_style} را با همین لایه کامل کن.",
         ),
     },
+    "sporty": {
+        "luxury": (
+            "برای {season}{fabric_part}؛ یک ست اسپرت.",
+            "برای {season}؛ یک انتخاب اسپرت.",
+            "برای {season}{fabric_part}؛ همراه تمرین.",
+        ),
+        "casual": (
+            "برای {season}؛ یک ست ورزشی ببند.",
+            "برای {season}{fabric_part}؛ با کتانی.",
+            "برای {season}؛ همین را برای باشگاه بردار.",
+        ),
+        "trendy": (
+            "ست اسپرت {season_style} را با همین کامل کن.",
+            "برای {season}{fabric_part}؛ به‌روز بمان.",
+            "برای {season}؛ یک ست ورزشی متفاوت ببند.",
+        ),
+    },
+    "loungewear": {
+        "luxury": (
+            "برای {season}{fabric_part}؛ یک ست خانگی.",
+            "برای {season}{fabric_part}؛ برای وقت خانه.",
+            "برای {season}؛ یک انتخاب خانگی.",
+        ),
+        "casual": (
+            "برای {season}؛ یک ست خانگی ببند.",
+            "برای {season}{fabric_part}؛ با صندل خانگی.",
+            "برای {season}؛ همین را برای خانه بردار.",
+        ),
+        "trendy": (
+            "ست خانگی {season_style} را با همین کامل کن.",
+            "برای {season}{fabric_part}؛ ست خانگی ببند.",
+            "برای {season}؛ یک ست خانگی متفاوت ببند.",
+        ),
+    },
+    "accessories": {
+        "luxury": (
+            "برای {season}{fabric_part}؛ یک تکمیل ست.",
+            "برای {season}{fabric_part}؛ یک اکسسوری هماهنگ.",
+            "برای {season}؛ یک انتخاب هماهنگ.",
+        ),
+        "casual": (
+            "برای {season}؛ ست را با همین تکمیل کن.",
+            "برای {season}{fabric_part}؛ یک تکمیل ساده.",
+            "برای {season}؛ همین را به ست اضافه کن.",
+        ),
+        "trendy": (
+            "ست {season_style} را با همین تکمیل کن.",
+            "برای {season}{fabric_part}؛ به‌روز بمان.",
+            "برای {season}؛ یک تکمیل متفاوت ببند.",
+        ),
+    },
 }
 SEO_WEB_LEADS_BY_CATEGORY: Dict[str, Dict[str, str]] = {
     "formal": {
@@ -423,6 +637,30 @@ SEO_WEB_LEADS_BY_CATEGORY: Dict[str, Dict[str, str]] = {
         "trendy": "برای {season}، {title}{fabric_part} را برای "
                   "لایه‌بندی بردار.",
     },
+    "sporty": {
+        "luxury": "این {title}{fabric_part} برای {season} و تمرین "
+                  "انتخاب شده است.",
+        "casual": "این {title}{fabric_part} برای {season} است؛ یک ست "
+                  "ورزشی ببند.",
+        "trendy": "برای {season}، {title}{fabric_part} را برای تمرین "
+                  "بردار.",
+    },
+    "loungewear": {
+        "luxury": "این {title}{fabric_part} برای {season} و وقت خانه "
+                  "انتخاب شده است.",
+        "casual": "این {title}{fabric_part} برای {season} است؛ یک ست "
+                  "خانگی ببند.",
+        "trendy": "برای {season}، {title}{fabric_part} را برای ست "
+                  "خانگی بردار.",
+    },
+    "accessories": {
+        "luxury": "این {title}{fabric_part} برای {season} و تکمیل ست "
+                  "انتخاب شده است.",
+        "casual": "این {title}{fabric_part} برای {season} است؛ یک ست "
+                  "ساده ببند.",
+        "trendy": "برای {season}، {title}{fabric_part} را برای تکمیل "
+                  "ست بردار.",
+    },
 }
 SEO_WEB_LEADS: Dict[str, str] = {
     "luxury": "این {title}{fabric_part} برای {season} انتخاب شده است.",
@@ -430,6 +668,8 @@ SEO_WEB_LEADS: Dict[str, str] = {
               "ساده ببند.",
     "trendy": "برای {season}، {title}{fabric_part} را بردار و متفاوت "
               "ست کن.",
+    "promo": "{title}{fabric_part}؛ پیشنهاد ویژهٔ {season}.",
+    "minimal": "این {title}{fabric_part} برای {season} است.",
 }
 
 # SEO meta frames are composed from a tone-specific opener and a shared
@@ -452,6 +692,16 @@ SEO_META_OPENERS: Dict[str, Tuple[str, ...]] = {
         "",
         "برای ست {season_style}، همین را بردار. ",
         "استایل {season_style} را با همین کامل کن. ",
+    ),
+    "promo": (
+        "",
+        "برای این پیشنهاد ویژه، همین مدل را بردار. ",
+        "پیشنهاد ویژهٔ {season_style} را با یک ست ساده کامل کن. ",
+    ),
+    "minimal": (
+        "",
+        "انتخاب ساده‌ای برای روزهای {season_style}. ",
+        "همین مدل برای روزهای {season_style} کافی است. ",
     ),
 }
 SEO_META_OPENERS_BY_CATEGORY: Dict[
@@ -506,6 +756,57 @@ SEO_META_OPENERS_BY_CATEGORY: Dict[
             "",
             "برای ست {season_style}، همین لایه را بردار. ",
             "لایه‌بندی {season_style} را با همین کامل کن. ",
+        ),
+    },
+    "sporty": {
+        "luxury": (
+            "",
+            "ست‌کردن آن با کتانی ساده است. ",
+            "برای تمرین، آن را با کتانی هماهنگ کن. ",
+        ),
+        "casual": (
+            "",
+            "برای روزهای {season_style}، یک ست ورزشی ببند. ",
+            "آن را با کتانی و شلوار ورزشی ست کن. ",
+        ),
+        "trendy": (
+            "",
+            "برای ست اسپرت {season_style}، همین را بردار. ",
+            "ست اسپرت {season_style} را با همین کامل کن. ",
+        ),
+    },
+    "loungewear": {
+        "luxury": (
+            "",
+            "ست‌کردن آن با صندل خانگی ساده است. ",
+            "برای وقت خانه، آن را با صندل هماهنگ کن. ",
+        ),
+        "casual": (
+            "",
+            "برای روزهای {season_style}، یک ست خانگی ببند. ",
+            "آن را با صندل خانگی ست کن. ",
+        ),
+        "trendy": (
+            "",
+            "برای ست خانگی {season_style}، همین را بردار. ",
+            "ست خانگی {season_style} را با همین کامل کن. ",
+        ),
+    },
+    "accessories": {
+        "luxury": (
+            "",
+            "تکمیل ست با آن ساده است. ",
+            "برای ست {season_style}، آن را با لباس ساده هماهنگ کن. ",
+        ),
+        "casual": (
+            "",
+            "برای روزهای {season_style}، ست را با همین ببند. ",
+            "آن را به یک ست ساده اضافه کن. ",
+        ),
+        "trendy": (
+            "",
+            "برای ست {season_style}، همین را بردار. ",
+            "ست {season_style} را با همین کامل کن. ",
         ),
     },
 }
@@ -1020,11 +1321,20 @@ class FashionTemplateRenderer:
         else:
             tags = payload.get("hashtags") or []
             noun = "hashtag"
+        # Merchant facts pass in BOTH their raw and their hashtag-token
+        # form: a compound season («بهار و تابستان») is published as ONE
+        # tag token («بهار_و_تابستان»), and that token is still the
+        # merchant's own stated season — not invented vocabulary. The
+        # derived «استایل_…» tag is composed only from that fact.
+        allow = [values["fabric_type"], values["season"],
+                 _tag(values["fabric_type"]).lstrip("#"),
+                 _tag(values["season"]).lstrip("#"),
+                 _season_tag(values)]
         divergences = check_hashtag_vocabulary(
             tags, channel=channel, noun=noun,
             # Title and notes are not vocabulary exceptions. The approved
             # color registry (or exact approved term) must vouch for color.
-            allow=[values["fabric_type"], values["season"]],
+            allow=allow,
         )
         if values["color"]:
             # The colour is written into the copy, not into a tag, so it is

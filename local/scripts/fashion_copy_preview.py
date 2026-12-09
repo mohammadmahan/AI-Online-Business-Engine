@@ -33,7 +33,8 @@ stdin shapes accepted:
   3. NDJSON, one brief per line   {"title": ...}\n{"title": ...}
 
 Brief fields: title, fabric_type, season (required), notes, tone, product_id
-(optional). `tone` is one of luxury | casual | trendy (default: luxury).
+(optional). `tone` is one of luxury | casual | trendy | promo | minimal
+(default: luxury).
 
 Exit codes:
   0  every brief produced contract-valid drafts for all three channels

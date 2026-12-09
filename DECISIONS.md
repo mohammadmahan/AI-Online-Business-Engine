@@ -7508,3 +7508,57 @@ styling matrix; contracts, CLI fields and environment variables are unchanged.
 **Known limitation.** The classifier is keyword-based by design; a garment word
 outside the lists gets neutral framing, never a guess. Adding a class means
 adding a keyword and its bank, not changing the renderer logic.
+
+## D-189 — B7 five tones reachable from the merchant panel; compound-season allowance stays factual
+
+**Date:** 2026-12-09
+**Status:** Implemented locally/offline. Nothing staged, committed, pushed or
+deployed. D-182–D-188 remain in force; this narrows neither and reopens nothing.
+**Source:** the B7 tone batch added `promo` and `minimal` to the renderer, CLI and
+bridge, but the admin panel still offered three tones, so the new tones were
+unreachable. Separately, a valid compound season («بهار و تابستان») failed closed
+because its published tag token was not an allowed merchant term.
+
+**Decision.**
+
+1. **Five tones in one selector.** The copy-preview panel renders
+   `COPY_PREVIEW_TONES` (`luxury`, `casual`, `trendy`, `promo`, `minimal`) with
+   Persian labels. The renderer's `TONES`, the CLI's `TONE_PRESETS`, the bridge's
+   list and the panel options use the same IDs.
+2. **Tone is the only request-side value.** A new
+   `selectCopyPreviewToneAction(tone)` re-checks `getAdminSession()`, accepts only
+   an allowlisted tone, and updates only the tone of the server-held session
+   brief. `generateCopyPreviewAction` stays parameterless: title, fabric, season
+   and product id still come from the server render.
+3. **Allowance is factual.** Merchant terms stay limited to the stated
+   `fabric_type` and `season`, their `_`-joined tag form and the derived
+   `استایل_<season>` tag. Title and raw `notes` are still not exempt, so a note
+   cannot smuggle vocabulary past the guard. A near-miss in a tag is still
+   refused.
+4. **Stale copy is cleared.** Changing the tone after a ready preview resets the
+   panel, so text from one tone is never shown under another. A running request
+   keeps its busy state.
+5. **Apply stays single-field.** Only `seo_copy.web_copy_fa` → `descriptionRaw`,
+   written to React form state on a click; the product form remains the only save
+   path.
+
+**Verification (2026-12-09).**
+
+- Python **168/168**: renderer, benchmark, Phase 4 copy and AI bridge suites.
+- Commerce `typecheck` exit 0, `test:build` exit 0, bridge + panel **41/41** (40
+  before the new reset test).
+- Real-Chrome acceptance **18/18** on the local demo stack with mock payment and
+  mock SMS: five-tone selector; `promo` and `minimal` each render SEO, Instagram
+  and Telegram with no `PREVIEW_FAILED`; the caption changes with the tone; the
+  promo copy states no discount, percent, price or code; apply fills only the raw
+  description; reload restores the saved product (`description_raw` md5 and
+  `updated_at` unchanged).
+- `git diff --check` exit 0.
+
+**Known limitations.** The tone lives in the per-operator session brief with a
+30-minute TTL (`NO_BRIEF` after expiry). The AI assistant panel keeps its own
+three tones; it is a separate surface and is not part of B7.
+
+**Not in this decision.** No schema or migration, no contract change, no new
+channel, no colour/fit field, no payment/SMS change, no Ollama or live provider,
+no deployment, no commit.

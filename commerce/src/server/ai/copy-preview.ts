@@ -71,7 +71,18 @@ export const COPY_PREVIEW_CHANNELS = [
 ] as const;
 
 export type CopyPreviewChannelName = (typeof COPY_PREVIEW_CHANNELS)[number];
-export type CopyPreviewTone = 'luxury' | 'casual' | 'trendy';
+
+/**
+ * Every tone the local renderer supports. The list is the bridge's allowlist: a
+ * tone outside it is refused before the CLI runs, so the browser can never pass
+ * an arbitrary string through to the subprocess.
+ */
+export const COPY_PREVIEW_TONES = ['luxury', 'casual', 'trendy', 'promo', 'minimal'] as const;
+export type CopyPreviewTone = (typeof COPY_PREVIEW_TONES)[number];
+
+export function isCopyPreviewTone(value: unknown): value is CopyPreviewTone {
+  return typeof value === 'string' && (COPY_PREVIEW_TONES as readonly string[]).includes(value);
+}
 
 export interface CopyPreviewBrief {
   productId: string;
@@ -105,7 +116,8 @@ export type CopyPreviewFailureCode =
   | 'PREVIEW_TIMEOUT'
   | 'PREVIEW_TOO_LARGE'
   | 'PREVIEW_FAILED'
-  | 'PREVIEW_INVALID_OUTPUT';
+  | 'PREVIEW_INVALID_OUTPUT'
+  | 'INVALID_TONE';
 
 export type CopyPreviewResult =
   | {

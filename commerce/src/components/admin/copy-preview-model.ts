@@ -13,7 +13,17 @@ import type {
   CopyPreviewChannelName,
   CopyPreviewFailureCode,
   CopyPreviewResult,
+  CopyPreviewTone,
 } from '@/server/ai/copy-preview';
+
+/** The five tones the renderer supports, in the order the selector shows them. */
+export const COPY_PREVIEW_TONE_OPTIONS: readonly { value: CopyPreviewTone; label: string }[] = [
+  { value: 'luxury', label: 'لوکس' },
+  { value: 'casual', label: 'روزمره' },
+  { value: 'trendy', label: 'مدروز' },
+  { value: 'promo', label: 'پیشنهاد ویژه' },
+  { value: 'minimal', label: 'مینیمال' },
+];
 
 export type CopyPreviewSuccess = Extract<CopyPreviewResult, { ok: true }>;
 
@@ -143,6 +153,11 @@ const FAILURE_VIEWS: Record<CopyPreviewFailureCode, Omit<FailureView, 'code'>> =
     title: 'پل محلی پیش‌نمایش را رد کرد',
     message: 'ساخت پیش‌نمایش ناموفق بود؛ هیچ متنی نمایش داده نشد.',
   },
+  INVALID_TONE: {
+    tone: 'warning',
+    title: 'لحن پشتیبانی نمی‌شود',
+    message: 'لحن انتخاب‌شده در فهرست لحن‌های مجاز نیست؛ یکی از پنج لحن را انتخاب کنید.',
+  },
 };
 
 export function failureView(code: CopyPreviewFailureCode, serverMessage?: string): FailureView {
@@ -188,6 +203,7 @@ export type PanelState =
 
 export type PanelAction =
   | { type: 'preview' }
+  | { type: 'tone-changed' }
   | { type: 'success'; result: CopyPreviewSuccess }
   | { type: 'failure'; code: CopyPreviewFailureCode; message: string }
   | { type: 'copied'; fieldId: string }
@@ -201,6 +217,10 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
     case 'preview':
       // A second click while a request is running changes nothing.
       return state.kind === 'busy' ? state : { kind: 'busy' };
+    case 'tone-changed':
+      // Copy from the previous tone must never stay under a new selection.
+      // A running request keeps its busy state; the selector is disabled then.
+      return state.kind === 'busy' ? state : INITIAL_PANEL_STATE;
     case 'success':
       return state.kind === 'busy'
         ? { kind: 'ready', result: action.result, copied: null, copyError: null, applied: null }

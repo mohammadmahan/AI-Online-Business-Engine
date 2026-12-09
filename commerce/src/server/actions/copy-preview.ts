@@ -1,7 +1,7 @@
 'use server';
 
-import { readCurrentCopyBrief } from '../ai/copy-brief-session';
-import { runCopyPreview, type CopyPreviewResult } from '../ai/copy-preview';
+import { readCurrentCopyBrief, updateCurrentCopyBriefTone } from '../ai/copy-brief-session';
+import { isCopyPreviewTone, runCopyPreview, type CopyPreviewResult } from '../ai/copy-preview';
 import { getAdminSession } from '../auth/admin-request';
 
 /**
@@ -19,4 +19,33 @@ export async function generateCopyPreviewAction(): Promise<CopyPreviewResult> {
     return { ok: false, code: 'UNAUTHORIZED', message: 'برای پیش‌نمایش کپی ابتدا وارد شوید.' };
   }
   return runCopyPreview(readCurrentCopyBrief(session.username), { authorized: true });
+}
+
+export type CopyPreviewToneResult =
+  | { ok: true; tone: string }
+  | { ok: false; code: 'UNAUTHORIZED' | 'INVALID_TONE' | 'NO_BRIEF'; message: string };
+
+/**
+ * Stores the merchant's chosen tone on the SESSION brief.
+ *
+ * The one value a browser may send is the tone name, and only from the renderer's
+ * own allowlist. Product facts still come from the server render, so the preview
+ * action keeps its "no client brief" property.
+ */
+export async function selectCopyPreviewToneAction(tone: string): Promise<CopyPreviewToneResult> {
+  const session = await getAdminSession();
+  if (session === null) {
+    return { ok: false, code: 'UNAUTHORIZED', message: 'برای پیش‌نمایش کپی ابتدا وارد شوید.' };
+  }
+  if (!isCopyPreviewTone(tone)) {
+    return { ok: false, code: 'INVALID_TONE', message: 'لحن انتخاب‌شده پشتیبانی نمی‌شود.' };
+  }
+  if (!updateCurrentCopyBriefTone(session.username, tone)) {
+    return {
+      ok: false,
+      code: 'NO_BRIEF',
+      message: 'بریف محصول در نشست پیدا نشد؛ صفحهٔ ویرایش محصول را دوباره باز کنید.',
+    };
+  }
+  return { ok: true, tone };
 }

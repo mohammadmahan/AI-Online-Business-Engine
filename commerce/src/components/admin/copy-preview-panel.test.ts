@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it } from 'node:test';
 
 import {
+  COPY_PREVIEW_TONE_OPTIONS,
   INITIAL_PANEL_STATE,
   applyDraftToForm,
   applyTargetFor,
@@ -15,7 +16,7 @@ import {
 } from '@/components/admin/copy-preview-model';
 import { CopyPreviewView } from '@/components/admin/copy-preview-panel';
 import type { CopyPreviewSuccess } from '@/components/admin/copy-preview-model';
-import type { CopyPreviewFailureCode } from '@/server/ai/copy-preview';
+import { COPY_PREVIEW_TONES, type CopyPreviewFailureCode } from '@/server/ai/copy-preview';
 
 /**
  * B7 Step 3 — merchant copy-preview UI.
@@ -89,11 +90,13 @@ const RESULT: CopyPreviewSuccess = {
 
 const READY: PanelState = { kind: 'ready', result: RESULT, copied: null, copyError: null, applied: null };
 
-function render(state: PanelState): string {
+function render(state: PanelState, tone: CopyPreviewSuccess['brief']['tone'] = 'luxury'): string {
   return renderToStaticMarkup(
     createElement(CopyPreviewView, {
       productTitle: 'مانتو پاییزی',
       state,
+      tone,
+      onToneChange: () => undefined,
       onPreview: () => undefined,
       onCopy: () => undefined,
       onApply: () => undefined,
@@ -153,6 +156,44 @@ describe('copy preview — channel sections', () => {
       telegram?.fields.map((field) => field.id),
       ['telegram_announcement.announcement_fa'],
     );
+  });
+});
+
+describe('copy preview — tone selector', () => {
+  it('offers exactly the five renderer tones, with promo and minimal', () => {
+    assert.deepEqual(
+      COPY_PREVIEW_TONE_OPTIONS.map((option) => option.value),
+      [...COPY_PREVIEW_TONES],
+    );
+    assert.deepEqual(
+      COPY_PREVIEW_TONE_OPTIONS.map((option) => option.label),
+      ['لوکس', 'روزمره', 'مدروز', 'پیشنهاد ویژه', 'مینیمال'],
+    );
+    const markup = render(READY);
+    assert.equal(count(markup, /data-tone-option=/g), 5);
+    for (const option of COPY_PREVIEW_TONE_OPTIONS) {
+      assert.ok(markup.includes(`data-tone-option="${option.value}"`), option.value);
+      assert.ok(markup.includes(option.label), option.value);
+    }
+    assert.ok(markup.includes('data-tone-select'));
+    assert.ok(markup.includes('لحن نوشته'));
+  });
+
+  it('shows the selected tone and disables the selector while a request runs', () => {
+    const promo = render(READY, 'promo');
+    assert.ok(promo.includes('data-tone-option="promo" selected=""'));
+    const minimal = render(READY, 'minimal');
+    assert.ok(minimal.includes('data-tone-option="minimal" selected=""'));
+    assert.ok(render({ kind: 'busy' }, 'minimal').includes('disabled=""'));
+  });
+
+  it('clears a stale preview when the tone changes', () => {
+    const changed = panelReducer(READY, { type: 'tone-changed' });
+    assert.equal(changed.kind, 'idle');
+    assert.equal(render(changed).includes('data-copy-field='), false);
+    assert.equal(render(changed).includes('هنوز پیش‌نمایشی ساخته نشده است'), true);
+    const busy = panelReducer(INITIAL_PANEL_STATE, { type: 'preview' });
+    assert.equal(panelReducer(busy, { type: 'tone-changed' }), busy);
   });
 });
 
@@ -287,6 +328,7 @@ describe('copy preview — loading, repeat protection and errors', () => {
       'PREVIEW_TOO_LARGE',
       'PREVIEW_UNAVAILABLE',
       'PREVIEW_FAILED',
+      'INVALID_TONE',
     ];
     for (const code of codes) {
       const view = failureView(code, 'SERVER_DETAIL');

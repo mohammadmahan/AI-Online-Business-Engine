@@ -6254,3 +6254,62 @@ closed; colour/fit, SMS, integrations, deployment unchanged.
 
 **Known limitation:** keyword-based classification; unknown garment words get
 neutral framing.
+
+## B7 — five tones in the merchant panel + compound-season guard — 2026-12-09
+
+> **Status:** IMPLEMENTED and VERIFIED locally/offline. Decision: **D-189**.
+> No stage/commit/push/deploy. D-182/D-188 restrictions unchanged.
+
+- [x] **Expose the two new tones in the admin panel.** The renderer already had
+      `promo` and `minimal`, but the panel offered only three. The product edit
+      page now renders a «لحن نوشته» selector with exactly five options:
+      لوکس، روزمره، مدروز، پیشنهاد ویژه، مینیمال (`COPY_PREVIEW_TONES` in
+      `commerce/src/server/ai/copy-preview.ts`, rendered from
+      `COPY_PREVIEW_TONE_OPTIONS` in `copy-preview-model.ts`).
+- [x] **Tone-only server action.** `selectCopyPreviewToneAction(tone)` checks the
+      session, accepts only an allowlisted tone, and changes only the tone of the
+      session brief. `generateCopyPreviewAction` stays parameterless, so product
+      facts still come from the server render, never from the browser. The action
+      refuses `UNAUTHORIZED`, `INVALID_TONE` and `NO_BRIEF`.
+- [x] **Compound-season allowance, limited to stated facts.** A season such as
+      «بهار و تابستان» is published as one tag token, so the vocabulary guard now
+      allows the raw fabric/season, their `_`-joined token form, and the derived
+      `استایل_<season>` tag — and nothing else. Title and `notes` stay outside the
+      allowance. Applied in the renderer's allow list and in
+      `fashion_copy._merchant_terms` (the CLI/engine's second guard).
+- [x] **Review defect fixed: stale preview under a new tone.** After a preview was
+      ready, choosing another tone left the old tone's copy on screen. A
+      `tone-changed` reducer action now clears the preview (a running request keeps
+      its busy state); the merchant regenerates under the new selection.
+- [x] **Apply boundary unchanged.** Still exactly one «استفاده در فرم محصول»
+      button for `seo_copy.web_copy_fa` → the form's `descriptionRaw`; it writes
+      React state only, and saving stays with the existing product form.
+
+**Verification (2026-12-09).**
+
+- Python: `PYTHONPATH=. python3 -m unittest tests.test_fashion_template_renderer
+  tests.test_copy_quality_benchmark tests.test_phase4_fashion_copy
+  tests.test_ai_bridge` → **168 tests, OK**.
+- Commerce: `npm run typecheck` exit 0; `npm run test:build` exit 0; bridge +
+  panel suites → **41 tests, 41 pass, 0 fail** (40 before the new reset test).
+- Browser (real Chrome, existing demo stack, mock payment/SMS, no Ollama):
+  **18/18 checks** at
+  `http://127.0.0.1:13001/admin/products/d1f47085-976c-4227-b915-0250fa75d0ba/edit`
+  — five-tone selector; promo and minimal each generated three sections (SEO,
+  Instagram, Telegram) with no `PREVIEW_FAILED`; the visible caption changed with
+  the tone; promo copy invented no discount, percent, price or code (a price is
+  only announced in a message, with no number); changing the tone cleared the old
+  preview and a regenerate succeeded; apply filled only «توضیح خام»; after reload
+  every saved value returned (`description_raw` md5 unchanged, `updated_at`
+  unchanged).
+- `git diff --check` exit 0.
+
+**Known limitations.** The tone is stored per operator session brief (30-minute
+TTL); after expiry the panel asks for the page to be reopened (`NO_BRIEF`). The
+separate AI assistant panel (`assistant-console.tsx`, D-176) keeps its own three
+tones; it is not the B7 copy preview and was not changed.
+
+**Unchanged:** database schema and migrations; three channels and their
+contracts; CLI input fields; bridge spawn/isolation rules; colour/fit handling;
+hashtag guard; payment and SMS remain mock; no Ollama or live provider; no
+deployment.

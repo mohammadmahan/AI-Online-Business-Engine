@@ -57,7 +57,7 @@ TOKEN_ENV = "AI_BRIDGE_TOKEN"
 MAX_BODY_BYTES = 16_384
 MAX_RESPONSE_STRING = 8_000
 CHANNELS = ("seo_copy", "instagram_caption", "telegram_announcement")
-TONES = ("luxury", "casual", "trendy")
+TONES = ("luxury", "casual", "trendy", "promo", "minimal")
 _ALLOWED_FIELDS = frozenset(
     {"channel", "title", "fabric_type", "season", "notes", "tone"}
 )

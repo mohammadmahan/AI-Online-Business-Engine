@@ -1,11 +1,12 @@
 'use client';
 
-import { useReducer, useRef } from 'react';
+import { useReducer, useRef, useState } from 'react';
 
-import { Banner, Card, CardHeader, buttonClass } from '@/components/ui/primitives';
-import { generateCopyPreviewAction } from '@/server/actions/copy-preview';
-import type { CopyPreviewResult } from '@/server/ai/copy-preview';
+import { Banner, Card, CardHeader, buttonClass, inputClass } from '@/components/ui/primitives';
+import { generateCopyPreviewAction, selectCopyPreviewToneAction } from '@/server/actions/copy-preview';
+import type { CopyPreviewResult, CopyPreviewTone } from '@/server/ai/copy-preview';
 import {
+  COPY_PREVIEW_TONE_OPTIONS,
   INITIAL_PANEL_STATE,
   applyDraftToForm,
   applyTargetFor,
@@ -39,6 +40,9 @@ const COPY_FAILED_LABEL = 'کپی نشد';
 export interface CopyPreviewViewProps {
   productTitle: string;
   state: PanelState;
+  /** The selected tone; it applies to all three channels. */
+  tone: CopyPreviewTone;
+  onToneChange: (tone: CopyPreviewTone) => void;
   onPreview: () => void;
   onCopy: (fieldId: string, value: string) => void;
   onApply: (fieldId: string, value: string) => void;
@@ -102,7 +106,15 @@ function FieldRow({
 }
 
 /** Pure presentation surface (no hooks): renderable in tests without a DOM. */
-export function CopyPreviewView({ productTitle, state, onPreview, onCopy, onApply }: CopyPreviewViewProps) {
+export function CopyPreviewView({
+  productTitle,
+  state,
+  tone,
+  onToneChange,
+  onPreview,
+  onCopy,
+  onApply,
+}: CopyPreviewViewProps) {
   const busy = state.kind === 'busy';
   const sections = state.kind === 'ready' ? sectionsFor(state.result) : [];
 
@@ -117,6 +129,36 @@ export function CopyPreviewView({ productTitle, state, onPreview, onCopy, onAppl
           بریف نشست: <span className="font-semibold text-ink">{productTitle}</span> — ورودی‌ای از این فرم
           پذیرفته نمی‌شود.
         </p>
+
+        <div className="flex flex-col gap-1">
+          <label htmlFor="copy-preview-tone" className="text-cp-label font-medium text-ink">
+            لحن نوشته
+          </label>
+          <select
+            id="copy-preview-tone"
+            className={`${inputClass} sm:w-56`}
+            value={tone}
+            disabled={busy}
+            data-tone-select
+            onChange={(event) => {
+              const next = COPY_PREVIEW_TONE_OPTIONS.find(
+                (option) => option.value === event.target.value,
+              );
+              if (next !== undefined) {
+                onToneChange(next.value);
+              }
+            }}
+          >
+            {COPY_PREVIEW_TONE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value} data-tone-option={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <p className="text-cp-caption text-ink-muted">
+            لحن روی هر سه کانال اعمال می‌شود؛ فقط متن عوض می‌شود، نه مشخصات محصول.
+          </p>
+        </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <button
@@ -225,6 +267,7 @@ export function CopyPreviewPanel({
   onUseDescription: (text: string) => void;
 }) {
   const [state, dispatch] = useReducer(panelReducer, INITIAL_PANEL_STATE);
+  const [tone, setTone] = useState<CopyPreviewTone>('luxury');
   const inFlight = useRef(false);
 
   async function preview() {
@@ -235,6 +278,14 @@ export function CopyPreviewPanel({
     dispatch({ type: 'preview' });
     let result: CopyPreviewResult;
     try {
+      // Store the tone on the session brief first; the preview action itself
+      // still takes no arguments, so product facts stay server-side.
+      const toneResult = await selectCopyPreviewToneAction(tone);
+      if (!toneResult.ok) {
+        dispatch({ type: 'failure', code: toneResult.code, message: toneResult.message });
+        inFlight.current = false;
+        return;
+      }
       result = await generateCopyPreviewAction();
     } catch {
       dispatch({
@@ -268,6 +319,11 @@ export function CopyPreviewPanel({
     <CopyPreviewView
       productTitle={productTitle}
       state={state}
+      tone={tone}
+      onToneChange={(next) => {
+        setTone(next);
+        dispatch({ type: 'tone-changed' });
+      }}
       onPreview={() => void preview()}
       onCopy={(fieldId, value) => void copy(fieldId, value)}
       onApply={apply}

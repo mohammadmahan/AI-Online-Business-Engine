@@ -90,6 +90,14 @@ TONE_PRESETS: Dict[str, TonePreset] = {
         "trendy", "ترند",
         "لحن پرانرژی و به‌روز، اشاره به استایل همین فصل و ترکیب رنگ، "
         "هشتگ‌های موضوعی بیشتر"),
+    "promo": TonePreset(
+        "promo", "پیشنهاد ویژه",
+        "لحن کمپین و پیشنهاد ویژه، جمله‌های کوتاه و مستقیم؛ بدون قیمت، "
+        "درصد یا کد، چون این‌ها واقعیت محصول نیستند"),
+    "minimal": TonePreset(
+        "minimal", "مینیمال",
+        "لحن کوتاه و خنثی، فقط واقعیت‌های اعلام‌شده و اشاره به صفحهٔ "
+        "محصول، بدون صفت تبلیغاتی"),
 }
 
 DEFAULT_TONE = "luxury"
@@ -258,8 +266,17 @@ def _merchant_terms(entity: TaskEntity) -> List[str]:
     terms: List[str] = []
     for key in ("fabric_type", "season"):
         value = str(facts.get(key) or "").strip()
-        if value:
-            terms.append(value)
+        if not value:
+            continue
+        terms.append(value)
+        # The tag spelling of the SAME stated fact is not new vocabulary:
+        # a compound season is published as one token («بهار_و_تابستان»),
+        # and the renderer's season tag is «استایل_» + that token.
+        token = "_".join(value.split())
+        if token != value:
+            terms.append(token)
+        if key == "season":
+            terms.append(f"استایل_{token}")
     return terms
 
 

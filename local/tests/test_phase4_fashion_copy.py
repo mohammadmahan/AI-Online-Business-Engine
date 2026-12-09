@@ -303,9 +303,10 @@ class TemplateParityTests(unittest.TestCase):
 
 class TonePresetTests(unittest.TestCase):
 
-    def test_three_presets_and_default(self):
+    def test_five_presets_and_default(self):
         self.assertEqual(sorted(fc.TONE_PRESETS),
-                         ["casual", "luxury", "trendy"])
+                         ["casual", "luxury", "minimal", "promo",
+                          "trendy"])
         self.assertEqual(fc.DEFAULT_TONE, "luxury")
         self.assertEqual(fc.FashionBrief(**_BRIEF).validated().tone,
                          "luxury")

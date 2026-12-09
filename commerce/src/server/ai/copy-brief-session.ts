@@ -16,7 +16,7 @@
  *    necessarily be the same instance in both. The symbol is process-wide.
  */
 
-import type { CopyPreviewBrief } from './copy-preview';
+import type { CopyPreviewBrief, CopyPreviewTone } from './copy-preview';
 
 export const COPY_BRIEF_TTL_MS = 30 * 60 * 1000;
 export const COPY_BRIEF_MAX_ENTRIES = 32;
@@ -59,6 +59,25 @@ export function rememberCurrentCopyBrief(username: string, brief: CopyPreviewBri
   const now = Date.now();
   store.set(username, { brief, storedAt: now });
   prune(store, now);
+}
+
+/**
+ * Changes ONLY the tone of the session's stored brief.
+ *
+ * The panel's tone selector must not be able to supply product facts: title,
+ * fabric, season and product id stay as the server render stored them. Returns
+ * `false` when the session has no live brief (the caller then reports NO_BRIEF).
+ */
+export function updateCurrentCopyBriefTone(username: string, tone: CopyPreviewTone): boolean {
+  const store = registry();
+  const now = Date.now();
+  const entry = store.get(username);
+  if (entry === undefined || now - entry.storedAt >= COPY_BRIEF_TTL_MS) {
+    store.delete(username);
+    return false;
+  }
+  store.set(username, { brief: { ...entry.brief, tone }, storedAt: entry.storedAt });
+  return true;
 }
 
 /** The brief the SESSION last opened, or `null` (never a guessed default). */
