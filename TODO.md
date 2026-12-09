@@ -6227,3 +6227,30 @@ category, notes, persistence, deployment.
 
 **Remaining:** no known B7 boundary refusal. Truly invalid input still fails
 closed; colour/fit, SMS, integrations, deployment unchanged.
+
+## B7 — taxonomy-aware template matrix (formal / casual / seasonal) — 2026-12-09
+
+> **Status:** IMPLEMENTED and VERIFIED locally/offline. Decision: **D-188**.
+> No stage/commit/push/deploy.
+
+- [x] **Defect.** One neutral bank gave an evening dress everyday styling
+      («برای ست‌های روزمره»), repeated a fabric already in the title, and
+      claimed a size guide in `seo_keywords`.
+- [x] **Fix.** Deterministic whole-token garment matcher (formal > seasonal >
+      casual > neutral) plus category × tone override banks for hooks, bodies,
+      Telegram leads, SEO web leads and meta openers. Fabric-naming sentences
+      are filtered when the title already names the fabric; `{fabric_part}`
+      keeps the sentence grammatical. «راهنمای سایز» removed from intent
+      keywords with no replacement service claim.
+- [x] **Coverage.** `CategoryMatrixTests` in the renderer suite and
+      `CategoryCopyQualityTests` in the benchmark suite: inference, formal
+      zero-casual wording, casual/seasonal framing, redundancy, meta 50–160,
+      tone divergence, all fixture briefs free of the size-guide keyword.
+- [x] **Tests.** renderer **50/50**; benchmark **38/38**; commerce build exit 0,
+      bridge **16/16**, panel **14/14**.
+- [x] **Unchanged.** CLI schema, env vars, input fields, contracts, three
+      channels/tones, colour/fit handling, hashtag guard, SMS, persistence,
+      deployment. `ARCHITECTURE.md` untouched.
+
+**Known limitation:** keyword-based classification; unknown garment words get
+neutral framing.

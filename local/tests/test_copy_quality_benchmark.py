@@ -29,6 +29,10 @@ for path in (str(LOCAL_ROOT), str(SCRIPTS)):
         sys.path.insert(0, path)
 
 import benchmark_copy_quality as bench  # noqa: E402
+from canonical.fashion_template_renderer import (  # noqa: E402
+    infer_garment_category,
+    render_pack,
+)
 
 CATEGORIES = ("مانتو", "پیراهن", "شلوار", "دامن", "پالتو", "شومیز")
 SEASONS = ("بهار", "تابستان", "پاییز", "زمستان")
@@ -480,6 +484,69 @@ class ModelArmTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             bench.collect_model_metadata("absent:latest", fetch=fetch)
+
+
+class CategoryCopyQualityTests(unittest.TestCase):
+    """Taxonomy-aware framing on the benchmark's own fixed briefs."""
+
+    FORMAL = ("پیراهن مجلسی", "حریر", "زمستان")
+    OUTERWEAR = ("کاپشن کتان", "کتان", "پاییز")
+    KNITWEAR = ("بلوز بافت", "پشم", "زمستان")
+
+    def _pack(self, product, tone="luxury"):
+        title, fabric, season = product
+        return render_pack(title=title, fabric_type=fabric,
+                           season=season, tone=tone)
+
+    def test_three_sample_classes_are_inferred(self):
+        self.assertEqual(infer_garment_category(self.FORMAL[0]), "formal")
+        self.assertEqual(infer_garment_category(self.OUTERWEAR[0]), "casual")
+        self.assertEqual(infer_garment_category(self.KNITWEAR[0]),
+                         "seasonal")
+
+    def test_formal_dress_has_no_everyday_styling(self):
+        for tone in ("luxury", "casual", "trendy"):
+            text = json.dumps(
+                self._pack(self.FORMAL, tone).to_dict(), ensure_ascii=False)
+            with self.subTest(tone=tone):
+                self.assertNotIn("روزمره", text)
+                self.assertTrue(
+                    any(word in text for word in ("رسمی", "مهمانی",
+                                                  "مناسبت")), text)
+
+    def test_outerwear_avoids_fabric_repetition(self):
+        text = json.dumps(self._pack(self.OUTERWEAR).to_dict(),
+                          ensure_ascii=False)
+        self.assertNotIn("پارچهٔ کتان", text)
+        self.assertIn("جنس: کتان", text)
+
+    def test_knitwear_uses_layering_wording(self):
+        for tone in ("luxury", "casual", "trendy"):
+            text = json.dumps(
+                self._pack(self.KNITWEAR, tone).to_dict(), ensure_ascii=False)
+            with self.subTest(tone=tone):
+                self.assertIn("لایه", text)
+
+    def test_tones_diverge_on_the_same_garment(self):
+        for product in (self.FORMAL, self.OUTERWEAR, self.KNITWEAR):
+            metas = {tone: self._pack(product, tone).channel("seo_copy")[
+                "meta_description_fa"] for tone in ("luxury", "casual",
+                                                    "trendy")}
+            with self.subTest(product=product[0]):
+                self.assertEqual(len(set(metas.values())), 3, metas)
+                for meta in metas.values():
+                    self.assertTrue(50 <= len(meta) <= 160, len(meta))
+
+    def test_all_fixture_briefs_avoid_a_size_guide_keyword(self):
+        renderer = bench.FashionTemplateRenderer()
+        for entry in _doc()["briefs"]:
+            facts = bench.facts_from_brief(bench.brief_from_entry(entry))
+            payload = renderer.render("seo_copy", facts)
+            with self.subTest(brief=entry["id"]):
+                self.assertTrue(payload["seo_keywords"])
+                self.assertNotIn("راهنمای سایز", payload["seo_keywords"])
+                self.assertNotIn("راهنمای سایز", payload["meta_description_fa"])
+                self.assertNotIn("راهنمای سایز", payload["web_copy_fa"])
 
 
 if __name__ == "__main__":

@@ -7464,3 +7464,47 @@ of being dropped because of hash selection.
   fabric 61, tabs, unknown tone → `TemplateRenderError`; CLI exit 2/1).
 - Normal corpus (18 cases) byte-identical to HEAD; benchmark 32/32; commerce
   build exit 0, bridge 16/16, panel 14/14.
+
+## D-188 — B7 taxonomy-aware template matrix (garment class drives the copy)
+
+**Date:** 2026-12-09
+**Status:** Implemented locally/offline. Nothing staged, committed, pushed or
+deployed. D-186/D-187 stay as written.
+**Source:** the B7 copy review showed that one neutral bank styled every
+garment the same way: an evening dress could receive «برای ست‌های روزمره»,
+fabric named in the title was repeated as «پارچهٔ کتان», and the SEO keyword
+list claimed a size guide («راهنمای سایز») that no product page provides.
+
+**Decision.** Add a deterministic garment classifier and a category × tone
+styling matrix; contracts, CLI fields and environment variables are unchanged.
+
+1. **Inference.** `infer_garment_category(title)` matches whole tokens after
+   removing zero-width joiners, so «کت» matches «کت کتان» but never «کتان».
+   Fixed keyword lists and fixed priority: formal > seasonal > casual, then the
+   neutral fallback for titles that name no known class. No model, no network.
+2. **Framing.** Neutral base banks stay the fallback. Category override banks
+   replace hooks, bodies, Telegram leads, SEO web leads and SEO meta openers:
+   formal uses occasion wording only (no «روزمره» / «بپوش و برو» / «همه‌روزه»),
+   casual uses everyday wardrobe wording, seasonal uses layering wording.
+3. **Fabric repetition.** When the title already names the fabric, sentences
+   that name it again are filtered out of the bank, `{fabric_part}` is empty,
+   and the meta/web headline drops the fabric phrase. The fact stays in the
+   spec bullets and in the hashtag.
+4. **SEO.** `SEO_INTENT_KEYWORDS` no longer contains «راهنمای سایز»; no
+   replacement service claim was added. Meta stays 50–160 chars (140–160
+   preferred) and always points at the product page.
+
+**Verification (2026-12-09).**
+
+- `test_fashion_template_renderer` **50/50**: new `CategoryMatrixTests`
+  (inference incl. whole-token «کتان»/«کت» and priority, formal has zero casual
+  styling tokens, casual/seasonal wording, fabric repetition, no size-guide
+  keyword, meta bounds per class, tone divergence per class, bank fact-safety)
+  and a category-aware bank reachability sweep (39 briefs × 3 tones per class).
+- `test_copy_quality_benchmark` **38/38**, incl. formal dress, casual outerwear
+  and seasonal knitwear cases and zero «راهنمای سایز» on all 24 fixtures.
+- Commerce `test:build` exit 0; bridge **16/16**; panel **14/14**.
+
+**Known limitation.** The classifier is keyword-based by design; a garment word
+outside the lists gets neutral framing, never a guess. Adding a class means
+adding a keyword and its bank, not changing the renderer logic.

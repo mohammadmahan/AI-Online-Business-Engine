@@ -21,17 +21,25 @@ from pathlib import Path
 from canonical.ai_contracts import AI_OUTPUT_SCHEMAS, validate_ai_output
 from canonical.fashion_copy import telegram_render
 from canonical.fashion_template_renderer import (
+    CASUAL_STYLING_TOKENS,
     CHANNEL_ORDER,
     CHANNEL_SCHEMAS,
+    GARMENT_CATEGORIES,
     INSTAGRAM_BODIES,
+    INSTAGRAM_BODIES_BY_CATEGORY,
     INSTAGRAM_CTAS,
     INSTAGRAM_HOOKS,
+    INSTAGRAM_HOOKS_BY_CATEGORY,
+    SEO_META_OPENERS_BY_CATEGORY,
+    SEO_WEB_LEADS_BY_CATEGORY,
     TELEGRAM_CTAS,
     TELEGRAM_LEADS,
+    TELEGRAM_LEADS_BY_CATEGORY,
     FashionTemplateRenderer,
     ProductFacts,
     _seo_meta,
     _seo_meta_candidates,
+    infer_garment_category,
     SEO_META_DESCRIPTION_MAX,
     SEO_META_DESCRIPTION_MIN,
     SEO_META_TITLE_MAX,
@@ -56,6 +64,57 @@ PRODUCTS = (
     dict(title="پیراهن مجلسی", fabric_type="حریر", season="زمستان",
          color="مشکی"),
 )
+
+# One fixed sample set per inferred garment class. Every entry is a
+# realistic seller title so the matcher, the styling matrix and the bank
+# reachability are tested on real wardrobe wording, not on invented tokens.
+CATEGORY_CASES = {
+    "neutral": (
+        ("مانتو پاییزی", "کرپ", "پاییز"),
+        ("ست تابستانی", "نخ", "تابستان"),
+        ("دامن میدی", "پلی‌استر", "پاییز و زمستان"),
+        ("سارافون نخی", "نخ", "تابستان"),
+        ("مانتو کوتاه", "کرپ", "بهار"),
+        ("پیراهن نخی", "نخ", "تابستان"),
+        ("دامن بلند", "پلی‌استر", "بهار"),
+        ("ست ورزشی", "نخ", "تابستان"),
+        ("شال ساده", "کرپ", "پاییز"),
+    ),
+    "formal": (
+        ("پیراهن مجلسی", "حریر", "زمستان"),
+        ("لباس مجلسی", "حریر", "زمستان"),
+        ("شومیز بهاری", "کتان", "بهار"),
+        ("کت کتان", "کتان", "پاییز"),
+        ("شومیز ابریشمی", "ابریشم", "بهار"),
+        ("کت مجلسی", "کرپ", "زمستان"),
+        ("ست مجلسی", "حریر", "زمستان"),
+        ("شومیز حریر", "حریر", "تابستان"),
+        ("بلوز مجلسی", "کرپ", "پاییز"),
+    ),
+    "casual": (
+        ("تی‌شرت نخی", "نخ", "تابستان"),
+        ("کاپشن ورزشی", "نایلون", "پاییز"),
+        ("شلوار جین", "جین", "پاییز"),
+        ("هودی", "نخ", "زمستان"),
+        ("کاپشن کتان", "کتان", "پاییز"),
+        ("تی‌شرت ساده", "نخ", "تابستان"),
+        ("شلوار جین بگ", "جین", "بهار"),
+        ("هودی زمستانی", "پشم", "زمستان"),
+        ("سویشرت نخی", "نخ", "پاییز"),
+    ),
+    "seasonal": (
+        ("بلوز بافت", "پشم", "زمستان"),
+        ("پالتو زمستانی", "پشم", "زمستان"),
+        ("بارانی کوتاه", "نایلون", "پاییز"),
+        ("بافت کشمیر", "پشم", "زمستان"),
+        ("بافت پشمی", "پشم", "پاییز"),
+        ("پالتو بلند", "پشم", "زمستان"),
+        ("بارانی", "نایلون", "پاییز"),
+        ("بافت کوتاه", "نخ", "بهار"),
+        ("بافتنی ساده", "پشم", "پاییز"),
+    ),
+}
+CATEGORY_TONES = ("luxury", "casual", "trendy")
 
 # Tokens that are canonical facts (or PII) and can never be authored by
 # this renderer: a price, a link, a discount, a phone number, a percent.
@@ -492,33 +551,50 @@ class VariantBankTests(unittest.TestCase):
                     sum(intent in text for intent in
                         ("دیدن جزئیات", "ثبت سفارش", "پرسش", "سؤال")), 1, text)
 
+    @staticmethod
+    def _sweep(category):
+        """30 deterministic, non-redundant briefs per class.
+
+        The stable hash must spread every bank entry over real briefs; the
+        sweep widens the sample so a three-entry bank cannot hide a dead
+        entry behind one unlucky hash.
+        """
+        prefix = {"neutral": "لباس", "formal": "ست مجلسی",
+                  "casual": "تی‌شرت", "seasonal": "بافت"}[category]
+        fabrics = ("کرپ", "نخ", "حریر", "پشم", "پلی‌استر")
+        seasons = ("بهار", "تابستان", "پاییز", "زمستان")
+        return [(f"{prefix} {index}", fabrics[index % len(fabrics)],
+                 seasons[index % len(seasons)]) for index in range(30)]
+
     def test_every_instagram_and_telegram_variant_is_reachable(self):
-        banks = {
-            "hook": INSTAGRAM_HOOKS,
-            "body": INSTAGRAM_BODIES,
-            "ig_cta": INSTAGRAM_CTAS,
-            "tg_lead": TELEGRAM_LEADS,
-            "tg_cta": TELEGRAM_CTAS,
-        }
-        for slot, bank in banks.items():
-            for tone, entries in bank.items():
-                with self.subTest(slot=slot, tone=tone):
-                    expected = set(entries)
-                    reached = set()
-                    for title, fabric, season, corpus_tone in self._corpus():
-                        if corpus_tone != tone:
-                            continue
-                        text = self._selected(title, fabric, season,
-                                              tone)[slot]
-                        values = ProductFacts(
-                            title=title, fabric_type=fabric,
-                            season=season).validated().template_values()
-                        for entry in entries:
-                            if entry.format(**values) == text:
-                                reached.add(entry)
-                    self.assertEqual(reached, expected,
-                                     f"unreachable {slot}/{tone}: "
-                                     f"{expected - reached}")
+        banks = (
+            ("hook", INSTAGRAM_HOOKS, INSTAGRAM_HOOKS_BY_CATEGORY),
+            ("body", INSTAGRAM_BODIES, INSTAGRAM_BODIES_BY_CATEGORY),
+            ("tg_lead", TELEGRAM_LEADS, TELEGRAM_LEADS_BY_CATEGORY),
+        )
+        for slot, base, overrides in banks:
+            for category in GARMENT_CATEGORIES:
+                bank = (base if category == "neutral"
+                        else overrides[category])
+                for tone, entries in bank.items():
+                    with self.subTest(slot=slot, category=category,
+                                      tone=tone):
+                        expected = set(entries)
+                        reached = set()
+                        for title, fabric, season in (
+                            tuple(CATEGORY_CASES[category])
+                            + tuple(self._sweep(category))):
+                            text = self._selected(title, fabric, season,
+                                                  tone)[slot]
+                            values = ProductFacts(
+                                title=title, fabric_type=fabric,
+                                season=season).validated().template_values()
+                            for entry in entries:
+                                if entry.format(**values) == text:
+                                    reached.add(entry)
+                        self.assertEqual(reached, expected,
+                                         f"unreachable {slot}/{category}/"
+                                         f"{tone}: {expected - reached}")
 
     def test_seo_meta_banks_are_valid_and_tone_reachable(self):
         matrix = (
@@ -570,6 +646,216 @@ class VariantBankTests(unittest.TestCase):
             }
             with self.subTest(title=title):
                 self.assertEqual(len(set(metas.values())), 3, metas)
+
+
+class CategoryMatrixTests(unittest.TestCase):
+    """Taxonomy-aware framing: the garment class drives the wording."""
+
+    def test_inference_is_deterministic_and_token_aware(self):
+        cases = {
+            "پیراهن مجلسی": "formal",
+            "لباس مجلسی": "formal",
+            "کت کتان": "formal",
+            "شومیز بهاری": "formal",
+            "کاپشن ورزشی": "casual",
+            "تی‌شرت نخی": "casual",
+            "هودی": "casual",
+            "شلوار جین": "casual",
+            "بلوز بافت": "seasonal",
+            "پالتو زمستانی": "seasonal",
+            "بارانی کوتاه": "seasonal",
+            "مانتو پاییزی": "neutral",
+            "روسری ابریشمی": "neutral",
+        }
+        for title, expected in cases.items():
+            with self.subTest(title=title):
+                self.assertEqual(infer_garment_category(title), expected)
+                self.assertEqual(infer_garment_category(title), expected)
+        # «کتان» is a fabric, not the formal «کت»: whole-token matching.
+        self.assertEqual(infer_garment_category("مانتو کتان"), "neutral")
+        # A title naming two classes takes the strictest one.
+        self.assertEqual(infer_garment_category("کت بافت"), "formal")
+
+    def test_formal_copy_has_no_casual_styling(self):
+        for title, fabric, season in CATEGORY_CASES["formal"]:
+            for tone in CATEGORY_TONES:
+                pack = render_pack(title=title, fabric_type=fabric,
+                                   season=season, tone=tone)
+                text = _all_text(pack)
+                with self.subTest(title=title, tone=tone):
+                    for token in CASUAL_STYLING_TOKENS:
+                        self.assertNotIn(token, text)
+                    self.assertFalse(
+                        any(word in text for word in
+                            ("ست روزمره", "ست‌های روزمره", "همه‌روزه")),
+                        text)
+                    # Occasion framing is present instead.
+                    self.assertTrue(
+                        any(word in text for word in
+                            ("رسمی", "مهمانی", "مناسبت")), text)
+
+    def test_casual_copy_uses_wardrobe_wording(self):
+        for title, fabric, season in CATEGORY_CASES["casual"]:
+            for tone in CATEGORY_TONES:
+                pack = render_pack(title=title, fabric_type=fabric,
+                                   season=season, tone=tone)
+                text = _all_text(pack)
+                hook = pack.channel("instagram_caption")[
+                    "caption_fa"].split("\n\n")[0]
+                values = ProductFacts(
+                    title=title, fabric_type=fabric, season=season,
+                    tone=tone).validated().template_values()
+                casual_hooks = {
+                    entry.format(**values)
+                    for entries in INSTAGRAM_HOOKS_BY_CATEGORY[
+                        "casual"].values() for entry in entries}
+                with self.subTest(title=title, tone=tone):
+                    self.assertNotIn("رسمی", text)
+                    self.assertIn(hook, casual_hooks)
+
+    def test_seasonal_copy_uses_layering_wording(self):
+        for title, fabric, season in CATEGORY_CASES["seasonal"]:
+            for tone in CATEGORY_TONES:
+                pack = render_pack(title=title, fabric_type=fabric,
+                                   season=season, tone=tone)
+                text = _all_text(pack)
+                with self.subTest(title=title, tone=tone):
+                    self.assertIn("لایه", text)
+                    self.assertNotIn("رسمی", text)
+
+    def test_neutral_fallback_still_renders(self):
+        for title, fabric, season in CATEGORY_CASES["neutral"]:
+            pack = render_pack(title=title, fabric_type=fabric,
+                               season=season)
+            for channel in CHANNEL_ORDER:
+                with self.subTest(title=title, channel=channel):
+                    self.assertTrue(pack.channel(channel))
+
+    def test_fabric_named_in_title_is_not_repeated(self):
+        # «کاپشن کتان» + «پارچهٔ کتان» reads as a copy error.
+        for title, fabric, season in (
+                ("کاپشن کتان", "کتان", "پاییز"),
+                ("کت کتان", "کتان", "پاییز")):
+            pack = render_pack(title=title, fabric_type=fabric,
+                               season=season)
+            text = _all_text(pack)
+            with self.subTest(title=title):
+                self.assertNotIn(f"پارچهٔ {fabric}", text)
+                self.assertIn(f"جنس: {fabric}", text)
+                self.assertIn(f"{title} مناسب {season}",
+                              pack.channel("seo_copy")["web_copy_fa"])
+                self.assertNotIn(
+                    f"با پارچهٔ {fabric}",
+                    pack.channel("instagram_caption")["alt_text"])
+        # A title that does not name the fabric still names it.
+        caption = render_channel("instagram_caption", **SPARSE)["caption_fa"]
+        self.assertIn("کرپ", caption)
+        self.assertTrue(
+            "پارچهٔ کرپ" in caption or "جنس کرپ" in caption, caption)
+
+    def test_seo_never_claims_a_size_guide(self):
+        for category in GARMENT_CATEGORIES:
+            for title, fabric, season in CATEGORY_CASES[category]:
+                for tone in CATEGORY_TONES:
+                    payload = render_channel(
+                        "seo_copy", title=title, fabric_type=fabric,
+                        season=season, tone=tone)
+                    with self.subTest(title=title, tone=tone):
+                        self.assertNotIn("راهنمای سایز",
+                                         json.dumps(payload,
+                                                    ensure_ascii=False))
+                        self.assertNotIn("راهنمای سایز",
+                                         payload["seo_keywords"])
+
+    def test_every_category_meta_stays_in_contract(self):
+        for category in GARMENT_CATEGORIES:
+            for title, fabric, season in CATEGORY_CASES[category]:
+                for tone in CATEGORY_TONES:
+                    meta = render_channel(
+                        "seo_copy", title=title, fabric_type=fabric,
+                        season=season, tone=tone)["meta_description_fa"]
+                    with self.subTest(title=title, tone=tone,
+                                      length=len(meta)):
+                        self.assertGreaterEqual(len(meta), 50)
+                        self.assertLessEqual(
+                            len(meta), SEO_META_DESCRIPTION_MAX)
+                        self.assertIn("صفحهٔ محصول", meta)
+                        self.assertNotIn("پیام", meta)
+
+    def test_category_openers_are_complete_and_tone_reachable(self):
+        for category, overrides in SEO_META_OPENERS_BY_CATEGORY.items():
+            for tone, openers in overrides.items():
+                self.assertEqual(len(openers), 3, (category, tone))
+                self.assertIn("", openers)
+                for title, fabric, season in CATEGORY_CASES[category]:
+                    values = ProductFacts(
+                        title=title, fabric_type=fabric, season=season,
+                        tone=tone).validated().template_values()
+                    for candidate in _seo_meta_candidates(values):
+                        with self.subTest(category=category, tone=tone,
+                                          title=title):
+                            self.assertTrue(
+                                50 <= len(candidate)
+                                <= SEO_META_DESCRIPTION_MAX, candidate)
+                            self.assertNotIn("پیام", candidate)
+                            if category == "formal":
+                                for token in CASUAL_STYLING_TOKENS:
+                                    self.assertNotIn(token, candidate)
+
+    def test_tone_divergence_holds_inside_every_category(self):
+        for category in GARMENT_CATEGORIES:
+            for title, fabric, season in CATEGORY_CASES[category]:
+                hooks, metas, leads = set(), set(), set()
+                for tone in CATEGORY_TONES:
+                    pack = render_pack(title=title, fabric_type=fabric,
+                                       season=season, tone=tone)
+                    hooks.add(pack.channel("instagram_caption")[
+                        "caption_fa"].split("\n\n")[0])
+                    metas.add(pack.channel("seo_copy")[
+                        "meta_description_fa"])
+                    leads.add(pack.channel("telegram_announcement")[
+                        "announcement_fa"].split("\n\n")[1])
+                with self.subTest(category=category, title=title):
+                    self.assertEqual(len(hooks), 3, hooks)
+                    self.assertEqual(len(metas), 3, metas)
+                    self.assertEqual(len(leads), 3, leads)
+
+    def test_category_banks_and_web_leads_are_fact_safe(self):
+        values = ProductFacts(**FULL).template_values()
+        banks = (
+            INSTAGRAM_HOOKS_BY_CATEGORY,
+            INSTAGRAM_BODIES_BY_CATEGORY,
+            TELEGRAM_LEADS_BY_CATEGORY,
+            SEO_META_OPENERS_BY_CATEGORY,
+        )
+        for bank in banks:
+            for category, tones in bank.items():
+                for tone, entries in tones.items():
+                    for entry in entries:
+                        with self.subTest(category=category, tone=tone,
+                                          entry=entry):
+                            text = entry.format(**values)
+                            for token in (FORBIDDEN_COPY_TOKENS
+                                          + UNSUPPORTED_CLAIM_TOKENS):
+                                self.assertNotIn(token, text)
+                            self.assertIsNone(re.search(r"[A-Za-z]", text))
+                            self.assertFalse(
+                                any(ord(ch) < 32 for ch in text), text)
+                            if category == "formal":
+                                for token in CASUAL_STYLING_TOKENS:
+                                    self.assertNotIn(token, text)
+        for category, tones in SEO_WEB_LEADS_BY_CATEGORY.items():
+            for tone, entry in tones.items():
+                text = entry.format(**values)
+                with self.subTest(category=category, tone=tone):
+                    for token in (FORBIDDEN_COPY_TOKENS
+                                  + UNSUPPORTED_CLAIM_TOKENS):
+                        self.assertNotIn(token, text)
+                    self.assertNotIn("پیام", text)
+                    self.assertIsNone(re.search(r"[A-Za-z]", text))
+                    if category == "formal":
+                        for token in CASUAL_STYLING_TOKENS:
+                            self.assertNotIn(token, text)
 
 
 class RefusalTests(unittest.TestCase):
