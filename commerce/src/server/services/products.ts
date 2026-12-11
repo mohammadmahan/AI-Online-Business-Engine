@@ -305,6 +305,9 @@ export async function updateProduct(
     discountPrice: payload.discountPrice ?? null,
     descriptionRaw,
     descriptionHtml,
+    // D-191: the form has no meta-description input, so a normal save carries
+    // the stored value through untouched instead of clearing it.
+    metaDescription: existing.metaDescription,
     fabricType: payload.fabricType.trim(),
     season: payload.season.trim(),
     careInstructions:

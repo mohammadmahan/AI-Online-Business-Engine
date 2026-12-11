@@ -3,7 +3,11 @@
 import { useReducer, useRef, useState } from 'react';
 
 import { Banner, Card, CardHeader, buttonClass, inputClass } from '@/components/ui/primitives';
-import { generateCopyPreviewAction, selectCopyPreviewToneAction } from '@/server/actions/copy-preview';
+import {
+  applyProductCopyAction,
+  generateCopyPreviewAction,
+  selectCopyPreviewToneAction,
+} from '@/server/actions/copy-preview';
 import type { CopyPreviewResult, CopyPreviewTone } from '@/server/ai/copy-preview';
 import {
   COPY_PREVIEW_TONE_OPTIONS,
@@ -37,9 +41,22 @@ const COPY_LABEL = 'کپی';
 const COPIED_LABEL = 'کپی شد';
 const COPY_FAILED_LABEL = 'کپی نشد';
 
+export interface ApplyToProductState {
+  kind: 'idle' | 'busy' | 'done' | 'error';
+  message?: string;
+}
+
+/** D-191 — the explicit write control and its result banner. */
+export interface ApplyToProductView {
+  state: ApplyToProductState;
+  onApply: () => void;
+}
+
 export interface CopyPreviewViewProps {
   productTitle: string;
   state: PanelState;
+  /** Present only where a target product id is known (the edit page). */
+  applyToProduct?: ApplyToProductView;
   /** The selected tone; it applies to all three channels. */
   tone: CopyPreviewTone;
   onToneChange: (tone: CopyPreviewTone) => void;
@@ -109,6 +126,7 @@ function FieldRow({
 export function CopyPreviewView({
   productTitle,
   state,
+  applyToProduct,
   tone,
   onToneChange,
   onPreview,
@@ -247,9 +265,38 @@ export function CopyPreviewView({
               </section>
             ))}
 
+            {applyToProduct !== undefined ? (
+              <div className="grid gap-2 rounded-[--radius-cp] border border-edge bg-surface-muted p-3">
+                <button
+                  type="button"
+                  className={buttonClass.primary}
+                  data-apply-product
+                  disabled={applyToProduct.state.kind === 'busy'}
+                  aria-busy={applyToProduct.state.kind === 'busy'}
+                  onClick={applyToProduct.onApply}
+                >
+                  {applyToProduct.state.kind === 'busy' ? 'در حال اعمال…' : 'اعمال روی محصول'}
+                </button>
+                <p className="text-cp-caption text-ink-muted">
+                  متن صفحهٔ محصول و توضیح متای سئو در همین محصول ذخیره می‌شود. قیمت، موجودی، وضعیت و
+                  تصویرها تغییر نمی‌کنند.
+                </p>
+                {applyToProduct.state.kind === 'done' ? (
+                  <Banner tone="success" title="روی محصول اعمال شد">
+                    <span data-apply-result>توضیح محصول و توضیح متا ذخیره شد؛ قیمت و موجودی دست نخورد.</span>
+                  </Banner>
+                ) : null}
+                {applyToProduct.state.kind === 'error' ? (
+                  <Banner tone="danger" title="اعمال نشد">
+                    <span data-apply-error>{applyToProduct.state.message}</span>
+                  </Banner>
+                ) : null}
+              </div>
+            ) : null}
+
             <p className="text-cp-caption text-ink-muted">
-              خروجی فقط برای بازبینی انسانی است؛ نه در پایگاه داده نوشته شد و نه به‌صورت خودکار ذخیره یا
-              منتشر می‌شود.
+              خروجی فقط برای بازبینی انسانی است؛ تا وقتی «اعمال روی محصول» را نزنید، نه در پایگاه داده
+              نوشته شد و نه به‌صورت خودکار ذخیره یا منتشر می‌شود.
             </p>
           </>
         ) : null}
@@ -259,15 +306,19 @@ export function CopyPreviewView({
 }
 
 export function CopyPreviewPanel({
+  productId,
   productTitle,
   onUseDescription,
 }: {
+  /** D-191 — the row the explicit "Apply to Product" click writes. */
+  productId: string;
   productTitle: string;
   /** Writes the PRODUCT FORM's own state; never the database. */
   onUseDescription: (text: string) => void;
 }) {
   const [state, dispatch] = useReducer(panelReducer, INITIAL_PANEL_STATE);
   const [tone, setTone] = useState<CopyPreviewTone>('luxury');
+  const [applyState, setApplyState] = useState<ApplyToProductState>({ kind: 'idle' });
   const inFlight = useRef(false);
 
   async function preview() {
@@ -275,6 +326,8 @@ export function CopyPreviewPanel({
       return;
     }
     inFlight.current = true;
+    // New copy invalidates the previous "applied" banner.
+    setApplyState({ kind: 'idle' });
     dispatch({ type: 'preview' });
     let result: CopyPreviewResult;
     try {
@@ -315,10 +368,36 @@ export function CopyPreviewPanel({
     }
   }
 
+  async function applyToProduct() {
+    if (state.kind !== 'ready' || applyState.kind === 'busy') {
+      return;
+    }
+    const draft = state.result.channels.seo_copy.draft;
+    setApplyState({ kind: 'busy' });
+    try {
+      const result = await applyProductCopyAction({
+        productId,
+        descriptionRaw: draft.web_copy_fa ?? '',
+        metaDescription: draft.meta_description_fa ?? '',
+      });
+      setApplyState(
+        result.ok
+          ? { kind: 'done' }
+          : { kind: 'error', message: result.message },
+      );
+    } catch {
+      setApplyState({
+        kind: 'error',
+        message: 'ارتباط با سرور برقرار نشد؛ متن اعمال نشد. دوباره تلاش کنید.',
+      });
+    }
+  }
+
   return (
     <CopyPreviewView
       productTitle={productTitle}
       state={state}
+      applyToProduct={{ state: applyState, onApply: () => void applyToProduct() }}
       tone={tone}
       onToneChange={(next) => {
         setTone(next);

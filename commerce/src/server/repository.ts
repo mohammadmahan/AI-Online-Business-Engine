@@ -603,6 +603,8 @@ export interface ProductEditRecord {
   discountPrice: number | null;
   descriptionRaw: string;
   descriptionHtml: string;
+  /** D-191 — merchant-approved SEO description; null when never applied. */
+  metaDescription: string | null;
   fabricType: string;
   season: string;
   careInstructions: string | null;
@@ -618,10 +620,24 @@ export interface ProductDetailsWrite {
   discountPrice: number | null;
   descriptionRaw: string;
   descriptionHtml: string;
+  metaDescription: string | null;
   fabricType: string;
   season: string;
   careInstructions: string | null;
   status: ProductStatus;
+}
+
+/**
+ * D-191 — the copy-only write, after sanitisation and HTML derivation.
+ *
+ * Deliberately narrower than `ProductDetailsWrite`: price, inventory, status,
+ * title and the gallery cannot be named here, so "apply copy" can never grow
+ * into "edit the product".
+ */
+export interface ProductCopyWrite {
+  descriptionRaw: string;
+  descriptionHtml: string;
+  metaDescription: string | null;
 }
 
 /**
@@ -675,6 +691,17 @@ export interface CommerceRepository {
     productId: string,
     input: ProductDetailsWrite,
   ): Promise<ProductDetailsWriteResult>;
+
+  /**
+   * D-191 — writes ONLY the copy columns of one product row.
+   *
+   * `description_raw`, `description_html`, `meta_description` and `updated_at`
+   * are the whole statement. Price, discount, status, title, category, variants,
+   * stock and media are not in the payload, so an "Apply to Product" click
+   * cannot move money or inventory even if the browser sends extra fields.
+   * Unknown product → `false`, nothing written.
+   */
+  updateProductCopy(productId: string, input: ProductCopyWrite): Promise<boolean>;
 
   /**
    * §2.1 — writes the product row and its gallery in ONE transaction.
@@ -1169,6 +1196,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
           discountPrice: products.discountPrice,
           descriptionRaw: products.descriptionRaw,
           descriptionHtml: products.descriptionHtml,
+          metaDescription: products.metaDescription,
           fabricType: products.fabricType,
           season: products.season,
           careInstructions: products.careInstructions,
@@ -1178,6 +1206,15 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         .where(eq(products.id, productId))
         .limit(1);
       return row ?? null;
+    },
+
+    async updateProductCopy(productId, input) {
+      const rows = await db
+        .update(products)
+        .set({ ...input, updatedAt: new Date() })
+        .where(eq(products.id, productId))
+        .returning({ id: products.id });
+      return rows.length > 0;
     },
 
     async updateProductDetails(productId, input) {
@@ -1681,6 +1718,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
           createdAt: products.createdAt,
           descriptionRaw: products.descriptionRaw,
           descriptionHtml: products.descriptionHtml,
+          metaDescription: products.metaDescription,
           fabricType: products.fabricType,
           season: products.season,
           careInstructions: products.careInstructions,
@@ -1703,6 +1741,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         ...card,
         descriptionRaw: head.descriptionRaw,
         descriptionHtml: head.descriptionHtml,
+        metaDescription: head.metaDescription,
         fabricType: head.fabricType,
         season: head.season,
         careInstructions: head.careInstructions,

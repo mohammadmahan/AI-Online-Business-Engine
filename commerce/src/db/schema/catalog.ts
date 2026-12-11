@@ -66,6 +66,14 @@ export const products = commerce.table(
     discountPrice: bigint('discount_price', { mode: 'number' }),
     descriptionRaw: text('description_raw').notNull(),
     descriptionHtml: text('description_html').notNull(),
+    /**
+     * D-191 — the merchant-approved SEO description.
+     *
+     * Nullable because not every product was written through the B7 engine: an
+     * absent value means "derive the snippet from `description_raw`", which is
+     * what the storefront did before this column existed.
+     */
+    metaDescription: text('meta_description'),
     fabricType: varchar('fabric_type', { length: 120 }).notNull(),
     season: varchar('season', { length: 120 }).notNull(),
     careInstructions: text('care_instructions'),

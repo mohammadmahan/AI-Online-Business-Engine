@@ -7636,3 +7636,73 @@ first.
 **Not in this decision.** No schema or migration, no contract or channel change,
 no change to the product-page copy panel (D-189), no live AI provider, no
 payment/SMS change, no deployment, no commit.
+
+## D-191 — "Apply to Product" persists B7 copy into the product row (description + SEO meta description)
+
+**Date:** 2026-12-11
+**Status:** Implemented and verified locally/offline. Nothing staged, committed,
+pushed or deployed. D-190 (deterministic engine), D-189 (five tones) and D-172
+§2.1 (product edit) stay in force; this decision adds the ONE write path from
+the copy engine into the catalog.
+**Source:** Both B7 surfaces could generate and copy text, but the merchant had
+to paste it into the edit form and save. The product panel's «استفاده در فرم
+محصول» only filled a form input (never the database), and the assistant panel
+had no write path at all. There was also no column for the generated SEO meta
+description: the storefront derived its snippet from the first 160 characters of
+`description_raw`.
+
+**Decision.**
+
+1. **One explicit control.** «اعمال روی محصول» exists on the product edit
+   preview panel and in the assistant console when a stored product is selected.
+   It is a real button, never an effect: nothing is written on render, on
+   generate, or on a tone change.
+2. **New column, same row.** Migration `0009` adds `commerce.products.meta_description`
+   (`text`, nullable). A null value means "derive the snippet from
+   `description_raw`", so every product written before today keeps its current
+   SEO behaviour. The storefront's `generateMetadata` now prefers the stored
+   value when it is non-empty.
+3. **Narrow write.** `applyProductCopy` writes `description_raw`,
+   `description_html`, `meta_description` and `updated_at` only. The payload type
+   (`ProductCopyWrite`) cannot name price, discount, status, title, category,
+   variants, stock or media. A normal product form save carries the stored
+   `meta_description` through unchanged, so a later edit cannot clear it.
+4. **Guardrails.** `applyProductCopyAction` runs behind `withAdminRepository`
+   (session check first, then the database gate); the service re-checks the
+   product UUID, refuses an empty description and caps the description at 20,000
+   characters and the meta at 320. Text is normalised (CRLF → LF, control
+   characters removed, trimmed) and the HTML body is re-derived with
+   `toDescriptionHtml`, the same escaping the create path uses.
+5. **Clear feedback.** Success shows «روی محصول اعمال شد»; a refusal shows the
+   server's Persian message; a network failure gets its own banner. Revalidation
+   refreshes the admin list, the edit page, inventory, the catalog and the
+   product page.
+6. **No other side effect.** Payment stays mocked, SMS stays off, and the action
+   makes no external network call — the copy is already in the browser from the
+   offline B7 engine.
+
+**Verification (2026-12-11).**
+
+- Commerce `npm run typecheck` exit 0.
+- `npm test` **669 tests, 669 pass, 0 fail** — the new
+  `product-copy.test.ts` (write scope, derived HTML, meta clear, sanitisation,
+  malformed/unknown id, empty and oversized refusals) and
+  `copy-apply-action.test.ts` (anonymous body refused with `UNAUTHORIZED` before
+  validation), plus the panel test for the button, busy state and both banners.
+- Real Chrome on the demo stack: login, `/admin/products/02c012ec-…/edit`,
+  generate preview, click «اعمال روی محصول» → success banner; then
+  `/admin/assistant`, pick the same product, generate three channels, click
+  «اعمال روی محصول» → success banner. PostgreSQL afterwards: the product keeps
+  `base_price=1240000`, no discount, `status=PUBLISHED`, 5 variants and
+  `sum(stock_quantity)=16`; `description_raw` and `meta_description` hold the
+  generated Persian copy and `updated_at` moved.
+- `git diff --check` exit 0.
+
+**Known limitations.** The apply writes the whole SEO body, so a merchant who
+edited the form text manually loses that unsaved edit when they click apply. The
+meta description is not shown in the edit form yet; it is visible through the
+storefront metadata and readable in the database.
+
+**Not in this decision.** No channel-contract change, no change to the copy
+engine or its CLI, no live AI provider, no payment/SMS change, no deployment,
+no commit.

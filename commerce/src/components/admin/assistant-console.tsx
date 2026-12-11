@@ -8,6 +8,7 @@ import {
   generateDeterministicAssistantCopyAction,
   loadAssistantProductBriefAction,
 } from '@/server/actions/assistant';
+import { applyProductCopyAction } from '@/server/actions/copy-preview';
 import type { AssistantChannel, AssistantResult } from '@/server/ai/assistant';
 import type { CopyPreviewResult, CopyPreviewTone } from '@/server/ai/copy-preview';
 import {
@@ -72,6 +73,9 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
   const [copy, setCopy] = useState<CopyPreviewResult | null>(null);
   const [channel, setChannel] = useState<AssistantChannel>('seo_copy');
   const [proposal, setProposal] = useState<AssistantResult | null>(null);
+  const [applyState, setApplyState] = useState<{ kind: 'idle' | 'busy' | 'done' | 'error'; message?: string }>({
+    kind: 'idle',
+  });
 
   const brief = { productId, title, fabricType, season, notes, tone };
 
@@ -96,6 +100,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
     setBusy(true);
     setNotice(null);
     setCopy(null);
+    setApplyState({ kind: 'idle' });
     try {
       setCopy(await generateDeterministicAssistantCopyAction(brief));
     } catch {
@@ -106,6 +111,27 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
       });
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function applyToProduct() {
+    if (copy === null || !copy.ok || productId === '' || applyState.kind === 'busy') {
+      return;
+    }
+    const draft = copy.channels.seo_copy.draft;
+    setApplyState({ kind: 'busy' });
+    try {
+      const result = await applyProductCopyAction({
+        productId,
+        descriptionRaw: draft.web_copy_fa ?? '',
+        metaDescription: draft.meta_description_fa ?? '',
+      });
+      setApplyState(result.ok ? { kind: 'done' } : { kind: 'error', message: result.message });
+    } catch {
+      setApplyState({
+        kind: 'error',
+        message: 'ارتباط با سرور برقرار نشد؛ متن اعمال نشد. دوباره تلاش کنید.',
+      });
     }
   }
 
@@ -323,6 +349,40 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
                   ))}
                 </section>
               ))}
+              {productId !== '' ? (
+                <div className="grid gap-2 rounded-[--radius-cp] border border-edge bg-surface-muted p-3">
+                  <button
+                    type="button"
+                    className={buttonClass.primary}
+                    data-apply-product
+                    disabled={applyState.kind === 'busy'}
+                    aria-busy={applyState.kind === 'busy'}
+                    onClick={() => void applyToProduct()}
+                  >
+                    {applyState.kind === 'busy' ? 'در حال اعمال…' : 'اعمال روی محصول'}
+                  </button>
+                  <p className="text-cp-caption text-ink-muted">
+                    متن صفحهٔ محصول و توضیح متای سئو روی محصول انتخاب‌شده ذخیره می‌شود. قیمت، موجودی و
+                    وضعیت تغییر نمی‌کنند.
+                  </p>
+                  {applyState.kind === 'done' ? (
+                    <Banner tone="success" title="روی محصول اعمال شد">
+                      <span data-apply-result>
+                        توضیح محصول و توضیح متا ذخیره شد؛ قیمت و موجودی دست نخورد.
+                      </span>
+                    </Banner>
+                  ) : null}
+                  {applyState.kind === 'error' ? (
+                    <Banner tone="danger" title="اعمال نشد">
+                      <span data-apply-error>{applyState.message}</span>
+                    </Banner>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="text-cp-caption text-ink-muted">
+                  برای «اعمال روی محصول»، اول یک محصول را از فهرست انتخاب کنید.
+                </p>
+              )}
               <p className="text-cp-caption text-ink-muted">
                 اعداد و ادعاهای متن از مشخصات همین بریف ساخته شده‌اند؛ بازبینی انسانی الزامی است.
               </p>

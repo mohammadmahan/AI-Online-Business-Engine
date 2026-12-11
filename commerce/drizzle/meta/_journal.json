@@ -64,6 +64,13 @@
       "when": 1794477962541,
       "tag": "0008_giant_glorian",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796981527387,
+      "tag": "0009_brief_electro",
+      "breakpoints": true
     }
   ]
 }

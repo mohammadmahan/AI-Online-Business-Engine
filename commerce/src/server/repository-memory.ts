@@ -141,6 +141,7 @@ interface MemoryProductRow {
   categoryName: string;
   descriptionRaw: string;
   descriptionHtml: string;
+  metaDescription: string | null;
   fabricType: string;
   season: string;
   careInstructions: string | null;
@@ -204,6 +205,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       categoryName: category?.name ?? '',
       descriptionRaw: graph.product.descriptionRaw,
       descriptionHtml: graph.product.descriptionHtml,
+      metaDescription: null,
       fabricType: graph.product.fabricType,
       season: graph.product.season,
       careInstructions: graph.product.careInstructions,
@@ -543,6 +545,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         discountPrice: product.discountPrice,
         descriptionRaw: product.descriptionRaw,
         descriptionHtml: product.descriptionHtml,
+        metaDescription: product.metaDescription,
         fabricType: product.fabricType,
         season: product.season,
         careInstructions: product.careInstructions,
@@ -574,6 +577,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       product.discountPrice = input.discountPrice;
       product.descriptionRaw = input.descriptionRaw;
       product.descriptionHtml = input.descriptionHtml;
+      product.metaDescription = input.metaDescription;
       product.fabricType = input.fabricType;
       product.season = input.season;
       product.careInstructions = input.careInstructions;
@@ -588,6 +592,17 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         }
       }
       return { ok: true };
+    },
+
+    async updateProductCopy(productId, input) {
+      const product = productsTable.find((row) => row.id === productId);
+      if (!product) {
+        return false;
+      }
+      product.descriptionRaw = input.descriptionRaw;
+      product.descriptionHtml = input.descriptionHtml;
+      product.metaDescription = input.metaDescription;
+      return true;
     },
 
     async updateProductDetailsWithImages(productId, input, images) {
@@ -820,6 +835,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         ...card,
         descriptionRaw: product.descriptionRaw,
         descriptionHtml: product.descriptionHtml,
+        metaDescription: product.metaDescription,
         fabricType: product.fabricType,
         season: product.season,
         careInstructions: product.careInstructions,

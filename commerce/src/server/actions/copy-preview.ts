@@ -1,8 +1,13 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
+
 import { readCurrentCopyBrief, updateCurrentCopyBriefTone } from '../ai/copy-brief-session';
 import { isCopyPreviewTone, runCopyPreview, type CopyPreviewResult } from '../ai/copy-preview';
 import { getAdminSession } from '../auth/admin-request';
+import { withAdminRepository } from '../auth/with-admin';
+import type { CommerceActionResult } from '../db-context';
+import { applyProductCopy } from '../services/product-copy';
 
 /**
  * B7 Step 2 — the copy-preview Server Action.
@@ -48,4 +53,46 @@ export async function selectCopyPreviewToneAction(tone: string): Promise<CopyPre
     };
   }
   return { ok: true, tone };
+}
+
+/**
+ * D-191 — writes the merchant-approved copy into the product row.
+ *
+ * Unlike the preview actions, this one DOES write, so the guard is the admin
+ * repository gate: an anonymous action id is refused with `UNAUTHORIZED` before
+ * any product is read. The body carries only the product id and two strings;
+ * the service re-checks the id, sanitises both fields, re-derives the HTML and
+ * writes the three copy columns and `updated_at` — never price, inventory,
+ * status, title or media.
+ */
+export async function applyProductCopyAction(
+  input: unknown,
+): Promise<CommerceActionResult<{ productId: string }>> {
+  const body =
+    typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : null;
+
+  const result = await withAdminRepository(async (repository) => {
+    const applied = await applyProductCopy(repository, body?.productId, {
+      descriptionRaw: body?.descriptionRaw,
+      metaDescription: body?.metaDescription,
+    });
+    if (!applied.ok) {
+      return {
+        ok: false as const,
+        code: applied.code === 'NOT_FOUND' ? ('NOT_FOUND' as const) : ('VALIDATION_ERROR' as const),
+        message: applied.message,
+        field: applied.field,
+      };
+    }
+    return { ok: true as const, data: { productId: applied.productId } };
+  });
+
+  if (result.ok) {
+    revalidatePath('/admin');
+    revalidatePath(`/admin/products/${result.data.productId}/edit`);
+    revalidatePath('/admin/inventory');
+    revalidatePath('/catalog');
+    revalidatePath('/products/[slug]', 'page');
+  }
+  return result;
 }

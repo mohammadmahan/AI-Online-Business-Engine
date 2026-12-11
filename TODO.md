@@ -6352,3 +6352,41 @@ unchanged and needs no change.
 **Unchanged:** database schema and migrations; channel contracts; CLI input
 fields; bridge spawn/isolation rules; payment and SMS remain mock; no live AI
 provider; no deployment.
+
+## B7 "Apply to Product" (D-191) — 2026-12-11
+
+> **Status:** IMPLEMENTED and VERIFIED locally/offline. Decision: **D-191**.
+> No stage/commit/push/deploy. Payments mock, SMS off, no external calls.
+
+- [x] **Explicit apply button.** «اعمال روی محصول» on the product edit preview
+      panel and in the assistant console when a product is selected. It is the
+      only trigger for a write.
+- [x] **Persist description and SEO meta description.** Migration `0009` adds
+      nullable `commerce.products.meta_description`; the action writes
+      `description_raw`, `description_html`, `meta_description` and `updated_at`.
+      The storefront metadata prefers the stored value.
+- [x] **Guardrails.** `applyProductCopyAction` uses `withAdminRepository`
+      (session first), re-checks the product UUID, refuses empty copy, caps
+      lengths, strips control characters and re-derives the HTML with the
+      create path's escaping. Price, discount, status, title, category, variants,
+      stock and media are not in the write type.
+- [x] **Feedback.** Success, refusal and network-failure banners; revalidation of
+      the edit page, product list, inventory, catalog and storefront page.
+- [x] **Tests.** `product-copy.test.ts` (5) and `copy-apply-action.test.ts` (3)
+      plus the panel render tests for the button, busy state, done and error.
+
+**Verification (2026-12-11).**
+
+- `npm run typecheck` exit 0; `npm test` **669/669 pass**.
+- Real Chrome: apply on the edit panel and apply on the assistant console both
+  showed the success banner. Database after: price, discount, status, 5
+  variants and stock total 16 unchanged; description and meta description hold
+  the generated copy; `updated_at` moved.
+- `git diff --check` exit 0.
+
+**Known limitations.** Apply replaces the whole stored description, so an
+unsaved manual edit in the form is lost. The meta description has no field in
+the edit form yet.
+
+**Unchanged:** channel contracts, copy engine and CLI, bridge spawn rules,
+payment mock, SMS off, no live AI provider, no deployment.

@@ -401,6 +401,7 @@ export function ProductEditForm({
         <form>, so its buttons cannot submit or save anything.
       */}
       <CopyPreviewPanel
+        productId={product.id}
         productTitle={product.title}
         onUseDescription={(text) => {
           setDescriptionRaw(text);

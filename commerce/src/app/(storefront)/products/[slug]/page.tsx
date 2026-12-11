@@ -55,9 +55,15 @@ export async function generateMetadata({
     // alone lets the loading boundary flush a 200 shell, producing a soft 404.
     notFound();
   }
+  // D-191: a merchant-approved SEO description wins over the derived snippet.
+  // The fallback keeps every product written before the column existed readable.
+  const metaDescription =
+    product.metaDescription !== null && product.metaDescription.trim() !== ''
+      ? product.metaDescription.trim()
+      : product.descriptionRaw.replace(/\s+/g, ' ').trim().slice(0, 160);
   return {
     title: product.title,
-    description: product.descriptionRaw.replace(/\s+/g, ' ').trim().slice(0, 160),
+    description: metaDescription,
   };
 }
 

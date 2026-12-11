@@ -108,6 +108,51 @@ function count(markup: string, pattern: RegExp): number {
   return (markup.match(pattern) ?? []).length;
 }
 
+function renderWithApply(
+  state: PanelState,
+  applyToProduct: { state: { kind: 'idle' | 'busy' | 'done' | 'error'; message?: string }; onApply: () => void },
+): string {
+  return renderToStaticMarkup(
+    createElement(CopyPreviewView, {
+      productTitle: 'مانتو پاییزی',
+      state,
+      applyToProduct,
+      tone: 'luxury',
+      onToneChange: () => undefined,
+      onPreview: () => undefined,
+      onCopy: () => undefined,
+      onApply: () => undefined,
+    }),
+  );
+}
+
+describe('copy preview — apply to product (D-191)', () => {
+  it('renders the explicit apply button only for a ready preview with a target', () => {
+    assert.equal(count(render(READY), /data-apply-product/g), 0);
+    const markup = renderWithApply(READY, { state: { kind: 'idle' }, onApply: () => undefined });
+    assert.equal(count(markup, /data-apply-product/g), 1);
+    assert.ok(markup.includes('اعمال روی محصول'));
+    assert.ok(markup.includes('قیمت، موجودی، وضعیت'));
+  });
+
+  it('disables the button while saving and reports done and error states', () => {
+    const busy = renderWithApply(READY, { state: { kind: 'busy' }, onApply: () => undefined });
+    assert.ok(busy.includes('در حال اعمال…'));
+    assert.match(busy, /data-apply-product[^>]*disabled=""/);
+
+    const done = renderWithApply(READY, { state: { kind: 'done' }, onApply: () => undefined });
+    assert.ok(done.includes('روی محصول اعمال شد'));
+    assert.ok(done.includes('data-apply-result'));
+
+    const failed = renderWithApply(READY, {
+      state: { kind: 'error', message: 'محصول مورد نظر پیدا نشد.' },
+      onApply: () => undefined,
+    });
+    assert.ok(failed.includes('اعمال نشد'));
+    assert.ok(failed.includes('محصول مورد نظر پیدا نشد.'));
+  });
+});
+
 describe('copy preview — channel sections', () => {
   it('produces three separate sections in reading order', () => {
     const sections = sectionsFor(RESULT);

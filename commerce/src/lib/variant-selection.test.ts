@@ -60,6 +60,7 @@ function product(overrides: Partial<StorefrontProductDetail> = {}): StorefrontPr
     createdAt: new Date('2026-10-01T00:00:00.000Z'),
     descriptionRaw: 'مانتو کتان.',
     descriptionHtml: '<p>مانتو کتان.</p>',
+    metaDescription: null,
     fabricType: 'کتان',
     season: 'تابستان',
     careInstructions: null,

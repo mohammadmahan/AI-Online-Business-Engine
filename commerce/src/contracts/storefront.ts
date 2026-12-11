@@ -83,6 +83,11 @@ export interface StorefrontProductDetail extends StorefrontProductCard {
    */
   descriptionRaw: string;
   descriptionHtml: string;
+  /**
+   * D-191 — the merchant-approved SEO description, when the B7 copy engine was
+   * applied. `null` means the snippet is derived from `descriptionRaw`.
+   */
+  metaDescription: string | null;
   fabricType: string;
   season: string;
   careInstructions: string | null;
