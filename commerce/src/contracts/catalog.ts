@@ -167,6 +167,12 @@ export interface ProductUpdatePayload {
   basePrice: number;
   discountPrice: number | null;
   descriptionRaw: string;
+  /**
+   * D-192 — the editable SEO meta description. Optional so an existing caller
+   * that predates the field keeps the stored value: `undefined` means "leave it
+   * as it is", while `null` or a blank string clears it.
+   */
+  metaDescription?: string | null;
   fabricType: string;
   season: string;
   careInstructions: string | null;

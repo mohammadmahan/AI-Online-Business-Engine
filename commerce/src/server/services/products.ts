@@ -4,6 +4,7 @@ import type {
   ProductImageSelectionEntry,
   ProductUpdatePayload,
 } from '@/contracts/catalog';
+import { normalizeMetaDescription } from '@/lib/copy-text';
 import { normalizeImageSelection } from '@/lib/product-images';
 import { toDescriptionHtml } from '@/lib/variant-matrix';
 import {
@@ -305,9 +306,12 @@ export async function updateProduct(
     discountPrice: payload.discountPrice ?? null,
     descriptionRaw,
     descriptionHtml,
-    // D-191: the form has no meta-description input, so a normal save carries
-    // the stored value through untouched instead of clearing it.
-    metaDescription: existing.metaDescription,
+    // D-192: the edit form now owns this field. An OMITTED value (an older
+    // caller) keeps the stored text; an explicit null or blank clears it.
+    metaDescription:
+      payload.metaDescription === undefined
+        ? existing.metaDescription
+        : normalizeMetaDescription(payload.metaDescription),
     fabricType: payload.fabricType.trim(),
     season: payload.season.trim(),
     careInstructions:

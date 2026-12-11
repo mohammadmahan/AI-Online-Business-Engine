@@ -21,6 +21,7 @@ const payload: ProductUpdatePayload = {
   basePrice: 1_000_000,
   discountPrice: null,
   descriptionRaw: 'توضیح',
+  metaDescription: 'توضیح متای تازه',
   fabricType: 'لنین',
   season: 'بهاره',
   careInstructions: null,
@@ -37,6 +38,20 @@ describe('updateProductAction — anonymous write denial', () => {
     if (result.ok) return;
     assert.equal(result.code, 'UNAUTHORIZED');
     assert.match(result.message, /ورود|دسترسی|مدیر/);
+  });
+
+  it('refuses an anonymous meta-description write before any validation or mutation', async () => {
+    // A 321-character meta is invalid on purpose: the session refusal must win,
+    // so an anonymous caller cannot tell a bad body from a good one.
+    const result = await updateProductAction({
+      productId: '00000000-0000-4000-8000-000000000000',
+      product: { ...payload, metaDescription: 'م'.repeat(321) },
+    });
+    assert.equal(result.ok, false);
+    if (result.ok) return;
+    assert.equal(result.code, 'UNAUTHORIZED');
+    assert.equal(result.field, undefined);
+    assert.equal(result.issues, undefined);
   });
 
   it('refuses a malformed body before validating it', async () => {

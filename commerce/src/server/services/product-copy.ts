@@ -1,3 +1,4 @@
+import { sanitizeCopyText, MAX_DESCRIPTION_CHARS, MAX_META_DESCRIPTION_CHARS } from '@/lib/copy-text';
 import { toDescriptionHtml } from '@/lib/variant-matrix';
 import { isUuid } from '@/lib/validation';
 
@@ -22,8 +23,9 @@ import type { CommerceRepository } from '../repository';
  * rules are unit-testable without a database.
  */
 
-export const MAX_DESCRIPTION_CHARS = 20_000;
-export const MAX_META_DESCRIPTION_CHARS = 320;
+// The rules live in `@/lib/copy-text` so D-192's edit form counts and
+// normalises text exactly the way this write path does.
+export { sanitizeCopyText, MAX_DESCRIPTION_CHARS, MAX_META_DESCRIPTION_CHARS };
 
 export interface ProductCopyInput {
   /** The generated `seo_copy.web_copy_fa` text, as plain text. */
@@ -40,21 +42,6 @@ export type ProductCopyResult =
       message: string;
       field?: 'productId' | 'descriptionRaw' | 'metaDescription';
     };
-
-/**
- * Normalises generated text: CRLF becomes LF, every other C0/C1 control
- * character is dropped, and the result is trimmed. Newlines are kept because
- * the description is written as paragraphs.
- */
-export function sanitizeCopyText(value: unknown): string | null {
-  if (typeof value !== 'string') {
-    return null;
-  }
-  return value
-    .replace(/\r\n?/g, '\n')
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, '')
-    .trim();
-}
 
 export async function applyProductCopy(
   repo: CommerceRepository,

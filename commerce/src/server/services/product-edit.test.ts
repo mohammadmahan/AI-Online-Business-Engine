@@ -6,6 +6,7 @@ import { toDescriptionHtml } from '@/lib/variant-matrix';
 import { validProductPayload } from '@/lib/validation.fixtures';
 import { createMemoryRepository } from '@/server/repository-memory';
 import type { CommerceRepository } from '@/server/repository';
+import { applyProductCopy } from '@/server/services/product-copy';
 import { createProduct, updateProduct } from '@/server/services/products';
 
 const LOCAL_ENV = {
@@ -413,5 +414,152 @@ describe('product edit service (§2.1)', () => {
     const changed = await repository.getProductForEdit(productId);
     assert.equal(changed?.descriptionHtml, toDescriptionHtml('توضیح تازه\n\n<b>خام</b>'));
     assert.equal(changed?.descriptionHtml.includes('<b>'), false);
+  });
+});
+
+/**
+ * D-192 — the editable SEO meta description.
+ *
+ * The field rides the existing product save, so these tests pin three things:
+ * it is written and cleared exactly as asked, it cannot disturb any other
+ * column, and a caller that omits it keeps what is stored (which is how an
+ * already-applied D-191 copy survives an older form submit).
+ */
+describe('product edit service — meta description (D-192)', () => {
+  it('saves the meta description and preserves every other field, variant and image', async () => {
+    const repository = createMemoryRepository();
+    const productId = await seedProduct(repository);
+    const before = await repository.getProductForEdit(productId);
+    assert.ok(before);
+    const beforeInventory = await repository.listInventory();
+    const beforeImages = await repository.getProductImageEditor(productId);
+
+    // A META-ONLY save: every other field is sent back exactly as stored.
+    const metaOnly: ProductUpdatePayload = {
+      categoryId: before.categoryId,
+      title: before.title,
+      slug: before.slug,
+      basePrice: before.basePrice,
+      discountPrice: before.discountPrice,
+      descriptionRaw: before.descriptionRaw,
+      metaDescription: '  شومیز ابریشمی یقه گرد، ارسال سریع.  ',
+      fabricType: before.fabricType,
+      season: before.season,
+      careInstructions: before.careInstructions,
+      status: before.status,
+    };
+    const result = await updateProduct(repository, productId, metaOnly);
+    assert.deepEqual(result, { ok: true, productId });
+
+    const after = await repository.getProductForEdit(productId);
+    assert.ok(after);
+    assert.equal(after.metaDescription, 'شومیز ابریشمی یقه گرد، ارسال سریع.');
+    assert.equal(after.title, before.title);
+    assert.equal(after.slug, before.slug);
+    assert.equal(after.categoryId, before.categoryId);
+    assert.equal(after.basePrice, before.basePrice);
+    assert.equal(after.discountPrice, before.discountPrice);
+    assert.equal(after.status, before.status);
+    assert.equal(after.descriptionRaw, before.descriptionRaw);
+    assert.equal(after.descriptionHtml, before.descriptionHtml);
+
+    assert.deepEqual(
+      (await repository.listInventory()).map((row) => [row.sku, row.stockQuantity, row.priceOverride]),
+      beforeInventory.map((row) => [row.sku, row.stockQuantity, row.priceOverride]),
+    );
+    assert.deepEqual(
+      (await repository.getProductImageEditor(productId))?.images,
+      beforeImages?.images,
+    );
+  });
+
+  it('clears the stored value on an explicit null and on a blank string', async () => {
+    const repository = createMemoryRepository();
+    const productId = await seedProduct(repository);
+
+    await updateProduct(repository, productId, editPayload({ metaDescription: 'متن اول' }));
+    assert.equal((await repository.getProductForEdit(productId))?.metaDescription, 'متن اول');
+
+    await updateProduct(repository, productId, editPayload({ metaDescription: null }));
+    assert.equal((await repository.getProductForEdit(productId))?.metaDescription, null);
+
+    await updateProduct(repository, productId, editPayload({ metaDescription: 'متن دوم' }));
+    await updateProduct(repository, productId, editPayload({ metaDescription: '   \n\t ' }));
+    assert.equal((await repository.getProductForEdit(productId))?.metaDescription, null);
+  });
+
+  it('preserves the stored value when the field is omitted, including an applied D-191 copy', async () => {
+    const repository = createMemoryRepository();
+    const productId = await seedProduct(repository);
+
+    // D-191 still works and its stored meta appears on the edit record.
+    const applied = await applyProductCopy(repository, productId, {
+      descriptionRaw: 'توضیح تولیدشده.',
+      metaDescription: 'متای تولیدشده توسط موتور.',
+    });
+    assert.deepEqual(applied, { ok: true, productId });
+    assert.equal(
+      (await repository.getProductForEdit(productId))?.metaDescription,
+      'متای تولیدشده توسط موتور.',
+    );
+
+    // An older caller's payload carries no meta field at all.
+    const result = await updateProduct(repository, productId, editPayload({ title: 'عنوان تازه' }));
+    assert.deepEqual(result, { ok: true, productId });
+    const after = await repository.getProductForEdit(productId);
+    assert.equal(after?.title, 'عنوان تازه');
+    assert.equal(after?.metaDescription, 'متای تولیدشده توسط موتور.');
+  });
+
+  it('strips control characters and normalises CRLF like the copy apply path', async () => {
+    const repository = createMemoryRepository();
+    const productId = await seedProduct(repository);
+
+    await updateProduct(
+      repository,
+      productId,
+      editPayload({ metaDescription: '\u0000خط اول\r\nخط دوم\u0007\u007F' }),
+    );
+
+    assert.equal(
+      (await repository.getProductForEdit(productId))?.metaDescription,
+      'خط اول\nخط دوم',
+    );
+  });
+
+  it('accepts exactly 320 characters and refuses 321 before any write', async () => {
+    const repository = createMemoryRepository();
+    const productId = await seedProduct(repository);
+    const atLimit = 'م'.repeat(320);
+
+    const saved = await updateProduct(
+      repository,
+      productId,
+      editPayload({ metaDescription: atLimit }),
+    );
+    assert.deepEqual(saved, { ok: true, productId });
+    assert.equal((await repository.getProductForEdit(productId))?.metaDescription, atLimit);
+
+    const { repository: counted, writes } = countingRepository();
+    const otherId = await seedProduct(counted);
+    await updateProduct(counted, otherId, editPayload({ metaDescription: 'متای پیشین' }));
+    const before = await counted.getProductForEdit(otherId);
+    assert.ok(before);
+    const writesBefore = writes();
+
+    const refused = await updateProduct(
+      counted,
+      otherId,
+      // Padding that the sanitizer trims proves the limit is counted on the
+      // normalised text, not on the raw form value.
+      editPayload({ metaDescription: `  ${'م'.repeat(321)}  ` }),
+    );
+    assert.equal(refused.ok, false);
+    if (refused.ok) return;
+    assert.equal(refused.code, 'VALIDATION_ERROR');
+    assert.equal(refused.issues[0]?.field, 'metaDescription');
+    assert.match(refused.issues[0]?.message ?? '', /۳۲۰|320/);
+    assert.equal(writes(), writesBefore);
+    assert.deepEqual(await counted.getProductForEdit(otherId), before);
   });
 });

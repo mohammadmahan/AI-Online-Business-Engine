@@ -113,6 +113,7 @@ async function ProductEditor({
           basePrice: product.basePrice,
           discountPrice: product.discountPrice,
           descriptionRaw: product.descriptionRaw,
+          metaDescription: product.metaDescription,
           fabricType: product.fabricType,
           season: product.season,
           careInstructions: product.careInstructions,

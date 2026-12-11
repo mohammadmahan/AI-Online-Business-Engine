@@ -6390,3 +6390,33 @@ the edit form yet.
 
 **Unchanged:** channel contracts, copy engine and CLI, bridge spawn rules,
 payment mock, SMS off, no live AI provider, no deployment.
+
+## Product edit form — editable SEO meta description (D-192) — 2026-12-11
+
+> **Status:** IMPLEMENTED, VERIFIED locally/offline and committed. Decision:
+> **D-192**. No deploy. Payments mock, SMS off, no external calls.
+
+- [x] **Field.** «توضیح متا (SEO)» textarea on the product edit page, filled
+      from the stored `meta_description`, empty for null, with an `n / 320`
+      counter and the first-160-characters fallback hint.
+- [x] **Same save path.** `ProductUpdatePayload.metaDescription?: string | null`
+      flows through the existing `updateProductAction`; the admin session guard
+      still runs first. Omitted = keep, null/blank = clear.
+- [x] **One text rule.** D-191 normalisation moved to
+      `commerce/src/lib/copy-text.ts`; both the validator and the copy-apply
+      path use it (CRLF → LF, control characters stripped, trimmed, blank →
+      null, 320-character cap counted on the normalised text).
+- [x] **Narrow write.** A meta-only save keeps every other product field, the
+      variants, stock and images as they were (service test).
+- [x] **Tests.** 5 new service tests and 1 new action test; `npm test`
+      **675/675 pass**, `npm run typecheck` exit 0.
+- [x] **Browser.** Real Chrome on the demo stack: over-limit refusal next to
+      the field, valid save and reload, published `<meta name="description">`
+      for the saved value, null after clearing, and the description fallback
+      on the published page.
+
+**Known limitations.** The counter counts UTF-16 code units, like D-191. No
+rich text and no live snippet preview.
+
+**Unchanged:** schema and migrations, channel contracts, copy engine and CLI,
+bridge spawn rules, payment mock, SMS off, no live AI provider, no deployment.

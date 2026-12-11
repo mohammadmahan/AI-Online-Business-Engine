@@ -5,6 +5,7 @@ import type {
   VariantPayload,
 } from '@/contracts/catalog';
 import type { CouponCreatePayload } from '@/contracts/promotions';
+import { MAX_META_DESCRIPTION_CHARS, sanitizeCopyText } from '@/lib/copy-text';
 import { PRODUCT_STATUSES, isProductStatus } from '@/lib/product-status';
 
 /**
@@ -219,6 +220,25 @@ function productFieldIssues(payload: ProductFieldInput): ValidationIssue[] {
 /** The edit form submits every product-level field, including the status. */
 export function validateProductUpdate(payload: ProductUpdatePayload): Validation {
   const issues = productFieldIssues(payload);
+  // D-192 — the SEO meta description. It is OPTIONAL so an older caller that
+  // omits it keeps the stored value; `null` and a blank string mean "clear".
+  // The length is checked on the normalised text (D-191's rule), so control
+  // characters and surrounding whitespace cannot inflate or slip past it.
+  if (payload.metaDescription !== undefined && payload.metaDescription !== null) {
+    if (typeof payload.metaDescription !== 'string') {
+      issues.push(issue('metaDescription', 'توضیح متا باید متن باشد.'));
+    } else {
+      const normalized = sanitizeCopyText(payload.metaDescription);
+      if (normalized !== null && normalized.length > MAX_META_DESCRIPTION_CHARS) {
+        issues.push(
+          issue(
+            'metaDescription',
+            `توضیح متا نباید بیش از ${MAX_META_DESCRIPTION_CHARS} نویسه باشد.`,
+          ),
+        );
+      }
+    }
+  }
   if (!isProductStatus(payload.status)) {
     // Already recorded above for any unknown value; this branch exists so a
     // caller that someday makes `status` optional cannot save without one.

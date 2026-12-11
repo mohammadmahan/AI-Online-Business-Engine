@@ -7706,3 +7706,85 @@ storefront metadata and readable in the database.
 **Not in this decision.** No channel-contract change, no change to the copy
 engine or its CLI, no live AI provider, no payment/SMS change, no deployment,
 no commit.
+
+## D-192 — the SEO meta description is editable in the product edit form
+
+**Date:** 2026-12-11
+**Status:** Implemented and verified locally/offline. Committed as
+`feat(catalog): make product SEO meta description editable (D-192)`. No deploy.
+D-191 (the column and the copy-apply write) stays in force; this decision gives
+the same column its ordinary panel input.
+**Source:** D-191 added `commerce.products.meta_description` and wrote it from
+the B7 copy preview, but the admin edit form had no field for it. The merchant
+could only see the value through the storefront metadata or the database, and a
+wrong or empty value could not be corrected except by applying generated copy
+again.
+
+**Decision.**
+
+1. **One field on the existing form.** «توضیح متا (SEO)» is a textarea on
+   `/admin/products/[id]/edit`, filled from the stored value and empty when that
+   value is null. A counter shows `n / 320`. The hint states the fallback: when
+   the field is empty, the storefront uses the first 160 characters of the
+   product description.
+2. **Same save path.** The field is part of `ProductUpdatePayload` and the
+   existing `updateProductAction`; there is no new action, table or route. The
+   admin session guard (`withAdminRepository`) still runs before any validation
+   or write.
+3. **Optional, so older callers cannot clear it.** `metaDescription?:
+   string | null`. `undefined` (the field omitted) keeps the stored value; an
+   explicit `null` or a blank string clears it. This preserves the D-191
+   guarantee that a normal form save never wipes an applied value.
+4. **One text rule for both writers.** The D-191 normalisation moved to
+   `commerce/src/lib/copy-text.ts` (`sanitizeCopyText`,
+   `normalizeMetaDescription`, `MAX_DESCRIPTION_CHARS`,
+   `MAX_META_DESCRIPTION_CHARS`) and `product-copy.ts` re-exports it. CRLF
+   becomes LF, C0/C1 control characters are stripped, the value is trimmed,
+   blank becomes null, and the 320-character limit is checked on that normalised
+   text — in the validator AND in the copy-apply path, from the same constants.
+   A value over 320 is refused before any write with a Persian field message.
+5. **Only the meta column changes with this field.** The save still writes the
+   full edit payload, but a meta-only submission sends the other fields back as
+   stored, so price, discount, status, title, slug, category, description,
+   variants, stock and media are untouched (proven by a service test).
+6. **No other side effect.** Payment stays mocked, SMS stays off, and no
+   external call is made.
+
+**Verification (2026-12-11).**
+
+- Commerce `npm run typecheck` exit 0.
+- `npm test` **675 tests, 675 pass, 0 fail** — five new service tests (save,
+  clear on null and on blank, omission keeps an applied D-191 value, control
+  characters and CRLF, 320 accepted / 321 refused with zero writes) and one new
+  action test (an anonymous 321-character body still gets `UNAUTHORIZED` with no
+  field detail).
+- Real Chrome, same product: generated the B7 copy in the `promo` tone, clicked
+  «اعمال روی محصول», reloaded the edit page, and the applied 143-character meta
+  description appeared in «توضیح متا (SEO)» (`143 / 320`), matching the
+  generated text and the stored column. The original copy fields were restored
+  afterwards.
+- Real Chrome on the demo stack, product `02c012ec-…` (`shomiz-abrishami-yaghe-gard`):
+  the field opened with the stored 150-character value and `150 / 320`; 321
+  characters showed `321 / 320`, the save was refused next to the field
+  («توضیح متا نباید بیش از 320 نویسه باشد.») and the stored value did not
+  change; a 53-character value saved, survived a reload and appeared in the
+  published `<meta name="description">`; clearing it saved an empty field, the
+  database column became null and the published page showed the description
+  fallback. The original value was restored through the same form afterwards.
+- `git diff --check` exit 0.
+
+**Known limitations.** The counter and the server both count UTF-16 code units
+(the `String#length` rule D-191 already used), so an emoji counts as two. The
+field is plain text; there is no rich-text editor and no live search-snippet
+preview.
+
+**Not in this decision.** No schema or migration change (the column exists from
+D-191), no channel-contract change, no change to the copy engine or CLI, no live
+AI provider, no payment/SMS change, no deployment.
+
+**Files.** `commerce/src/lib/copy-text.ts` (new), `src/contracts/catalog.ts`,
+`src/lib/validation.ts`, `src/server/services/products.ts`,
+`src/server/services/product-copy.ts`,
+`src/components/admin/product-edit-form.tsx`,
+`src/app/admin/products/[id]/edit/page.tsx`,
+`src/server/services/product-edit.test.ts`, `src/server/actions/product-edit-action.test.ts`.

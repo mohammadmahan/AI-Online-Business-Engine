@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import type { ProductUpdatePayload } from '@/contracts/catalog';
+import { MAX_META_DESCRIPTION_CHARS } from '@/lib/copy-text';
 import {
   PRODUCT_STATUSES,
   PRODUCT_STATUS_LABELS,
@@ -35,6 +36,8 @@ export interface ProductEditInitialValues {
   basePrice: number;
   discountPrice: number | null;
   descriptionRaw: string;
+  /** D-192 — stored SEO meta description; `null` when the storefront derives it. */
+  metaDescription: string | null;
   fabricType: string;
   season: string;
   careInstructions: string | null;
@@ -67,6 +70,7 @@ export function ProductEditForm({
   const [basePrice, setBasePrice] = useState<number | ''>(product.basePrice);
   const [discountPrice, setDiscountPrice] = useState<number | ''>(product.discountPrice ?? '');
   const [descriptionRaw, setDescriptionRaw] = useState(product.descriptionRaw);
+  const [metaDescription, setMetaDescription] = useState(product.metaDescription ?? '');
   const [fabricType, setFabricType] = useState(product.fabricType);
   const [season, setSeason] = useState(product.season);
   const [careInstructions, setCareInstructions] = useState(product.careInstructions ?? '');
@@ -98,6 +102,9 @@ export function ProductEditForm({
       basePrice: basePrice === '' ? 0 : basePrice,
       discountPrice: discountPrice === '' ? null : discountPrice,
       descriptionRaw,
+      // D-192: sent as typed; the server normalises it and turns a blank value
+      // into null, the same way the copy-apply path does.
+      metaDescription,
       fabricType,
       season,
       careInstructions: careInstructions.trim() === '' ? null : careInstructions,
@@ -355,6 +362,42 @@ export function ProductEditForm({
                   resetOnEdit();
                 }}
               />
+            </Field>
+
+            <Field
+              label="توضیح متا (SEO)"
+              htmlFor="edit-meta-description"
+              hint="اختیاری؛ اگر خالی باشد، فروشگاه ۱۶۰ نویسهٔ اول توضیح محصول را به عنوان توضیح متا نمایش می‌دهد."
+              error={issueFor('metaDescription')}
+              errorId="edit-meta-description-error"
+            >
+              <textarea
+                id="edit-meta-description"
+                rows={3}
+                className={inputClass}
+                value={metaDescription}
+                aria-invalid={issueFor('metaDescription') ? true : undefined}
+                aria-describedby={
+                  issueFor('metaDescription')
+                    ? 'edit-meta-description-error edit-meta-description-count'
+                    : 'edit-meta-description-count'
+                }
+                onChange={(event) => {
+                  setMetaDescription(event.target.value);
+                  resetOnEdit();
+                }}
+              />
+              <p
+                id="edit-meta-description-count"
+                className={
+                  metaDescription.length > MAX_META_DESCRIPTION_CHARS
+                    ? 'text-cp-caption font-medium text-danger'
+                    : 'text-cp-caption text-ink-muted'
+                }
+                data-meta-counter
+              >
+                {metaDescription.length} / {MAX_META_DESCRIPTION_CHARS}
+              </p>
             </Field>
 
             <Field
