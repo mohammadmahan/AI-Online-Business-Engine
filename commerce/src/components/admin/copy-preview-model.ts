@@ -238,6 +238,49 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
   }
 }
 
+/* -------------------------------------------------- apply over unsaved edits */
+
+/** The two product columns «اعمال روی محصول» writes (D-191). */
+export type ApplyCopyField = 'descriptionRaw' | 'metaDescription';
+
+export interface ApplyCopyDraft {
+  descriptionRaw: string;
+  metaDescription: string;
+}
+
+export const APPLY_COPY_FIELD_LABELS: Record<ApplyCopyField, string> = {
+  descriptionRaw: 'توضیح محصول',
+  metaDescription: 'توضیح متا (SEO)',
+};
+
+/**
+ * D-193 — the fields where an apply would throw away an unsaved form edit.
+ *
+ * A field conflicts only when BOTH conditions hold:
+ *  - the form value differs from the last saved value (an unsaved edit), and
+ *  - the generated value differs from the form value (the apply would replace
+ *    that edit).
+ *
+ * So a form edited back to the saved text, or an apply whose text already
+ * equals the draft, needs no confirmation. Pure, so the browser and the tests
+ * share one rule.
+ */
+export function conflictingApplyFields(input: {
+  saved: ApplyCopyDraft;
+  draft: ApplyCopyDraft;
+  next: ApplyCopyDraft;
+}): ApplyCopyField[] {
+  return (Object.keys(APPLY_COPY_FIELD_LABELS) as ApplyCopyField[]).filter(
+    (field) =>
+      input.draft[field] !== input.saved[field] && input.next[field] !== input.draft[field],
+  );
+}
+
+/** The Persian field names, quoted, for the confirmation sentence. */
+export function applyFieldNames(fields: ApplyCopyField[]): string {
+  return fields.map((field) => `«${APPLY_COPY_FIELD_LABELS[field]}»`).join(' و ');
+}
+
 /**
  * The ONLY path from a draft into the product form: an explicit click, a
  * supported target, a non-empty value. It writes browser state only.

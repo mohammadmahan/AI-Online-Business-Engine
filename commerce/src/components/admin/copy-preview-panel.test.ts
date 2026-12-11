@@ -7,7 +7,9 @@ import {
   COPY_PREVIEW_TONE_OPTIONS,
   INITIAL_PANEL_STATE,
   applyDraftToForm,
+  applyFieldNames,
   applyTargetFor,
+  conflictingApplyFields,
   copyText,
   failureView,
   panelReducer,
@@ -110,7 +112,11 @@ function count(markup: string, pattern: RegExp): number {
 
 function renderWithApply(
   state: PanelState,
-  applyToProduct: { state: { kind: 'idle' | 'busy' | 'done' | 'error'; message?: string }; onApply: () => void },
+  applyToProduct: {
+    state: { kind: 'idle' | 'busy' | 'done' | 'error'; message?: string };
+    onApply: () => void;
+    confirm?: { fieldNames: string; onConfirm: () => void; onCancel: () => void };
+  },
 ): string {
   return renderToStaticMarkup(
     createElement(CopyPreviewView, {
@@ -150,6 +156,93 @@ describe('copy preview — apply to product (D-191)', () => {
     });
     assert.ok(failed.includes('اعمال نشد'));
     assert.ok(failed.includes('محصول مورد نظر پیدا نشد.'));
+  });
+});
+
+describe('copy preview — apply over unsaved edits (D-193)', () => {
+  const saved = { descriptionRaw: 'متن ذخیره‌شده', metaDescription: 'متای ذخیره‌شده' };
+  const next = { descriptionRaw: 'متن تازه', metaDescription: 'متای تازه' };
+
+  it('applies directly when the form matches the saved values', () => {
+    assert.deepEqual(conflictingApplyFields({ saved, draft: saved, next }), []);
+  });
+
+  it('names only the fields whose unsaved edit the apply would replace', () => {
+    assert.deepEqual(
+      conflictingApplyFields({
+        saved,
+        draft: { descriptionRaw: 'ویرایش من', metaDescription: saved.metaDescription },
+        next,
+      }),
+      ['descriptionRaw'],
+    );
+    assert.deepEqual(
+      conflictingApplyFields({
+        saved,
+        draft: { descriptionRaw: saved.descriptionRaw, metaDescription: 'ویرایش متا' },
+        next,
+      }),
+      ['metaDescription'],
+    );
+    assert.deepEqual(
+      conflictingApplyFields({
+        saved,
+        draft: { descriptionRaw: 'ویرایش من', metaDescription: 'ویرایش متا' },
+        next,
+      }),
+      ['descriptionRaw', 'metaDescription'],
+    );
+    assert.equal(
+      applyFieldNames(['descriptionRaw', 'metaDescription']),
+      '«توضیح محصول» و «توضیح متا (SEO)»',
+    );
+  });
+
+  it('does not warn about an edit the generated text already matches', () => {
+    assert.deepEqual(
+      conflictingApplyFields({
+        saved,
+        draft: { descriptionRaw: 'متن تازه', metaDescription: saved.metaDescription },
+        next,
+      }),
+      [],
+    );
+    assert.deepEqual(
+      conflictingApplyFields({
+        saved,
+        draft: { descriptionRaw: saved.descriptionRaw, metaDescription: 'متای تازه' },
+        next,
+      }),
+      [],
+    );
+  });
+
+  it('renders no confirmation until one is waiting', () => {
+    const markup = renderWithApply(READY, { state: { kind: 'idle' }, onApply: () => undefined });
+    assert.equal(count(markup, /data-apply-confirm(?![a-z-])/g), 0);
+  });
+
+  it('renders the Persian confirmation with the affected fields and both choices', () => {
+    const markup = renderWithApply(READY, {
+      state: { kind: 'idle' },
+      onApply: () => undefined,
+      confirm: {
+        fieldNames: applyFieldNames(['descriptionRaw', 'metaDescription']),
+        onConfirm: () => undefined,
+        onCancel: () => undefined,
+      },
+    });
+    assert.ok(markup.includes('data-apply-confirm'));
+    assert.ok(markup.includes('role="alertdialog"'));
+    assert.ok(markup.includes('ویرایش ذخیره‌نشده جایگزین می‌شود'));
+    assert.ok(markup.includes('«توضیح محصول» و «توضیح متا (SEO)»'));
+    assert.ok(markup.includes('data-apply-confirm-yes'));
+    assert.ok(markup.includes('با این حال اعمال کن'));
+    assert.ok(markup.includes('data-apply-confirm-cancel'));
+    assert.ok(markup.includes('انصراف'));
+    // The confirmation blocks a second apply until it is answered.
+    assert.match(markup, /data-apply-product[^>]*disabled=""/);
+    assert.equal(count(markup, /<form/g), 0);
   });
 });
 

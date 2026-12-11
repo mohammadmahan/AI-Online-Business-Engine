@@ -9,15 +9,20 @@ import {
   selectCopyPreviewToneAction,
 } from '@/server/actions/copy-preview';
 import type { CopyPreviewResult, CopyPreviewTone } from '@/server/ai/copy-preview';
+import { normalizeMetaDescription, sanitizeCopyText } from '@/lib/copy-text';
 import {
   COPY_PREVIEW_TONE_OPTIONS,
   INITIAL_PANEL_STATE,
   applyDraftToForm,
+  applyFieldNames,
   applyTargetFor,
+  conflictingApplyFields,
   copyText,
   failureView,
   panelReducer,
   sectionsFor,
+  type ApplyCopyDraft,
+  type ApplyCopyField,
   type PanelState,
 } from '@/components/admin/copy-preview-model';
 
@@ -46,10 +51,20 @@ export interface ApplyToProductState {
   message?: string;
 }
 
+/** D-193 — the unsaved-edit confirmation shown before an apply. */
+export interface ApplyToProductConfirm {
+  /** Quoted Persian names of the fields the apply would overwrite. */
+  fieldNames: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
 /** D-191 — the explicit write control and its result banner. */
 export interface ApplyToProductView {
   state: ApplyToProductState;
   onApply: () => void;
+  /** Present only while a confirmation is waiting; absent means apply directly. */
+  confirm?: ApplyToProductConfirm;
 }
 
 export interface CopyPreviewViewProps {
@@ -271,7 +286,9 @@ export function CopyPreviewView({
                   type="button"
                   className={buttonClass.primary}
                   data-apply-product
-                  disabled={applyToProduct.state.kind === 'busy'}
+                  disabled={
+                    applyToProduct.state.kind === 'busy' || applyToProduct.confirm !== undefined
+                  }
                   aria-busy={applyToProduct.state.kind === 'busy'}
                   onClick={applyToProduct.onApply}
                 >
@@ -281,6 +298,47 @@ export function CopyPreviewView({
                   متن صفحهٔ محصول و توضیح متای سئو در همین محصول ذخیره می‌شود. قیمت، موجودی، وضعیت و
                   تصویرها تغییر نمی‌کنند.
                 </p>
+                {applyToProduct.confirm !== undefined ? (
+                  <div
+                    role="alertdialog"
+                    aria-labelledby="apply-confirm-title"
+                    aria-describedby="apply-confirm-body"
+                    className="grid gap-2 rounded-[--radius-cp] border border-danger/40 bg-surface p-3"
+                    data-apply-confirm
+                  >
+                    <p
+                      id="apply-confirm-title"
+                      className="text-cp-label font-semibold text-ink"
+                    >
+                      ویرایش ذخیره‌نشده جایگزین می‌شود
+                    </p>
+                    <p id="apply-confirm-body" className="text-cp-body text-ink">
+                      این فیلدها در فرم تغییر کرده‌اند و هنوز ذخیره نشده‌اند:{' '}
+                      <span data-apply-confirm-fields>
+                        {applyToProduct.confirm.fieldNames}
+                      </span>
+                      . با اعمال، متن تولیدشده جای آن‌ها را می‌گیرد.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        className={buttonClass.primary}
+                        data-apply-confirm-yes
+                        onClick={applyToProduct.confirm.onConfirm}
+                      >
+                        با این حال اعمال کن
+                      </button>
+                      <button
+                        type="button"
+                        className={buttonClass.neutral}
+                        data-apply-confirm-cancel
+                        onClick={applyToProduct.confirm.onCancel}
+                      >
+                        انصراف
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
                 {applyToProduct.state.kind === 'done' ? (
                   <Banner tone="success" title="روی محصول اعمال شد">
                     <span data-apply-result>توضیح محصول و توضیح متا ذخیره شد؛ قیمت و موجودی دست نخورد.</span>
@@ -309,16 +367,26 @@ export function CopyPreviewPanel({
   productId,
   productTitle,
   onUseDescription,
+  savedCopy,
+  draftCopy,
+  onCopyApplied,
 }: {
   /** D-191 — the row the explicit "Apply to Product" click writes. */
   productId: string;
   productTitle: string;
   /** Writes the PRODUCT FORM's own state; never the database. */
   onUseDescription: (text: string) => void;
+  /** D-193 — the form values as last saved. */
+  savedCopy: ApplyCopyDraft;
+  /** D-193 — the form values as they are now, including unsaved edits. */
+  draftCopy: ApplyCopyDraft;
+  /** D-193 — writes ONLY the applied fields and their saved values into the form. */
+  onCopyApplied: (applied: ApplyCopyDraft) => void;
 }) {
   const [state, dispatch] = useReducer(panelReducer, INITIAL_PANEL_STATE);
   const [tone, setTone] = useState<CopyPreviewTone>('luxury');
   const [applyState, setApplyState] = useState<ApplyToProductState>({ kind: 'idle' });
+  const [confirmFields, setConfirmFields] = useState<ApplyCopyField[] | null>(null);
   const inFlight = useRef(false);
 
   async function preview() {
@@ -368,23 +436,34 @@ export function CopyPreviewPanel({
     }
   }
 
-  async function applyToProduct() {
-    if (state.kind !== 'ready' || applyState.kind === 'busy') {
-      return;
+  /** The exact text the server will store, normalised with D-192's rule. */
+  function nextCopy(): ApplyCopyDraft {
+    if (state.kind !== 'ready') {
+      return { descriptionRaw: '', metaDescription: '' };
     }
     const draft = state.result.channels.seo_copy.draft;
+    return {
+      descriptionRaw: sanitizeCopyText(draft.web_copy_fa ?? '') ?? '',
+      metaDescription: normalizeMetaDescription(draft.meta_description_fa ?? '') ?? '',
+    };
+  }
+
+  async function runApply(next: ApplyCopyDraft) {
+    setConfirmFields(null);
     setApplyState({ kind: 'busy' });
     try {
       const result = await applyProductCopyAction({
         productId,
-        descriptionRaw: draft.web_copy_fa ?? '',
-        metaDescription: draft.meta_description_fa ?? '',
+        descriptionRaw: next.descriptionRaw,
+        metaDescription: next.metaDescription,
       });
-      setApplyState(
-        result.ok
-          ? { kind: 'done' }
-          : { kind: 'error', message: result.message },
-      );
+      if (result.ok) {
+        setApplyState({ kind: 'done' });
+        // Only the applied fields move; every other unsaved edit stays.
+        onCopyApplied(next);
+        return;
+      }
+      setApplyState({ kind: 'error', message: result.message });
     } catch {
       setApplyState({
         kind: 'error',
@@ -393,11 +472,38 @@ export function CopyPreviewPanel({
     }
   }
 
+  function applyToProduct() {
+    if (state.kind !== 'ready' || applyState.kind === 'busy' || confirmFields !== null) {
+      return;
+    }
+    const next = nextCopy();
+    // D-193 — never overwrite an unsaved manual edit without a clear yes.
+    const conflicts = conflictingApplyFields({ saved: savedCopy, draft: draftCopy, next });
+    if (conflicts.length > 0) {
+      // The previous result banner must not claim success while we wait.
+      setApplyState({ kind: 'idle' });
+      setConfirmFields(conflicts);
+      return;
+    }
+    void runApply(next);
+  }
+
   return (
     <CopyPreviewView
       productTitle={productTitle}
       state={state}
-      applyToProduct={{ state: applyState, onApply: () => void applyToProduct() }}
+      applyToProduct={{
+        state: applyState,
+        onApply: applyToProduct,
+        confirm:
+          confirmFields === null
+            ? undefined
+            : {
+                fieldNames: applyFieldNames(confirmFields),
+                onConfirm: () => void runApply(nextCopy()),
+                onCancel: () => setConfirmFields(null),
+              },
+      }}
       tone={tone}
       onToneChange={(next) => {
         setTone(next);

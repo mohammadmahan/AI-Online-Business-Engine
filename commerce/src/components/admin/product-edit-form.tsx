@@ -4,7 +4,11 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import type { ProductUpdatePayload } from '@/contracts/catalog';
-import { MAX_META_DESCRIPTION_CHARS } from '@/lib/copy-text';
+import {
+  MAX_META_DESCRIPTION_CHARS,
+  normalizeMetaDescription,
+  sanitizeCopyText,
+} from '@/lib/copy-text';
 import {
   PRODUCT_STATUSES,
   PRODUCT_STATUS_LABELS,
@@ -71,6 +75,15 @@ export function ProductEditForm({
   const [discountPrice, setDiscountPrice] = useState<number | ''>(product.discountPrice ?? '');
   const [descriptionRaw, setDescriptionRaw] = useState(product.descriptionRaw);
   const [metaDescription, setMetaDescription] = useState(product.metaDescription ?? '');
+  /**
+   * D-193 — the two copy values as they are in the database. The B7 apply
+   * compares the current form text with this baseline and asks before it
+   * overwrites an unsaved edit. It moves only on a successful save or apply.
+   */
+  const [savedCopy, setSavedCopy] = useState({
+    descriptionRaw: product.descriptionRaw,
+    metaDescription: product.metaDescription ?? '',
+  });
   const [fabricType, setFabricType] = useState(product.fabricType);
   const [season, setSeason] = useState(product.season);
   const [careInstructions, setCareInstructions] = useState(product.careInstructions ?? '');
@@ -124,6 +137,11 @@ export function ProductEditForm({
     }
 
     if (response.ok) {
+      // The server stores the normalised text, so that is the new baseline.
+      setSavedCopy({
+        descriptionRaw: sanitizeCopyText(descriptionRaw) ?? '',
+        metaDescription: normalizeMetaDescription(metaDescription) ?? '',
+      });
       setResult({ kind: 'ok' });
       return;
     }
@@ -453,6 +471,16 @@ export function ProductEditForm({
           if (field instanceof HTMLTextAreaElement) {
             field.focus();
           }
+        }}
+        savedCopy={savedCopy}
+        draftCopy={{ descriptionRaw, metaDescription }}
+        onCopyApplied={(applied) => {
+          // D-193 — only the two applied fields and their baseline move; every
+          // other unsaved edit in this form is left as it is.
+          setDescriptionRaw(applied.descriptionRaw);
+          setMetaDescription(applied.metaDescription);
+          setSavedCopy(applied);
+          resetOnEdit();
         }}
       />
     </div>

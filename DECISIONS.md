@@ -7788,3 +7788,81 @@ AI provider, no payment/SMS change, no deployment.
 `src/components/admin/product-edit-form.tsx`,
 `src/app/admin/products/[id]/edit/page.tsx`,
 `src/server/services/product-edit.test.ts`, `src/server/actions/product-edit-action.test.ts`.
+
+## D-193 — «اعمال روی محصول» asks before it overwrites an unsaved form edit
+
+**Date:** 2026-12-11
+**Status:** Implemented and verified locally/offline. Committed as
+`fix(catalog): protect unsaved product copy edits during B7 apply (D-193)`. No
+deploy. D-191 (the apply write) and D-192 (the editable meta field) stay in
+force; this decision closes the unsaved-edit limitation both recorded.
+**Source:** D-191 wrote the whole generated description and meta description, so
+a merchant who had edited either field in the form lost that edit on one click,
+with no warning. D-192 added the meta field and made the same loss reachable in
+two fields.
+
+**Decision.**
+
+1. **A baseline in the form, not the database.** The edit form keeps the two
+   copy values as they were last saved. The baseline starts from the row, moves
+   on a successful «ذخیرهٔ تغییرات» (to the normalised text the server stores)
+   and moves to the applied text after a successful apply. No extra fetch or
+   server change is needed.
+2. **One pure conflict rule.** `conflictingApplyFields` in
+   `copy-preview-model.ts` reports a field only when BOTH hold: the form value
+   differs from the baseline (an unsaved edit) and the generated value differs
+   from the form value (the apply would replace it). An edit already equal to
+   the generated text, or a form that matches the saved row, needs no
+   confirmation and applies directly.
+3. **Persian confirmation that names the fields.** Before the action is called,
+   the panel shows an `alertdialog` with «ویرایش ذخیره‌نشده جایگزین می‌شود», the
+   quoted field names («توضیح محصول» و «توضیح متا (SEO)») and two buttons: «با این
+   حال اعمال کن» and «انصراف». While it waits, the apply button is disabled. The
+   previous result banner is cleared so it cannot claim success.
+4. **Cancel writes nothing.** «انصراف» only closes the dialog: the form draft,
+   the generated preview and the tone stay exactly as they were, and
+   `applyProductCopyAction` is never called.
+5. **After a successful apply only the applied fields move.** The form receives
+   the normalised values it just wrote and sets only `descriptionRaw`,
+   `metaDescription` and their baseline. Every other unsaved edit (title,
+   category, price, care instructions, and so on) stays in the form. A failed
+   apply keeps the draft and the preview and shows the existing Persian error.
+6. **No other side effect.** Payment stays mocked, SMS stays off, and no external
+   call is made. The assistant console's apply control is unchanged: it has no
+   product form to conflict with.
+
+**Verification (2026-12-11).**
+
+- Commerce `npm run typecheck` exit 0.
+- `npm test` **680 tests, 680 pass, 0 fail** — five new tests in
+  `copy-preview-panel.test.ts`: direct apply with no edit, each field named on
+  its own, both fields named, no warning when the generated text already equals
+  the edit, and the rendered confirmation (role, title, both names, both
+  buttons, disabled apply button, no form).
+- Real Chrome on the demo stack, product `02c012ec-…` (`shomiz-abrishami-yaghe-
+gard`), `promo` tone (229-character description, 143-character meta):
+  - no unsaved edit → apply directly, no dialog, form and database hold the
+    generated text;
+  - unsaved edits to both fields → dialog names both; «انصراف» closed it, the
+    draft and the ready preview were unchanged and the row was untouched;
+  - with an extra unsaved care instruction, «با این حال اعمال کن» wrote both
+    copy fields, updated only their saved values in the form, and left the care
+    edit in the form (database still held the old care value);
+  - a meta-only unsaved edit → the dialog named only «توضیح متا (SEO)».
+  The original description (256), meta (150) and care text were restored
+  afterwards and the row was re-read to confirm it.
+- `git diff --check` exit 0.
+
+**Known limitations.** The comparison is exact string equality on the raw form
+value, so text that differs only by trailing spaces still asks once. The dialog
+covers the two fields the apply writes; it is not a general unsaved-changes
+guard for the whole form.
+
+**Not in this decision.** No schema or migration change, no change to the server
+action, the copy engine or the assistant console, no payment/SMS change, no
+live AI provider, no deployment.
+
+**Files.** `commerce/src/components/admin/copy-preview-model.ts`,
+`src/components/admin/copy-preview-panel.tsx`,
+`src/components/admin/product-edit-form.tsx`,
+`src/components/admin/copy-preview-panel.test.ts`.

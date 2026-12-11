@@ -6420,3 +6420,34 @@ rich text and no live snippet preview.
 
 **Unchanged:** schema and migrations, channel contracts, copy engine and CLI,
 bridge spawn rules, payment mock, SMS off, no live AI provider, no deployment.
+
+## B7 apply — confirm before overwriting unsaved edits (D-193) — 2026-12-11
+
+> **Status:** IMPLEMENTED, VERIFIED locally/offline and committed. Decision:
+> **D-193**. No deploy. Payments mock, SMS off, no external calls.
+
+- [x] **Saved baseline in the form.** The edit form keeps the two copy values
+      as last saved; it moves on a successful save (to the normalised text)
+      and after a successful apply.
+- [x] **One conflict rule.** `conflictingApplyFields` reports a field only when
+      the form differs from the baseline AND the generated text differs from
+      the form. Otherwise the apply stays direct.
+- [x] **Persian confirmation.** An `alertdialog` names «توضیح محصول» and/or
+      «توضیح متا (SEO)». «انصراف» closes it and keeps the draft and preview; no
+      action call is made. The apply button is disabled while it waits.
+- [x] **Applied fields only.** On success the form sets only the two copy fields
+      and their baseline; other unsaved edits stay. On failure the draft and
+      preview stay and the existing error banner shows.
+- [x] **Tests.** 5 new tests in `copy-preview-panel.test.ts` (direct apply, each
+      field named alone, both named, no warning when the text already matches,
+      rendered dialog). `npm test` **680/680 pass**, `npm run typecheck` exit 0.
+- [x] **Browser.** Real Chrome: direct apply, cancel, confirm, and a meta-only
+      confirmation; an unrelated unsaved care edit survived a successful apply
+      in the form while the database kept its old value.
+
+**Known limitations.** Exact string comparison, so a trailing-space-only change
+asks once. The dialog is scoped to the two fields the apply writes.
+
+**Unchanged:** schema and migrations, server action, channel contracts, copy
+engine and CLI, assistant console, payment mock, SMS off, no live AI provider,
+no deployment.
