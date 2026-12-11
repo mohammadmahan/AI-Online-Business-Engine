@@ -7562,3 +7562,77 @@ three tones; it is a separate surface and is not part of B7.
 **Not in this decision.** No schema or migration, no contract change, no new
 channel, no colour/fit field, no payment/SMS change, no Ollama or live provider,
 no deployment, no commit.
+
+## D-190 — the deterministic B7 5-tone engine is the assistant's offline mode and bridge fallback
+
+**Date:** 2026-12-11
+**Status:** Implemented locally/offline. Nothing staged, committed, pushed or
+deployed. D-176 (assistant fail-closed), D-189 (five tones on the product panel)
+and D-182–D-188 stay in force; this decision adds a second engine to the
+assistant page and does not reopen any earlier phase.
+**Source:** `/admin/assistant` had exactly one engine — the loopback Python
+bridge over local Ollama. With Ollama stopped, every generation failed closed
+with `AI_UNAVAILABLE — موتور هوش مصنوعی محلی آماده نیست` and the merchant got no
+copy at all, while the B7 renderer already produced contract-checked copy for the
+same facts, fully offline. D-189's known limitation ("the assistant keeps its own
+three tones") made the gap explicit.
+
+**Decision.**
+
+1. **Two engines, one brief.** The assistant page now offers (a) the
+   deterministic B7 renderer — five tones, three channels in one run, no model,
+   no network — as its default mode, and (b) the unchanged single-channel
+   Ollama bridge. The five-tone selector drives both paths; the bridge already
+   accepts `luxury | casual | trendy | promo | minimal`, so its allowlist in
+   `assistant.ts` was widened to the same five IDs.
+2. **Product pick or manual brief.** The merchant may select a stored product
+   (`listProducts` gives the titles; `loadAssistantProductBriefAction(id)` reads
+   only title/fabric/season through `getProductForEdit` after a session and UUID
+   check) or type the brief directly. Either way the browser may send only
+   `productId, title, fabricType, season, notes, tone`.
+3. **The deterministic path reuses the B7 bridge, not a copy of it.**
+   `runDeterministicCopy` validates the brief (lengths, five-tone allowlist, PII
+   and URL refusal, plain-identifier product id) and then calls the existing
+   `runCopyPreview`, so spawn rules are unchanged: fixed absolute script,
+   argv-only `shell: false`, minimal secret-free child environment, timeout and
+   output caps, and `parseCopyPreviewOutput`'s second shape check (mock
+   provider, sealed network, dry-run, no writes, exactly three channels).
+4. **Graceful fallback, narrow by design.** `generateAssistantCopyAction` still
+   calls `handleAssistantRequest` first. It re-renders the SAME channel with the
+   deterministic engine only for availability failures — `AI_UNAVAILABLE`,
+   `AI_TIMEOUT`, `AI_NOT_CONFIGURED`. `UNAUTHORIZED`, `AI_UNAUTHORIZED`,
+   `AI_REFUSED`, `AI_INVALID_RESPONSE` and `VALIDATION_ERROR` are returned
+   unchanged, so a bad token or a content refusal never becomes silent copy.
+   The fallback answer names its engine (`provider: b7-deterministic`) and
+   carries the warning «پل هوش مصنوعی محلی پاسخ نداد؛ متن با موتور قطعی B7 ساخته شد.».
+5. **Still no write path.** Neither mode persists, publishes, saves the product
+   form or sends a message; output exists only in the response.
+
+**Verification (2026-12-11).**
+
+- Commerce `npm run typecheck` exit 0; `npm run test:build` exit 0.
+- `npm test` **659 tests, 659 pass, 0 fail** (full existing suite plus the new
+  `assistant-deterministic.test.ts`: five tones accepted, sixth refused, PII and
+  bad product id refused, unauthorized never runs the engine, three channels
+  returned, per-channel proposal mapping, and fallback refused when the engine
+  refuses).
+- Real Chrome on the demo stack (`http://127.0.0.1:13001/admin/assistant`, host
+  Ollama **stopped**): five tone options (`luxury, casual, trendy, promo,
+  minimal`); a product pick filled the brief; each of the five tones generated
+  SEO, Instagram and Telegram sections with no error code; the Instagram
+  caption changed with the tone (178/199/214/172/153 chars); the single-channel
+  bridge button returned `provider: b7-deterministic` with the fallback warning
+  and no `AI_UNAVAILABLE`.
+- Payment stayed `mock`, SMS stayed `SMS_LIVE_ENABLED=false`; no provider,
+  token or secret was added or read.
+- `git diff --check` exit 0.
+
+**Known limitations.** The deterministic engine is template-based: it renders
+from the stated facts only and makes no creative inference, so it is a fallback,
+not a replacement for the local model. A fallback happens after the bridge's own
+timeout, so a hung (not refused) bridge makes the merchant wait for that timeout
+first.
+
+**Not in this decision.** No schema or migration, no contract or channel change,
+no change to the product-page copy panel (D-189), no live AI provider, no
+payment/SMS change, no deployment, no commit.

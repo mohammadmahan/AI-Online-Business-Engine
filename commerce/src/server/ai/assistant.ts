@@ -25,7 +25,7 @@ export const ASSISTANT_MAX_RESPONSE_BYTES = 64 * 1024;
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
 const CHANNELS = ['seo_copy', 'instagram_caption', 'telegram_announcement'] as const;
-const TONES = ['luxury', 'casual', 'trendy'] as const;
+const TONES = ['luxury', 'casual', 'trendy', 'promo', 'minimal'] as const;
 
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 const PHONE_RE = /(?<!\d)(?:\+?98|0)?9\d{9}(?!\d)/;
@@ -98,7 +98,7 @@ function text(value: unknown, label: string, min: number, max: number): string |
   return clean;
 }
 
-function hasPii(value: string): boolean {
+export function hasPii(value: string): boolean {
   return (
     EMAIL_RE.test(value) ||
     PHONE_RE.test(value) ||
