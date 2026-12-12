@@ -6,6 +6,7 @@ import { describe, it } from 'node:test';
 import {
   COPY_PREVIEW_TONE_OPTIONS,
   INITIAL_PANEL_STATE,
+  SOCIAL_POST_IDS,
   applyDraftToForm,
   applyFieldNames,
   applyTargetFor,
@@ -14,8 +15,10 @@ import {
   failureView,
   panelReducer,
   sectionsFor,
+  socialPostTexts,
   type PanelState,
 } from '@/components/admin/copy-preview-model';
+import { buildSocialPosts } from '@/lib/social-copy';
 import { CopyPreviewView } from '@/components/admin/copy-preview-panel';
 import type { CopyPreviewSuccess } from '@/components/admin/copy-preview-model';
 import { COPY_PREVIEW_TONES, type CopyPreviewFailureCode } from '@/server/ai/copy-preview';
@@ -294,6 +297,96 @@ describe('copy preview — channel sections', () => {
       telegram?.fields.map((field) => field.id),
       ['telegram_announcement.announcement_fa'],
     );
+  });
+});
+
+describe('copy preview — ready social posts (B7 social preview)', () => {
+  it('shows the formatter output verbatim for both channels', () => {
+    const texts = socialPostTexts(RESULT);
+    const expected = buildSocialPosts({
+      instagram_caption: RESULT.channels.instagram_caption,
+      telegram_announcement: RESULT.channels.telegram_announcement,
+    });
+    assert.equal(texts.instagram, expected.find((post) => post.channel === 'INSTAGRAM')?.content);
+    assert.equal(texts.telegram, expected.find((post) => post.channel === 'TELEGRAM')?.content);
+    assert.equal(texts.instagram, 'کپشن آزمایشی\n\n#پاییز #پوشاک');
+    // Telegram keeps the engine's own rendered body, untouched.
+    assert.equal(texts.telegram, RESULT.channels.telegram_announcement.renderedText);
+
+    const sections = sectionsFor(RESULT);
+    assert.equal(sections[1]?.post?.id, SOCIAL_POST_IDS.instagram);
+    assert.equal(sections[1]?.post?.value, texts.instagram);
+    assert.equal(sections[2]?.post?.id, SOCIAL_POST_IDS.telegram);
+    assert.equal(sections[2]?.post?.value, texts.telegram);
+    assert.equal(sections[0]?.post, undefined, 'the SEO section has no social post block');
+  });
+
+  it('renders one post block with its own copy button per social channel', () => {
+    const markup = render(READY);
+    assert.equal(count(markup, /data-post-field=/g), 2);
+    assert.equal(count(markup, /data-copy-post=/g), 2);
+    assert.ok(markup.includes(`data-post-field="${SOCIAL_POST_IDS.instagram}"`));
+    assert.ok(markup.includes(`data-post-field="${SOCIAL_POST_IDS.telegram}"`));
+    assert.ok(markup.includes('متن آمادهٔ اینستاگرام (کپشن + هشتگ)'));
+    assert.ok(markup.includes('متن آمادهٔ تلگرام'));
+    assert.ok(markup.includes('کپی متن آماده'));
+    assert.ok(markup.includes('کپشن آزمایشی\n\n#پاییز #پوشاک'));
+    // A ready post is copy-only: it can never write the product form.
+    assert.equal(applyTargetFor(SOCIAL_POST_IDS.instagram), null);
+    assert.equal(applyTargetFor(SOCIAL_POST_IDS.telegram), null);
+    assert.equal(count(markup, /data-apply-field=/g), 1);
+  });
+
+  it('reports copy success and failure separately for each channel', () => {
+    const copied = render({ ...READY, copied: SOCIAL_POST_IDS.instagram });
+    assert.ok(copied.includes('متن آمادهٔ اینستاگرام کپی شد.'));
+    assert.ok(!copied.includes('متن آمادهٔ تلگرام کپی شد.'));
+
+    const failed = render({ ...READY, copyError: SOCIAL_POST_IDS.telegram });
+    assert.ok(failed.includes('کپی متن تلگرام ممکن نشد؛ متن را دستی انتخاب کنید.'));
+    assert.ok(!failed.includes('کپی متن اینستاگرام ممکن نشد'));
+  });
+
+  it('copies exactly the formatter text for the selected tone', async () => {
+    const written: string[] = [];
+    const clipboard = {
+      writeText: async (text: string) => {
+        written.push(text);
+      },
+    };
+    const texts = socialPostTexts(RESULT);
+    assert.equal(await copyText(texts.instagram, clipboard), true);
+    assert.equal(await copyText(texts.telegram, clipboard), true);
+    assert.deepEqual(written, ['کپشن آزمایشی\n\n#پاییز #پوشاک', 'اطلاعیهٔ آزمایشی\n\n#پاییز']);
+  });
+
+  it('omits a channel post block when its formatter text is empty', () => {
+    const result: CopyPreviewSuccess = {
+      ...RESULT,
+      channels: {
+        ...RESULT.channels,
+        instagram_caption: {
+          ...RESULT.channels.instagram_caption,
+          draft: { caption_fa: '   ', hashtags: [] },
+        },
+      },
+    };
+    const sections = sectionsFor(result);
+    assert.equal(sections[1]?.post, undefined);
+    assert.ok(sections[2]?.post !== undefined);
+    const markup = renderToStaticMarkup(
+      createElement(CopyPreviewView, {
+        productTitle: 'مانتو پاییزی',
+        state: { ...READY, result },
+        tone: 'luxury',
+        onToneChange: () => undefined,
+        onPreview: () => undefined,
+        onCopy: () => undefined,
+        onApply: () => undefined,
+      }),
+    );
+    assert.equal(count(markup, /data-post-field=/g), 1);
+    assert.ok(markup.includes('data-channel="instagram_caption"'), 'the raw draft still renders');
   });
 });
 

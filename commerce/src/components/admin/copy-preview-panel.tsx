@@ -24,6 +24,7 @@ import {
   type ApplyCopyDraft,
   type ApplyCopyField,
   type PanelState,
+  type PreviewPost,
 } from '@/components/admin/copy-preview-model';
 
 /**
@@ -131,6 +132,57 @@ function FieldRow({
       {canApply ? (
         <p className="text-cp-caption text-ink-muted">
           فقط فیلد «توضیح خام» را در فرم پر می‌کند؛ ذخیره، انتشار یا ارسال خودکار انجام نمی‌شود.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The ready-to-send social text. It has its OWN copy button and its own
+ * success/failure line, so the merchant copies exactly what the formatter
+ * produced, not a hand-joined caption. It is never an apply target.
+ */
+function PostRow({
+  post,
+  state,
+  onCopy,
+}: {
+  post: PreviewPost;
+  state: PanelState;
+  onCopy: CopyPreviewViewProps['onCopy'];
+}) {
+  const copied = state.kind === 'ready' && state.copied === post.id;
+  const copyFailed = state.kind === 'ready' && state.copyError === post.id;
+
+  return (
+    <div
+      className="grid gap-2 rounded-[--radius-cp] border border-edge bg-surface-muted p-3"
+      data-post-field={post.id}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-cp-label font-semibold text-ink">{post.label}</span>
+        <button
+          type="button"
+          className={buttonClass.primary}
+          data-copy-post={post.id}
+          onClick={() => onCopy(post.id, post.value)}
+          aria-label={`کپی ${post.label}`}
+        >
+          {copied ? 'کپی شد' : copyFailed ? 'کپی نشد' : 'کپی متن آماده'}
+        </button>
+      </div>
+      <p className="whitespace-pre-wrap text-cp-body text-ink" data-post-value={post.id}>
+        {post.value}
+      </p>
+      {copied ? (
+        <p className="text-cp-caption text-success" role="status" data-post-copy-status={post.id}>
+          {post.successMessage}
+        </p>
+      ) : null}
+      {copyFailed ? (
+        <p className="text-cp-caption text-danger" role="status" data-post-copy-status={post.id}>
+          {post.failureMessage}
         </p>
       ) : null}
     </div>
@@ -268,6 +320,9 @@ export function CopyPreviewView({
                   <span className="cp-code text-cp-caption text-ink-muted">{section.schemaId}</span>
                   <span className="text-cp-caption text-ink-muted">قرارداد: معتبر</span>
                 </header>
+                {section.post !== undefined ? (
+                  <PostRow post={section.post} state={state} onCopy={onCopy} />
+                ) : null}
                 {section.fields.map((field) => (
                   <FieldRow
                     key={field.id}

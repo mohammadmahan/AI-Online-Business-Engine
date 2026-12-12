@@ -6451,3 +6451,113 @@ asks once. The dialog is scoped to the two fields the apply writes.
 **Unchanged:** schema and migrations, server action, channel contracts, copy
 engine and CLI, assistant console, payment mock, SMS off, no live AI provider,
 no deployment.
+
+## B7 social preview — exact Instagram and Telegram text per tone (D-194) — 2026-12-12
+
+> **Status:** IMPLEMENTED and VERIFIED locally/offline. Decision: **D-194**.
+> Nothing committed or pushed. No deploy. Payments mock, SMS off, no external
+> calls.
+
+- [x] **Exact text from the formatter.** `socialPostTexts` calls
+      `buildSocialPosts` from `@/lib/social-copy` on the preview's channels, so
+      the Instagram block is the caption plus its missing hashtags and the
+      Telegram block is the engine's rendered body (or announcement + CTA +
+      hashtags). No joining rule is duplicated in the component.
+- [x] **One block per social channel.** Each section shows the ready text with
+      its own «کپی متن آماده» button and a Persian success or failure line for
+      that channel only. The raw draft fields stay below.
+- [x] **Copy-only.** The post ids are not apply targets, so neither a preview
+      nor a copy writes the product or the outbox. The apply flow and D-193's
+      unsaved-edit guard are untouched.
+- [x] **Empty and loading states.** A channel with no formatter text shows no
+      post block; the existing idle and loading states are reused.
+- [x] **Tests.** 5 new tests in `copy-preview-panel.test.ts`. `npm test`
+      **704/704 pass**, `npm run typecheck` exit 0, `git diff --check` exit 0.
+- [x] **Browser.** Real Chrome on the local demo stack with the `promo` tone:
+      both ready blocks rendered, each copy button showed its own Persian
+      success line, the clipboard text equalled the displayed text for both
+      channels, and the Telegram block equalled the engine's `rendered_text`.
+      The edit page reloaded with the same description and meta description,
+      and the database row was unchanged.
+- [ ] **Remaining G-6 decision (owner).** Channel publishing on the canonical
+      seams is still OPEN. The uncommitted `social_post_outbox` schema and
+      migration are untouched and unapplied, and no queue or mock-delivery
+      action is wired. Before any publisher is connected, the owner must rule
+      how this preview relates to the canonical D-069–D-076 outboxes and
+      confirm exactly one dispatch path per channel.
+
+**Known limitations.** Copy feedback is transient; the next copy replaces it.
+An empty channel is absent instead of showing an empty block.
+
+**Unchanged:** schema, migrations, server actions, queue and mock delivery,
+channel contracts, copy engine and CLI, apply flow, payment mock, SMS off, no
+live provider, no deployment.
+
+## B7 first local mock publication — approved D-194 snapshot through the canonical publishers (D-195) — 2026-12-12
+
+> **Status:** IMPLEMENTED and VERIFIED locally/offline. Decision: **D-195**.
+> G-6 approved by the owner for this scope. Nothing committed or pushed. No
+> deploy, no migration. Payments mock, SMS off, no live provider call.
+
+- [x] **One handoff.** `social_publish_local.py` stages, approves and dispatches
+      through `hand_off_to_outbox` and the existing
+      `InstagramOutboxPublisher` / `TelegramOutboxPublisher` with mock adapters.
+      No Commerce queue and no parallel dispatcher.
+- [x] **Exact approved text.** The snapshot carries the D-194 Instagram and
+      Telegram strings verbatim; only the canonical channel contracts are
+      checked. Verified byte-for-byte against the panel in Chrome.
+- [x] **Hash-pinned snapshot.** `social_bundle_proposal.v1` in the D-027 store;
+      approval is the M2 lifecycle (PROPOSED → IN_REVIEW → ACCEPTED) with the
+      reviewer recorded.
+- [x] **Idempotent retry, new publication per new post.** Same bundle and publish
+      keys on retry (vaults block a second send); a new slot or changed product
+      gives a new `bundle_key` and keeps earlier history.
+- [x] **Read-only status.** Reload and repeated dispatch return the same
+      per-channel state and receipts from the ledger.
+- [x] **Fail-closed.** Stale approval, snapshot drift, passed slot, invalid
+      media, invalid channel payload, missing configuration and live flags are
+      refused with nothing queued.
+- [x] **Commerce product data untouched.** Verified: same description, meta and
+      `updated_at`; image count unchanged; no `social%` table in the database.
+- [x] **Checks.** Python `test_social_publish_local` 18/18 OK (103 with the
+      Phase 5 bundler suite); `npm run typecheck` exit 0; `npm test` 714/714
+      pass, 169 suites; `git diff --check` exit 0.
+- [ ] **Open limits (no owner action yet).** The staged record is in server
+      memory (30-minute TTL), so a restart needs a re-stage. A container run
+      needs a writable `SOCIAL_PUBLISH_STATE_DIR` because `local/` is mounted
+      read-only. No scheduler, calendar, retry worker or DLQ operator surface.
+      The freshness check trusts the local Commerce caller by design.
+
+**Unchanged:** migration 0010 and the uncommitted outbox code (untouched,
+unapplied), D-194's panel and apply flow, schema, channel contracts, the Phase 5
+bundler, payment mock, SMS off, no live credential, no deployment.
+
+### D-195 correction — per-channel recovery (2026-12-12)
+
+- [x] A link event is no longer read as "both channels done"; each channel is
+      judged on its own durable publisher state and receipt.
+- [x] `PUBLISHED` returns its original receipt; `FAILED` is never auto-resent.
+- [x] `NOT_STARTED` is resumable only with evidence (Instagram: before
+      `MEDIA_PUBLISH`; Telegram: no vault claim) using the canonical queued
+      payload stored in the link event.
+- [x] `UNKNOWN` is never resent, does not block the other channel, is shown in
+      red in the panel with an explanation, and `status` stays read-only.
+- [x] Regression tests A/B/C, the Telegram ambiguous window and overlapping
+      in-process retries → `test_social_publish_local` **23/23 OK**.
+- [ ] **Unverified:** cross-process overlap on the JSON parity vault (the real
+      lock is PostgreSQL, not constructed offline), and any send that crashed
+      inside the adapter after a claim — that stays `UNKNOWN` by design.
+
+### D-195 correction — cross-process overlap (2026-12-12)
+
+- [x] Two real CLI processes, barrier-released, same approved bundle, one
+      writable JSON ledger: 1 Instagram send, 1 Telegram send, both exit 0.
+- [x] Durable state after overlap: one receipt per channel, 1 attempt,
+      `dispatched: true`, readable history from a fresh CLI process.
+- [x] Retry returns `MOCK_PUB_2` / `1001` with `already_dispatched: true` and
+      zero additional sends.
+- [x] Fixed the lost-write defect found here: per-publication `fcntl.flock` plus
+      a store reload inside the lock (no new dispatch path; G-6 unchanged).
+      Regression test added and shown to fail without the lock.
+- [ ] **Unverified:** Windows (no `fcntl`, overlap unsupported) and the
+      PostgreSQL vault path, which this offline check does not construct.

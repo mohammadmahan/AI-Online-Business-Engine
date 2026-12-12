@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 
 import { ConnectionMissing } from '@/components/admin/connection-notice';
 import { ProductEditForm } from '@/components/admin/product-edit-form';
+import { SocialPublishPanel } from '@/components/admin/social-publish-panel';
 import type { Tone } from '@/components/ui/primitives';
 import { Badge, PageHeader, Placeholder, buttonClass } from '@/components/ui/primitives';
 import { PRODUCT_STATUS_LABELS } from '@/lib/product-status';
@@ -77,6 +78,13 @@ async function ProductEditor({
     notFound();
   }
   const categories = await repository.listCategories();
+  // D-195 — the publish panel needs the product's own media, read-only.
+  const imageEditor = await repository.getProductImageEditor(product.id);
+  const publishImages = (imageEditor?.images ?? []).map((image) => ({
+    id: image.id,
+    publicUrl: image.publicUrl,
+    isPrimary: image.isPrimary,
+  }));
 
   // B7 Step 2 — the copy-preview brief is captured HERE, server-side, from the
   // stored product row and the verified session. The preview action accepts no
@@ -122,6 +130,7 @@ async function ProductEditor({
         categories={categories.map((category) => ({ id: category.id, name: category.name }))}
       />
 
+      <SocialPublishPanel productId={product.id} images={publishImages} />
     </div>
   );
 }

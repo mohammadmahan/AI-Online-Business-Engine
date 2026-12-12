@@ -9,6 +9,7 @@
  *  - the repeated-click guard and the "apply only on click" boundary.
  */
 
+import { buildSocialPosts } from '@/lib/social-copy';
 import type {
   CopyPreviewChannelName,
   CopyPreviewFailureCode,
@@ -48,7 +49,50 @@ export interface PreviewSection {
   id: CopyPreviewChannelName;
   title: string;
   schemaId: string;
+  /**
+   * The exact text a publisher would send, produced by the SAME deterministic
+   * formatter the social outbox will use (`@/lib/social-copy`). Present only
+   * for the two social channels and only when there is usable text.
+   */
+  post?: PreviewPost;
   fields: PreviewField[];
+}
+
+/** One channel's ready-to-send text and its own copy feedback. */
+export interface PreviewPost {
+  /** Stable id for the copy state; never an apply target. */
+  id: string;
+  label: string;
+  value: string;
+  successMessage: string;
+  failureMessage: string;
+}
+
+/** The copy ids of the two ready-to-send post blocks. */
+export const SOCIAL_POST_IDS = {
+  instagram: 'instagram_caption.post_text',
+  telegram: 'telegram_announcement.post_text',
+} as const;
+
+/**
+ * B7 social preview — the exact text per channel for the CURRENT tone.
+ *
+ * It calls the formatter itself instead of joining fields in the browser, so
+ * the preview and the future queue can never disagree about the caption, the
+ * hashtags or the Telegram body. Pure: no state and no I/O.
+ */
+export function socialPostTexts(result: CopyPreviewSuccess): {
+  instagram: string;
+  telegram: string;
+} {
+  const posts = buildSocialPosts({
+    instagram_caption: result.channels.instagram_caption,
+    telegram_announcement: result.channels.telegram_announcement,
+  });
+  return {
+    instagram: posts.find((post) => post.channel === 'INSTAGRAM')?.content ?? '',
+    telegram: posts.find((post) => post.channel === 'TELEGRAM')?.content ?? '',
+  };
 }
 
 const SECTION_TITLES: Record<CopyPreviewChannelName, string> = {
@@ -72,6 +116,7 @@ export function sectionsFor(result: CopyPreviewSuccess): PreviewSection[] {
   const seo = result.channels.seo_copy;
   const instagram = result.channels.instagram_caption;
   const telegram = result.channels.telegram_announcement;
+  const posts = socialPostTexts(result);
 
   const sections: PreviewSection[] = [
     {
@@ -89,6 +134,17 @@ export function sectionsFor(result: CopyPreviewSuccess): PreviewSection[] {
       id: 'instagram_caption',
       title: SECTION_TITLES.instagram_caption,
       schemaId: instagram.schemaId,
+      ...(posts.instagram === ''
+        ? {}
+        : {
+            post: {
+              id: SOCIAL_POST_IDS.instagram,
+              label: 'متن آمادهٔ اینستاگرام (کپشن + هشتگ)',
+              value: posts.instagram,
+              successMessage: 'متن آمادهٔ اینستاگرام کپی شد.',
+              failureMessage: 'کپی متن اینستاگرام ممکن نشد؛ متن را دستی انتخاب کنید.',
+            },
+          }),
       fields: [
         { id: 'instagram_caption.caption_fa', label: 'کپشن', value: str(instagram.draft.caption_fa) },
         { id: 'instagram_caption.alt_text', label: 'متن جایگزین تصویر', value: str(instagram.draft.alt_text) },
@@ -99,6 +155,17 @@ export function sectionsFor(result: CopyPreviewSuccess): PreviewSection[] {
       id: 'telegram_announcement',
       title: SECTION_TITLES.telegram_announcement,
       schemaId: telegram.schemaId,
+      ...(posts.telegram === ''
+        ? {}
+        : {
+            post: {
+              id: SOCIAL_POST_IDS.telegram,
+              label: 'متن آمادهٔ تلگرام',
+              value: posts.telegram,
+              successMessage: 'متن آمادهٔ تلگرام کپی شد.',
+              failureMessage: 'کپی متن تلگرام ممکن نشد؛ متن را دستی انتخاب کنید.',
+            },
+          }),
       fields: [
         { id: 'telegram_announcement.announcement_fa', label: 'متن اطلاعیه', value: str(telegram.draft.announcement_fa) },
         { id: 'telegram_announcement.cta_fa', label: 'فراخوان', value: str(telegram.draft.cta_fa) },
