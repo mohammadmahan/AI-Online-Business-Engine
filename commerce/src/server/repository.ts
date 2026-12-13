@@ -14,6 +14,17 @@ import type { CommerceDb } from '@/db';
 import { sortSizes } from '@/lib/catalog-filters';
 import { computeCheckoutTotals, evaluateCoupon } from '@/lib/checkout-rules';
 import { stockLevelFor } from '@/lib/inventory-rules';
+import type {
+  SocialChannel,
+  SocialPostDraft,
+  SocialPostRecord,
+  SocialPostStatus,
+} from '@/lib/social-copy';
+import type {
+  NewSocialPublishJob,
+  SocialPublishJobRecord,
+  SocialPublishJobStatus,
+} from '@/lib/social-schedule';
 import {
   MAX_SMS_ATTEMPTS,
   NOTIFICATION_LEASE_MS,
@@ -34,6 +45,8 @@ import {
   customers,
   notificationOutbox,
   orderItems,
+  socialPostOutbox,
+  socialPublishJobs,
   orderStatusHistory,
   orders,
   productImages,
@@ -704,6 +717,43 @@ export interface CommerceRepository {
   updateProductCopy(productId: string, input: ProductCopyWrite): Promise<boolean>;
 
   /**
+   * B7 social publishing — writes one queue row per channel in this batch.
+   *
+   * `(product_id, channel)` is unique, so a second apply UPDATES the two rows
+   * instead of adding a pair: the queue holds the current post per channel.
+   * The write sets `QUEUED`, refreshes `content`/`payload` and clears any
+   * previous mock delivery, so a re-queued post is never mistaken for sent.
+   */
+  queueSocialPosts(productId: string, posts: SocialPostDraft[]): Promise<SocialPostRecord[]>;
+
+  /** Marks one post `SENT_MOCK`; unknown id → `false`. Never sends anything. */
+  markSocialPostSentMock(id: string, now?: Date): Promise<boolean>;
+
+  /** The product's queued social posts, oldest first (empty when none). */
+  listSocialPosts(productId: string): Promise<SocialPostRecord[]>;
+
+  /**
+   * D-197 — insert one scheduled publication attempt.
+   *
+   * The caller supplies the id and the `idempotencyKey` (D-197 §1), so the key
+   * exists before the insert and the UNIQUE index can refuse a repeated chain
+   * step. The row lands `PENDING`; nothing here sends anything.
+   */
+  createSocialPublishJob(input: NewSocialPublishJob): Promise<SocialPublishJobRecord>;
+
+  /** The product's `PENDING` jobs, earliest first. Never `RUNNING` or history. */
+  listPendingSocialPublishJobs(productId: string): Promise<SocialPublishJobRecord[]>;
+
+  /**
+   * Cancels one job ONLY while it is still `PENDING`.
+   *
+   * A conditional update, so a cancel that races the dispatcher loses cleanly:
+   * `true` means this call moved a `PENDING` row to `CANCELLED`, `false` means
+   * the row was unknown, already cancelled, or already claimed.
+   */
+  cancelSocialPublishJob(id: string): Promise<boolean>;
+
+  /**
    * §2.1 — writes the product row and its gallery in ONE transaction.
    *
    * Used only when an update supplies `images`. The same ownership rule as
@@ -979,6 +1029,91 @@ function driverViolation(error: unknown): { code?: string; constraint?: string }
   return {};
 }
 
+/** The columns every social-outbox read selects, in one place. */
+const SOCIAL_POST_COLUMNS = {
+  id: socialPostOutbox.id,
+  productId: socialPostOutbox.productId,
+  channel: socialPostOutbox.channel,
+  status: socialPostOutbox.status,
+  content: socialPostOutbox.content,
+  payload: socialPostOutbox.payload,
+  createdAt: socialPostOutbox.createdAt,
+  updatedAt: socialPostOutbox.updatedAt,
+  sentAt: socialPostOutbox.sentAt,
+} as const;
+
+function toSocialPostRecord(row: {
+  id: string;
+  productId: string;
+  channel: string;
+  status: string;
+  content: string;
+  payload: unknown;
+  createdAt: Date;
+  updatedAt: Date;
+  sentAt: Date | null;
+}): SocialPostRecord {
+  return {
+    id: row.id,
+    productId: row.productId,
+    channel: row.channel as SocialChannel,
+    status: row.status as SocialPostStatus,
+    content: row.content,
+    payload: (row.payload as Record<string, unknown> | null) ?? {},
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    sentAt: row.sentAt,
+  };
+}
+
+/** The columns every scheduled-job read selects, in one place. */
+const SOCIAL_PUBLISH_JOB_COLUMNS = {
+  id: socialPublishJobs.id,
+  parentJobId: socialPublishJobs.parentJobId,
+  productId: socialPublishJobs.productId,
+  channel: socialPublishJobs.channel,
+  scheduledAt: socialPublishJobs.scheduledAt,
+  status: socialPublishJobs.status,
+  repeatCount: socialPublishJobs.repeatCount,
+  currentIteration: socialPublishJobs.currentIteration,
+  intervalHours: socialPublishJobs.intervalHours,
+  idempotencyKey: socialPublishJobs.idempotencyKey,
+  lastError: socialPublishJobs.lastError,
+  createdAt: socialPublishJobs.createdAt,
+  updatedAt: socialPublishJobs.updatedAt,
+} as const;
+
+function toSocialPublishJobRecord(row: {
+  id: string;
+  parentJobId: string | null;
+  productId: string;
+  channel: string;
+  scheduledAt: Date;
+  status: string;
+  repeatCount: number;
+  currentIteration: number;
+  intervalHours: number | null;
+  idempotencyKey: string;
+  lastError: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}): SocialPublishJobRecord {
+  return {
+    id: row.id,
+    parentJobId: row.parentJobId,
+    productId: row.productId,
+    channel: row.channel as SocialChannel,
+    scheduledAt: row.scheduledAt,
+    status: row.status as SocialPublishJobStatus,
+    repeatCount: row.repeatCount,
+    currentIteration: row.currentIteration,
+    intervalHours: row.intervalHours,
+    idempotencyKey: row.idempotencyKey,
+    lastError: row.lastError,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
 /** Postgres implementation — the only file that speaks SQL/schema. */
 export function createPostgresRepository(db: CommerceDb): CommerceRepository {
   /* Three narrow reads composed in JS, rather than one wide aggregate: the
@@ -1215,6 +1350,105 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         .where(eq(products.id, productId))
         .returning({ id: products.id });
       return rows.length > 0;
+    },
+
+    async queueSocialPosts(productId, posts) {
+      if (posts.length === 0) {
+        return [];
+      }
+      const now = new Date();
+      const rows = await db
+        .insert(socialPostOutbox)
+        .values(
+          posts.map((post) => ({
+            productId,
+            channel: post.channel,
+            status: 'QUEUED' as const,
+            content: post.content,
+            payload: post.payload,
+            updatedAt: now,
+          })),
+        )
+        .onConflictDoUpdate({
+          target: [socialPostOutbox.productId, socialPostOutbox.channel],
+          set: {
+            content: sql`excluded.content`,
+            payload: sql`excluded.payload`,
+            status: 'QUEUED',
+            updatedAt: now,
+            // A fresh queue entry invalidates an earlier mock delivery.
+            sentAt: null,
+          },
+        })
+        .returning(SOCIAL_POST_COLUMNS);
+      return rows.map(toSocialPostRecord);
+    },
+
+    async markSocialPostSentMock(id, now = new Date()) {
+      const rows = await db
+        .update(socialPostOutbox)
+        .set({ status: 'SENT_MOCK', sentAt: now, updatedAt: now })
+        .where(eq(socialPostOutbox.id, id))
+        .returning({ id: socialPostOutbox.id });
+      return rows.length === 1;
+    },
+
+    async listSocialPosts(productId) {
+      const rows = await db
+        .select(SOCIAL_POST_COLUMNS)
+        .from(socialPostOutbox)
+        .where(eq(socialPostOutbox.productId, productId))
+        .orderBy(asc(socialPostOutbox.createdAt), asc(socialPostOutbox.channel));
+      return rows.map(toSocialPostRecord);
+    },
+
+    async createSocialPublishJob(input) {
+      const now = new Date();
+      const [row] = await db
+        .insert(socialPublishJobs)
+        .values({
+          id: input.id,
+          parentJobId: input.parentJobId ?? null,
+          productId: input.productId,
+          channel: input.channel,
+          scheduledAt: input.scheduledAt,
+          status: 'PENDING' as const,
+          repeatCount: input.repeatCount,
+          currentIteration: input.currentIteration ?? 1,
+          intervalHours: input.intervalHours,
+          idempotencyKey: input.idempotencyKey,
+          updatedAt: now,
+        })
+        .returning(SOCIAL_PUBLISH_JOB_COLUMNS);
+      if (row === undefined) {
+        throw new Error('social publish job insert returned no row');
+      }
+      return toSocialPublishJobRecord(row);
+    },
+
+    async listPendingSocialPublishJobs(productId) {
+      const rows = await db
+        .select(SOCIAL_PUBLISH_JOB_COLUMNS)
+        .from(socialPublishJobs)
+        .where(
+          and(
+            eq(socialPublishJobs.productId, productId),
+            eq(socialPublishJobs.status, 'PENDING'),
+          ),
+        )
+        .orderBy(asc(socialPublishJobs.scheduledAt), asc(socialPublishJobs.createdAt));
+      return rows.map(toSocialPublishJobRecord);
+    },
+
+    async cancelSocialPublishJob(id) {
+      const rows = await db
+        .update(socialPublishJobs)
+        .set({ status: 'CANCELLED', updatedAt: new Date() })
+        .where(
+          and(eq(socialPublishJobs.id, id), eq(socialPublishJobs.status, 'PENDING')),
+        )
+        .returning({ id: socialPublishJobs.id });
+      return rows.length === 1;
     },
 
     async updateProductDetails(productId, input) {

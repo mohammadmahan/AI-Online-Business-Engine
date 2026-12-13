@@ -6639,49 +6639,60 @@ Status: **ACCEPTED (Design & Roadmap Phase)**. Decision record:
 item below is open. Nothing here runs a live send or a live migration.
 Depends on D-196 (approved stage, live/mock dispatch, `fcntl` lock).
 
-**Phase 1 — Schema, migration and server actions**
-- [ ] Add the `social_publish_job_status` enum: `PENDING`, `RUNNING`,
+**Phase 1 — Schema, migration and server actions** — **DONE, 2026-12-13**
+
+Delivered: `social_publish_job_status` enum and `social_publish_jobs` in
+`commerce/src/db/schema/` (the project's schema home; `src/server/db` does not
+exist), migration `drizzle/0011_secret_komodo.sql` generated, repository
+methods in Postgres and memory, three admin actions, and 27 new tests. The
+failure-code names were mapped to the existing action codes: a bad schedule is
+`VALIDATION_ERROR` (with per-field `issues`), a job that cannot be cancelled is
+`ILLEGAL_STATE`.
+
+- [x] Add the `social_publish_job_status` enum: `PENDING`, `RUNNING`,
       `COMPLETED`, `FAILED`, `CANCELLED`, `SKIPPED_OUT_OF_STOCK`.
-  - [ ] Export it from `commerce/src/db/schema/index.ts` with its type alias.
-  - [ ] Reuse the existing `social_channel` enum; add no third value.
-- [ ] Add `commerce/src/db/schema/social-publish-jobs.ts` with the table
+  - [x] Export it from `commerce/src/db/schema/index.ts` with its type alias.
+  - [x] Reuse the existing `social_channel` enum; add no third value.
+- [x] Add `commerce/src/db/schema/social-publish-jobs.ts` with the table
       `social_publish_jobs`.
-  - [ ] Columns exactly as in D-197 §1, including the new `parent_job_id`
+  - [x] Columns exactly as in D-197 §1, including the `parent_job_id`
         self-reference.
-  - [ ] `uniqueIndex` on `idempotency_key`.
-  - [ ] `index` on `(status, scheduled_at)`, on
+  - [x] `uniqueIndex` on `idempotency_key`.
+  - [x] `index` on `(status, scheduled_at)`, on
         `(product_id, channel, scheduled_at)` and on `parent_job_id`.
-  - [ ] `check` on `current_iteration between 1 and repeat_count`.
-  - [ ] `check` on `(repeat_count = 1) = (interval_hours is null)`.
-  - [ ] `check` on `interval_hours between 1 and 720` when present.
-  - [ ] `check` on `repeat_count between 1 and 30`.
-  - [ ] `check` on `status <> 'FAILED' or last_error is not null`.
-- [ ] Write the `idempotency_key` builder (job id + iteration + ISO-8601 UTC
-      second-precision time) as one pure helper with unit tests.
-- [ ] Generate the Drizzle migration (number assigned at generation; do NOT
+  - [x] `check` on `current_iteration between 1 and repeat_count`.
+  - [x] `check` on `(repeat_count = 1) = (interval_hours is null)`.
+  - [x] `check` on `interval_hours between 1 and 720` when present.
+  - [x] `check` on `repeat_count between 1 and 30`.
+  - [x] `check` on `status <> 'FAILED' or last_error is not null`.
+- [x] Write the `idempotency_key` builder (job id + iteration + ISO-8601 UTC
+      second-precision time) as one pure helper with unit tests
+      (`src/lib/social-schedule.ts`).
+- [x] Generate the Drizzle migration (number assigned at generation; do NOT
       run `db:migrate` against a live database in this phase).
-  - [ ] `npm run db:check` passes.
-- [ ] Repository contract additions: `createSocialPublishJob`,
-      `listSocialPublishJobs`, `cancelSocialPublishJob`.
-  - [ ] Implement in `repository.ts` (Postgres).
-  - [ ] Implement in `repository-memory.ts` with the same semantics.
-  - [ ] `cancelSocialPublishJob` is a conditional update on
+  - [x] `npm run db:check` passes.
+- [x] Repository contract additions: `createSocialPublishJob`,
+      `listPendingSocialPublishJobs`, `cancelSocialPublishJob`.
+  - [x] Implement in `repository.ts` (Postgres).
+  - [x] Implement in `repository-memory.ts` with the same semantics.
+  - [x] `cancelSocialPublishJob` is a conditional update on
         `status = 'PENDING'` and returns whether it changed a row.
-- [ ] Server actions in `commerce/src/server/actions/social-publish.ts`.
-  - [ ] `scheduleSocialPublication(productId, input)`.
-  - [ ] `cancelSocialPublication(jobId)`.
-  - [ ] `listSocialPublishJobs(productId, channel)`.
-  - [ ] Each action requires the admin session.
-  - [ ] Typed failures: `INVALID_SCHEDULE`, `NOT_FOUND`, `NOT_CANCELLABLE`,
-        `VALIDATION_ERROR`.
-- [ ] Validation rules with tests.
-  - [ ] A past `scheduled_at` is refused.
-  - [ ] `repeat_count` outside `1..30` is refused.
-  - [ ] `repeat_count > 1` with no interval is refused.
-  - [ ] `interval_hours` outside `1..720` is refused.
-  - [ ] Non-UUID product or job id is refused.
-- [ ] Cancel race test: a cancel that arrives after the worker claims the row
-      reports `NOT_CANCELLABLE` and does not overwrite the send.
+- [x] Server actions in `commerce/src/server/actions/social-schedule.ts`.
+  - [x] `scheduleSocialPublicationAction(productId, input)`.
+  - [x] `cancelSocialPublicationAction(jobId)`.
+  - [x] `listPendingSocialPublicationsAction(productId)`.
+  - [x] Each action requires the admin session.
+  - [x] Typed failures: `VALIDATION_ERROR`, `NOT_FOUND`, `ILLEGAL_STATE`.
+- [x] Validation rules with tests.
+  - [x] A past `scheduled_at` is refused.
+  - [x] `repeat_count` outside `1..30` is refused.
+  - [x] `repeat_count > 1` with no interval is refused.
+  - [x] `interval_hours` outside `1..720` is refused.
+  - [x] Non-UUID product or job id is refused.
+- [x] Cancel race test: a cancel that arrives after the worker claims the row
+      reports `ILLEGAL_STATE` and does not overwrite the send.
+- [x] Phase 1 gate: `tsc --noEmit` exit 0, `drizzle-kit check` exit 0, full
+      suite 751 pass, 0 fail.
 
 **Phase 2 — Dispatcher worker, recurrence and guards**
 - [ ] Add `commerce/scripts/dispatch-social-jobs.mjs` following the existing

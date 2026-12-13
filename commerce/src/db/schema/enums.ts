@@ -73,9 +73,57 @@ export const notificationStatus = commerce.enum('notification_status', [
   'FAILED',
 ]);
 
+/**
+ * B7 social publishing — the channel a queued post is formatted for.
+ *
+ * A closed set of two, on purpose: Instagram and Telegram are the two formats
+ * the local copy engine already renders (`instagram_caption`,
+ * `telegram_announcement`). A third channel is a migration, not a free-text
+ * column that quietly accumulates values nothing can format.
+ */
+export const socialChannel = commerce.enum('social_channel', ['INSTAGRAM', 'TELEGRAM']);
+
+/**
+ * B7 social publishing — the local outbox lifecycle.
+ *
+ *   - `DRAFT`     — written but not marked ready to go;
+ *   - `QUEUED`    — ready for a publisher that does not exist yet;
+ *   - `SENT_MOCK` — the local mock publisher marked it delivered. NO real
+ *                   network call happened; the name is the warning.
+ */
+export const socialPostStatus = commerce.enum('social_post_status', [
+  'DRAFT',
+  'QUEUED',
+  'SENT_MOCK',
+]);
+
+/**
+ * D-197 — one scheduled social publication attempt.
+ *
+ * The set is the D-197 lifecycle, nothing more:
+ *
+ *   - `PENDING`              — due at `scheduled_at`, not claimed yet;
+ *   - `RUNNING`              — claimed by the dispatcher under a short lease;
+ *   - `COMPLETED`            — the dispatch returned a durable receipt;
+ *   - `FAILED`               — terminal, with `last_error` explaining why;
+ *   - `CANCELLED`            — the merchant cancelled it before a claim;
+ *   - `SKIPPED_OUT_OF_STOCK` — the inventory guard refused; nothing was sent.
+ */
+export const socialPublishJobStatus = commerce.enum('social_publish_job_status', [
+  'PENDING',
+  'RUNNING',
+  'COMPLETED',
+  'FAILED',
+  'CANCELLED',
+  'SKIPPED_OUT_OF_STOCK',
+]);
+
 export type ProductStatus = (typeof productStatus.enumValues)[number];
 export type OrderStatus = (typeof orderStatus.enumValues)[number];
 export type DiscountType = (typeof discountType.enumValues)[number];
 export type OrderStatusSource = (typeof orderStatusSource.enumValues)[number];
 export type NotificationChannel = (typeof notificationChannel.enumValues)[number];
 export type NotificationStatus = (typeof notificationStatus.enumValues)[number];
+export type SocialChannel = (typeof socialChannel.enumValues)[number];
+export type SocialPostStatus = (typeof socialPostStatus.enumValues)[number];
+export type SocialPublishJobStatus = (typeof socialPublishJobStatus.enumValues)[number];

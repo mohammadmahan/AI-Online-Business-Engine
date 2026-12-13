@@ -71,6 +71,20 @@
       "when": 1796981527387,
       "tag": "0009_brief_electro",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797068925089,
+      "tag": "0010_charming_synch",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797173505138,
+      "tag": "0011_secret_komodo",
+      "breakpoints": true
     }
   ]
 }

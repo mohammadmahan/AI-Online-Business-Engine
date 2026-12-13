@@ -10,6 +10,11 @@ import {
   orderReference,
 } from '@/lib/notification-rules';
 import { stockLevelFor } from '@/lib/inventory-rules';
+import type { SocialPostRecord, SocialPostStatus } from '@/lib/social-copy';
+import type {
+  SocialPublishJobRecord,
+  SocialPublishJobStatus,
+} from '@/lib/social-schedule';
 import {
   estimateParcel,
   quoteShipping,
@@ -345,6 +350,33 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
   const NOTIFICATION_EPOCH = new Date('2026-05-01T00:00:00.000Z');
   let notificationCursor = 0;
 
+  /**
+   * B7 social publishing — the local outbox.
+   *
+   * The double models the ONE storage rule the table adds: `(product_id,
+   * channel)` is unique, so queueing the same product again UPDATES its two
+   * rows and clears an earlier mock delivery. Nothing here sends anything.
+   */
+  const socialPostOutboxTable: SocialPostRecord[] = [];
+  const SOCIAL_POST_EPOCH = new Date('2026-06-01T00:00:00.000Z');
+  let socialPostCursor = 0;
+
+  function nextSocialPostTime(): Date {
+    socialPostCursor += 1;
+    return new Date(SOCIAL_POST_EPOCH.getTime() + socialPostCursor * 60_000);
+  }
+
+  /**
+   * D-197 — the scheduled publication queue.
+   *
+   * The double models the TWO rules the real table adds that a caller could
+   * otherwise get wrong: `idempotency_key` is unique (one chain step, one row),
+   * and a cancel is a conditional update that only moves a `PENDING` row. No
+   * clock is faked here: a job keeps exactly the `scheduledAt` it was given, so
+   * a test can assert the stored instant without guessing.
+   */
+  const socialPublishJobsTable: SocialPublishJobRecord[] = [];
+
   function enqueueOrderNotifications(
     orderId: string,
     intents: OrderNotificationIntent[],
@@ -602,6 +634,107 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       product.descriptionRaw = input.descriptionRaw;
       product.descriptionHtml = input.descriptionHtml;
       product.metaDescription = input.metaDescription;
+      return true;
+    },
+
+    async queueSocialPosts(productId, posts) {
+      const rows: SocialPostRecord[] = [];
+      for (const post of posts) {
+        const at = nextSocialPostTime();
+        const existing = socialPostOutboxTable.find(
+          (row) => row.productId === productId && row.channel === post.channel,
+        );
+        if (existing === undefined) {
+          const row: SocialPostRecord = {
+            id: nextId(),
+            productId,
+            channel: post.channel,
+            status: 'QUEUED',
+            content: post.content,
+            payload: { ...post.payload },
+            createdAt: at,
+            updatedAt: at,
+            sentAt: null,
+          };
+          socialPostOutboxTable.push(row);
+          rows.push(row);
+          continue;
+        }
+        existing.content = post.content;
+        existing.payload = { ...post.payload };
+        existing.status = 'QUEUED';
+        existing.updatedAt = at;
+        // A fresh queue entry invalidates an earlier mock delivery.
+        existing.sentAt = null;
+        rows.push(existing);
+      }
+      return rows;
+    },
+
+    async markSocialPostSentMock(id, now = new Date()) {
+      const row = socialPostOutboxTable.find((entry) => entry.id === id);
+      if (row === undefined) {
+        return false;
+      }
+      const status: SocialPostStatus = 'SENT_MOCK';
+      row.status = status;
+      row.sentAt = now;
+      row.updatedAt = now;
+      return true;
+    },
+
+    async listSocialPosts(productId) {
+      return socialPostOutboxTable
+        .filter((row) => row.productId === productId)
+        .sort(
+          (left, right) =>
+            left.createdAt.getTime() - right.createdAt.getTime() ||
+            left.channel.localeCompare(right.channel),
+        );
+    },
+
+    async createSocialPublishJob(input) {
+      if (socialPublishJobsTable.some((row) => row.idempotencyKey === input.idempotencyKey)) {
+        throw new Error('social publish job idempotency key already exists');
+      }
+      const at = new Date();
+      const status: SocialPublishJobStatus = 'PENDING';
+      const row: SocialPublishJobRecord = {
+        id: input.id,
+        parentJobId: input.parentJobId ?? null,
+        productId: input.productId,
+        channel: input.channel,
+        scheduledAt: new Date(input.scheduledAt.getTime()),
+        status,
+        repeatCount: input.repeatCount,
+        currentIteration: input.currentIteration ?? 1,
+        intervalHours: input.intervalHours,
+        idempotencyKey: input.idempotencyKey,
+        lastError: null,
+        createdAt: at,
+        updatedAt: at,
+      };
+      socialPublishJobsTable.push(row);
+      return row;
+    },
+
+    async listPendingSocialPublishJobs(productId) {
+      return socialPublishJobsTable
+        .filter((row) => row.productId === productId && row.status === 'PENDING')
+        .sort(
+          (left, right) =>
+            left.scheduledAt.getTime() - right.scheduledAt.getTime() ||
+            left.createdAt.getTime() - right.createdAt.getTime(),
+        );
+    },
+
+    async cancelSocialPublishJob(id) {
+      const row = socialPublishJobsTable.find((entry) => entry.id === id);
+      if (row === undefined || row.status !== 'PENDING') {
+        return false;
+      }
+      row.status = 'CANCELLED';
+      row.updatedAt = new Date();
       return true;
     },
 

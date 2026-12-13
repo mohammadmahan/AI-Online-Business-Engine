@@ -11,6 +11,9 @@ export {
   orderStatusSource,
   notificationChannel,
   notificationStatus,
+  socialChannel,
+  socialPostStatus,
+  socialPublishJobStatus,
 } from './enums';
 export type {
   ProductStatus,
@@ -19,10 +22,15 @@ export type {
   OrderStatusSource,
   NotificationChannel,
   NotificationStatus,
+  SocialChannel,
+  SocialPostStatus,
+  SocialPublishJobStatus,
 } from './enums';
 export { categories, products, productVariants, productImages } from './catalog';
 export { customers, orders, orderItems, orderStatusHistory } from './ordering';
 export { notificationOutbox } from './notifications';
+export { socialPostOutbox } from './social';
+export { socialPublishJobs } from './social-publish-jobs';
 export { coupons } from './promotions';
 export {
   categoriesRelations,
