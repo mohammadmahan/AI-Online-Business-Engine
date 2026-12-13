@@ -12,6 +12,7 @@ import {
 import { stockLevelFor } from '@/lib/inventory-rules';
 import type { SocialPostRecord, SocialPostStatus } from '@/lib/social-copy';
 import type {
+  SocialJobFinish,
   SocialPublishJobRecord,
   SocialPublishJobStatus,
 } from '@/lib/social-schedule';
@@ -728,6 +729,10 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         );
     },
 
+    async getSocialPublishJob(id) {
+      return socialPublishJobsTable.find((entry) => entry.id === id) ?? null;
+    },
+
     async cancelSocialPublishJob(id) {
       const row = socialPublishJobsTable.find((entry) => entry.id === id);
       if (row === undefined || row.status !== 'PENDING') {
@@ -735,6 +740,78 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       }
       row.status = 'CANCELLED';
       row.updatedAt = new Date();
+      return true;
+    },
+
+    async productHasStock(productId) {
+      return variantsTable.some(
+        (variant) =>
+          variant.productId === productId &&
+          variant.isActive &&
+          variant.stockQuantity > 0,
+      );
+    },
+
+    async claimDueSocialPublishJobs(limit, now) {
+      const due = socialPublishJobsTable
+        .filter((row) => row.status === 'PENDING' && row.scheduledAt.getTime() <= now.getTime())
+        .sort(
+          (left, right) =>
+            left.scheduledAt.getTime() - right.scheduledAt.getTime() ||
+            left.createdAt.getTime() - right.createdAt.getTime(),
+        )
+        .slice(0, Math.max(0, limit));
+      for (const row of due) {
+        row.status = 'RUNNING';
+        row.updatedAt = now;
+      }
+      return due;
+    },
+
+    async reclaimStaleSocialPublishJobs(leaseMs, now) {
+      const cutoff = now.getTime() - leaseMs;
+      const stale = socialPublishJobsTable.filter(
+        (row) => row.status === 'RUNNING' && row.updatedAt.getTime() < cutoff,
+      );
+      for (const row of stale) {
+        row.status = 'FAILED';
+        row.lastError = 'lease expired; no receipt';
+        row.updatedAt = now;
+      }
+      return stale;
+    },
+
+    async finishSocialPublishJob(jobId, finish: SocialJobFinish) {
+      const row = socialPublishJobsTable.find((entry) => entry.id === jobId);
+      if (row === undefined || row.status !== 'RUNNING') {
+        return false;
+      }
+      row.status = finish.status;
+      row.lastError = finish.error ?? null;
+      row.updatedAt = new Date();
+      if (finish.status === 'COMPLETED' && finish.next != null) {
+        const next = finish.next;
+        if (socialPublishJobsTable.some((entry) => entry.idempotencyKey === next.idempotencyKey)) {
+          throw new Error('social publish job idempotency key already exists');
+        }
+        const at = new Date();
+        const status: SocialPublishJobStatus = 'PENDING';
+        socialPublishJobsTable.push({
+          id: next.id,
+          parentJobId: next.parentJobId ?? null,
+          productId: next.productId,
+          channel: next.channel,
+          scheduledAt: new Date(next.scheduledAt.getTime()),
+          status,
+          repeatCount: next.repeatCount,
+          currentIteration: next.currentIteration ?? 1,
+          intervalHours: next.intervalHours,
+          idempotencyKey: next.idempotencyKey,
+          lastError: null,
+          createdAt: at,
+          updatedAt: at,
+        });
+      }
       return true;
     },
 

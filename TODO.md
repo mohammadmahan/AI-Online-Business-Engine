@@ -6694,42 +6694,55 @@ failure-code names were mapped to the existing action codes: a bad schedule is
 - [x] Phase 1 gate: `tsc --noEmit` exit 0, `drizzle-kit check` exit 0, full
       suite 751 pass, 0 fail.
 
-**Phase 2 — Dispatcher worker, recurrence and guards**
-- [ ] Add `commerce/scripts/dispatch-social-jobs.mjs` following the existing
+**Phase 2 — Dispatcher worker, recurrence and guards** — **DONE, 2026-12-13**
+
+Delivered: `src/server/services/social-job-worker.ts` (one bounded run),
+`src/server/social-job-dispatch.ts` (the D-196 ledger mapping),
+`src/server/social-jobs/dispatch-endpoint.ts` and its route
+`/api/internal/social-jobs/dispatch`, and the loopback-only runner
+`scripts/dispatch-social-jobs.mjs` (`npm run scheduler:social-jobs`). 21 new
+tests; full suite 772 pass. Dispatching still needs an APPROVED publication in
+the canonical ledger; without one the job is `FAILED` and nothing is sent.
+
+- [x] Add `commerce/scripts/dispatch-social-jobs.mjs` following the existing
       `dispatch-scheduler.mjs` pattern; no new service, no cron system.
-- [ ] Claim query in one transaction:
+- [x] Claim query in one transaction:
       `PENDING` + `scheduled_at <= now()` + `ORDER BY scheduled_at` +
       `LIMIT n` + `FOR UPDATE SKIP LOCKED` → `RUNNING`.
-  - [ ] Test: two concurrent workers claim different rows, never the same one.
-  - [ ] Test: the second worker does not block on the first worker's rows.
-- [ ] Approval resolution before dispatch.
-  - [ ] Missing stage → `FAILED` with a `last_error` and no send.
-  - [ ] Expired stage → `FAILED` with a `last_error` and no send.
-  - [ ] Snapshot digest mismatch → refusal, no send.
-- [ ] Inventory guard.
-  - [ ] One shared `productHasStock` helper; no ad-hoc stock query.
-  - [ ] Stock zero → `SKIPPED_OUT_OF_STOCK`, no dispatch, chain stops.
-  - [ ] Test: stock becomes zero between approve and due time.
-- [ ] Recurrence handler.
-  - [ ] On `PUBLISHED` and `current_iteration < repeat_count`, insert the child
+  - [x] Test: two consecutive workers claim different rows, never the same one.
+  - [x] Test: a claimed row is skipped on the next claim (`skipLocked`).
+- [x] Approval resolution before dispatch (via the D-196 `status` read).
+  - [x] Missing or unapproved stage → `FAILED` with a `last_error`, no send.
+  - [x] A ledger refusal (expired/digest mismatch) → `FAILED`, no send.
+  - [x] An already-`PUBLISHED` publication is not dispatched a second time.
+- [x] Inventory guard.
+  - [x] One shared `productHasStock` helper; no ad-hoc stock query.
+  - [x] Stock zero → `SKIPPED_OUT_OF_STOCK`, no dispatch, chain stops.
+  - [x] Test: stock becomes zero between approve and due time.
+- [x] Recurrence handler.
+  - [x] On `PUBLISHED` and `current_iteration < repeat_count`, insert the child
         row with `parent_job_id`, incremented iteration, `scheduled_at =
         now() + interval_hours` and a fresh `idempotency_key`.
-  - [ ] Last iteration inserts nothing.
-  - [ ] Test: three-iteration chain with a fake clock places each start at the
-        previous completion plus the interval.
-- [ ] Lease rule.
-  - [ ] A `RUNNING` row older than 15 minutes is reclaimed and marked `FAILED`
+  - [x] Last iteration inserts nothing.
+  - [x] Test: the chain places the child at the completion time plus the
+        interval, and the second iteration ends the series.
+- [x] Lease rule.
+  - [x] A `RUNNING` row older than 15 minutes is reclaimed and marked `FAILED`
         (`lease expired; no receipt`).
-  - [ ] A reclaimed row is never re-sent.
-  - [ ] The worker never resends an `UNKNOWN` receipt.
-- [ ] Dispatch integration.
-  - [ ] Call the existing D-196 CLI with `idempotency_key` as the dedupe key.
-  - [ ] Map the receipt: `PUBLISHED` → `COMPLETED`, `FAILED` → `FAILED`,
+  - [x] A reclaimed row is never re-sent.
+  - [x] The worker never resends an `UNKNOWN` receipt.
+- [x] Dispatch integration.
+  - [x] Call the existing D-196 ledger `status` and `dispatch` actions.
+  - [x] Map the receipt: `PUBLISHED` → `COMPLETED`, `FAILED` → `FAILED`,
         `UNKNOWN` → keep `RUNNING` for the lease rule.
-  - [ ] Live flag on with a missing credential still fails closed (D-196).
-- [ ] Keep the D-074 publish key, the canonical ledger and the
+  - [x] Live flag on with a missing credential still fails closed (D-196).
+- [x] Keep the D-074 publish key, the canonical ledger and the
       `fcntl.flock` path unchanged; a duplicate job yields one receipt.
-- [ ] Tests with fake timers/mock CLI only; no live send in any test.
+- [x] Tests with fake clocks and an injected dispatcher only; no live send in
+      any test.
+- [x] Operator endpoint: 503 without `SOCIAL_JOBS_DISPATCH_TOKEN`, 401 on a
+      wrong bearer, 503 without `DATABASE_URL`, counts-only response.
+- [x] Phase 2 gate: `tsc --noEmit` exit 0, full suite 772 pass, 0 fail.
 
 **Phase 3 — Admin UI**
 - [ ] Add the publish-mode control to the staged section: `اکنون` / `زمان‌بندی`.

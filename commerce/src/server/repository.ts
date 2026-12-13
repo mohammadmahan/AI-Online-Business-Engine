@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, lt, lte, ne, or, sql } from 'drizzle-orm';
 
 import type {
   CartAvailabilityLine,
@@ -22,6 +22,7 @@ import type {
 } from '@/lib/social-copy';
 import type {
   NewSocialPublishJob,
+  SocialJobFinish,
   SocialPublishJobRecord,
   SocialPublishJobStatus,
 } from '@/lib/social-schedule';
@@ -744,6 +745,9 @@ export interface CommerceRepository {
   /** The product's `PENDING` jobs, earliest first. Never `RUNNING` or history. */
   listPendingSocialPublishJobs(productId: string): Promise<SocialPublishJobRecord[]>;
 
+  /** One job by id, or `null`. Used by the worker tests and the queue view. */
+  getSocialPublishJob(id: string): Promise<SocialPublishJobRecord | null>;
+
   /**
    * Cancels one job ONLY while it is still `PENDING`.
    *
@@ -752,6 +756,43 @@ export interface CommerceRepository {
    * the row was unknown, already cancelled, or already claimed.
    */
   cancelSocialPublishJob(id: string): Promise<boolean>;
+
+  /**
+   * D-197 §2.1 — the inventory guard, as ONE read.
+   *
+   * In stock means the product has at least one ACTIVE variant with a positive
+   * quantity, the same rule the storefront uses to show "IN". An unknown
+   * product, or every variant at zero, is `false`.
+   */
+  productHasStock(productId: string): Promise<boolean>;
+
+  /**
+   * D-197 §2 — claim up to `limit` due jobs for this worker.
+   *
+   * `PENDING` with `scheduled_at <= now` becomes `RUNNING` under a lock that
+   * skips rows another worker holds, so two workers never claim the same row
+   * and never wait on each other. `updated_at` is the lease stamp.
+   */
+  claimDueSocialPublishJobs(limit: number, now: Date): Promise<SocialPublishJobRecord[]>;
+
+  /**
+   * D-197 §2 — reclaim rows stuck in `RUNNING` past the lease.
+   *
+   * They become `FAILED` with a fixed reason and are NEVER re-sent: a run with
+   * no receipt may already have reached the channel, so a retry would duplicate
+   * the post.
+   */
+  reclaimStaleSocialPublishJobs(leaseMs: number, now: Date): Promise<SocialPublishJobRecord[]>;
+
+  /**
+   * Finish ONE claimed job, atomically.
+   *
+   * The update is conditional on `status = 'RUNNING'`, so exactly one caller can
+   * move a row out of `RUNNING`; the recurrence child (if any) is inserted in
+   * the same transaction as the completion. `false` means the row was not
+   * `RUNNING` (already finished, or never claimed) and nothing was written.
+   */
+  finishSocialPublishJob(jobId: string, finish: SocialJobFinish): Promise<boolean>;
 
   /**
    * §2.1 — writes the product row and its gallery in ONE transaction.
@@ -1083,6 +1124,23 @@ const SOCIAL_PUBLISH_JOB_COLUMNS = {
   updatedAt: socialPublishJobs.updatedAt,
 } as const;
 
+/** One insert shape for both the first iteration and every child. */
+function socialPublishJobValues(input: NewSocialPublishJob, now: Date) {
+  return {
+    id: input.id,
+    parentJobId: input.parentJobId ?? null,
+    productId: input.productId,
+    channel: input.channel,
+    scheduledAt: input.scheduledAt,
+    status: 'PENDING' as const,
+    repeatCount: input.repeatCount,
+    currentIteration: input.currentIteration ?? 1,
+    intervalHours: input.intervalHours,
+    idempotencyKey: input.idempotencyKey,
+    updatedAt: now,
+  };
+}
+
 function toSocialPublishJobRecord(row: {
   id: string;
   parentJobId: string | null;
@@ -1406,19 +1464,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
       const now = new Date();
       const [row] = await db
         .insert(socialPublishJobs)
-        .values({
-          id: input.id,
-          parentJobId: input.parentJobId ?? null,
-          productId: input.productId,
-          channel: input.channel,
-          scheduledAt: input.scheduledAt,
-          status: 'PENDING' as const,
-          repeatCount: input.repeatCount,
-          currentIteration: input.currentIteration ?? 1,
-          intervalHours: input.intervalHours,
-          idempotencyKey: input.idempotencyKey,
-          updatedAt: now,
-        })
+        .values(socialPublishJobValues(input, now))
         .returning(SOCIAL_PUBLISH_JOB_COLUMNS);
       if (row === undefined) {
         throw new Error('social publish job insert returned no row');
@@ -1440,6 +1486,15 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
       return rows.map(toSocialPublishJobRecord);
     },
 
+    async getSocialPublishJob(id) {
+      const [row] = await db
+        .select(SOCIAL_PUBLISH_JOB_COLUMNS)
+        .from(socialPublishJobs)
+        .where(eq(socialPublishJobs.id, id))
+        .limit(1);
+      return row === undefined ? null : toSocialPublishJobRecord(row);
+    },
+
     async cancelSocialPublishJob(id) {
       const rows = await db
         .update(socialPublishJobs)
@@ -1449,6 +1504,101 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         )
         .returning({ id: socialPublishJobs.id });
       return rows.length === 1;
+    },
+
+    async productHasStock(productId) {
+      const rows = await db
+        .select({ id: productVariants.id })
+        .from(productVariants)
+        .where(
+          and(
+            eq(productVariants.productId, productId),
+            eq(productVariants.isActive, true),
+            gt(productVariants.stockQuantity, 0),
+          ),
+        )
+        .limit(1);
+      return rows.length > 0;
+    },
+
+    async claimDueSocialPublishJobs(limit, now) {
+      return db.transaction(async (tx) => {
+        // The lock lives on the SELECT, so the rows are held while this
+        // transaction moves them to RUNNING. `skipLocked` is the optimistic
+        // lock: a concurrent worker skips these rows instead of waiting.
+        const due = await tx
+          .select({ id: socialPublishJobs.id })
+          .from(socialPublishJobs)
+          .where(
+            and(
+              eq(socialPublishJobs.status, 'PENDING'),
+              lte(socialPublishJobs.scheduledAt, now),
+            ),
+          )
+          .orderBy(asc(socialPublishJobs.scheduledAt), asc(socialPublishJobs.createdAt))
+          .limit(limit)
+          .for('update', { skipLocked: true });
+        if (due.length === 0) {
+          return [];
+        }
+        const rows = await tx
+          .update(socialPublishJobs)
+          .set({ status: 'RUNNING', updatedAt: now })
+          .where(
+            inArray(
+              socialPublishJobs.id,
+              due.map((row) => row.id),
+            ),
+          )
+          .returning(SOCIAL_PUBLISH_JOB_COLUMNS);
+        return rows.map(toSocialPublishJobRecord);
+      });
+    },
+
+    async reclaimStaleSocialPublishJobs(leaseMs, now) {
+      const cutoff = new Date(now.getTime() - leaseMs);
+      const rows = await db
+        .update(socialPublishJobs)
+        .set({
+          status: 'FAILED',
+          lastError: 'lease expired; no receipt',
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(socialPublishJobs.status, 'RUNNING'),
+            lt(socialPublishJobs.updatedAt, cutoff),
+          ),
+        )
+        .returning(SOCIAL_PUBLISH_JOB_COLUMNS);
+      return rows.map(toSocialPublishJobRecord);
+    },
+
+    async finishSocialPublishJob(jobId, finish) {
+      const now = new Date();
+      return db.transaction(async (tx) => {
+        const rows = await tx
+          .update(socialPublishJobs)
+          .set({
+            status: finish.status,
+            lastError: finish.error ?? null,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(socialPublishJobs.id, jobId),
+              eq(socialPublishJobs.status, 'RUNNING'),
+            ),
+          )
+          .returning({ id: socialPublishJobs.id });
+        if (rows.length === 0) {
+          return false;
+        }
+        if (finish.status === 'COMPLETED' && finish.next != null) {
+          await tx.insert(socialPublishJobs).values(socialPublishJobValues(finish.next, now));
+        }
+        return true;
+      });
     },
 
     async updateProductDetails(productId, input) {

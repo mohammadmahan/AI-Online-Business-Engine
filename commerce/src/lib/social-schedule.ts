@@ -215,6 +215,80 @@ export function validateSocialSchedule(
   };
 }
 
+/** D-197 §2 — a `RUNNING` row older than this is reclaimed, never re-sent. */
+export const SOCIAL_PUBLISH_JOB_LEASE_MS = 15 * 60_000;
+
+/** `last_error` is a merchant-facing diagnostic, not a log sink. */
+export const SOCIAL_JOB_ERROR_MAX_CHARS = 500;
+
+/** What the worker writes when one claimed job finishes. */
+export type SocialJobFinishStatus = 'COMPLETED' | 'FAILED' | 'SKIPPED_OUT_OF_STOCK';
+
+export interface SocialJobFinish {
+  status: SocialJobFinishStatus;
+  /** Required by the database check when `status` is `FAILED`. */
+  error?: string | null;
+  /** Inserted in the SAME transaction as the completion (D-197 §2.2). */
+  next?: NewSocialPublishJob | null;
+}
+
+/**
+ * The next iteration of a chain, or `null` when the chain is finished.
+ *
+ * `scheduled_at` is measured from the moment of COMPLETION, not the planned
+ * time, so a late run cannot collapse two iterations into the same minute
+ * (D-197 §2.2). The child id is supplied by the caller so its idempotency key
+ * can be built before the insert.
+ */
+export function buildNextIterationJob(
+  job: Pick<
+    SocialPublishJobRecord,
+    'id' | 'productId' | 'channel' | 'repeatCount' | 'currentIteration' | 'intervalHours'
+  >,
+  nextJobId: string,
+  now: Date,
+): NewSocialPublishJob | null {
+  if (job.intervalHours === null || job.currentIteration >= job.repeatCount) {
+    return null;
+  }
+  const scheduledAt = new Date(now.getTime() + job.intervalHours * 3_600_000);
+  const iteration = job.currentIteration + 1;
+  return {
+    id: nextJobId,
+    parentJobId: job.id,
+    productId: job.productId,
+    channel: job.channel,
+    scheduledAt,
+    repeatCount: job.repeatCount,
+    currentIteration: iteration,
+    intervalHours: job.intervalHours,
+    idempotencyKey: buildIdempotencyKey(nextJobId, iteration, scheduledAt),
+  };
+}
+
+/**
+ * A short, safe `last_error` value.
+ *
+ * Whitespace is collapsed and the text is capped. A credential is never passed
+ * here by design (the dispatcher reports codes and names only), but the cap also
+ * keeps a driver message from filling the column with a dumped response.
+ */
+export function sanitizeJobError(error: unknown): string {
+  const text =
+    error instanceof Error
+      ? error.message
+      : typeof error === 'string'
+        ? error
+        : 'unexpected dispatch failure';
+  const collapsed = text.replace(/\s+/g, ' ').trim();
+  if (collapsed === '') {
+    return 'unexpected dispatch failure';
+  }
+  return collapsed.length > SOCIAL_JOB_ERROR_MAX_CHARS
+    ? `${collapsed.slice(0, SOCIAL_JOB_ERROR_MAX_CHARS)}…`
+    : collapsed;
+}
+
 /** True when a job can still be cancelled: a claim has not happened. */
 export function isCancellableJob(job: Pick<SocialPublishJobRecord, 'status'>): boolean {
   return job.status === 'PENDING';

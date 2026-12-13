@@ -1,0 +1,175 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  buildNextIterationJob,
+  sanitizeJobError,
+  SOCIAL_PUBLISH_JOB_LEASE_MS,
+  type SocialPublishJobRecord,
+} from '@/lib/social-schedule';
+
+import type { CommerceRepository } from '../repository';
+
+/**
+ * D-197 Phase 2 — the scheduler worker.
+ *
+ * One call drains ONE bounded batch of due jobs. It does not loop forever, open
+ * a socket or keep state: a supervisor (the runner script, cron, or a test)
+ * decides when to call it, which keeps "a post was sent" a fact about a
+ * completed call rather than about a process staying alive.
+ *
+ * The order inside one run is deliberate:
+ *
+ *  1. RECLAIM stale `RUNNING` rows FIRST, so a crashed run is classified before
+ *     this run claims anything new;
+ *  2. CLAIM due rows atomically (repository-level, `FOR UPDATE SKIP LOCKED` in
+ *     Postgres), so two workers never share a job;
+ *  3. STOCK GUARD, then DISPATCH, then finish the row and chain the next
+ *     iteration in the same repository call.
+ *
+ * Nothing here imports a provider, a credential or a network client. The send
+ * itself is a function the caller supplies (`SocialJobDispatcher`), so the
+ * engine is fully testable offline and the live adapters stay where D-196 put
+ * them: behind flags in the local bridge.
+ */
+
+/** Rows per run. Bounded so one call stays inside an HTTP timeout. */
+export const SOCIAL_JOB_BATCH_LIMIT = 25;
+
+export type SocialJobDispatchStatus = 'PUBLISHED' | 'FAILED' | 'UNKNOWN';
+
+export interface SocialJobDispatchResult {
+  status: SocialJobDispatchStatus;
+  /** A short reason for `FAILED`; never a token or a raw response body. */
+  error?: string;
+}
+
+/**
+ * The one seam between the queue and the existing publishers.
+ *
+ * The job carries the product and channel and its own `idempotencyKey`; the
+ * implementation resolves the approved D-196 stage and dispatches it.
+ */
+export type SocialJobDispatcher = (job: SocialPublishJobRecord) => Promise<SocialJobDispatchResult>;
+
+export interface RunDueSocialJobsOptions {
+  dispatch: SocialJobDispatcher;
+  /** Injected clock, so a lease test needs no sleeping. */
+  now?: Date;
+  limit?: number;
+  leaseMs?: number;
+  /** Injected child id, so a chain test can assert the idempotency key. */
+  newJobId?: () => string;
+}
+
+export interface SocialJobRunReport {
+  /** Stale `RUNNING` rows this run classified as `FAILED`. */
+  reclaimed: number;
+  claimed: number;
+  completed: number;
+  failed: number;
+  skipped: number;
+  /** Child rows inserted for the next iteration. */
+  chained: number;
+  /** Dispatches with no receipt; the row stays `RUNNING` for the lease rule. */
+  unknown: number;
+  /** Rows a concurrent finisher moved first; nothing was written twice. */
+  lost: number;
+}
+
+const EMPTY_REPORT: SocialJobRunReport = {
+  reclaimed: 0,
+  claimed: 0,
+  completed: 0,
+  failed: 0,
+  skipped: 0,
+  chained: 0,
+  unknown: 0,
+  lost: 0,
+};
+
+export async function runDueSocialJobs(
+  repository: CommerceRepository,
+  options: RunDueSocialJobsOptions,
+): Promise<SocialJobRunReport> {
+  const now = options.now ?? new Date();
+  const limit = options.limit ?? SOCIAL_JOB_BATCH_LIMIT;
+  const leaseMs = options.leaseMs ?? SOCIAL_PUBLISH_JOB_LEASE_MS;
+  const newJobId = options.newJobId ?? (() => randomUUID());
+  const report: SocialJobRunReport = { ...EMPTY_REPORT };
+
+  const reclaimed = await repository.reclaimStaleSocialPublishJobs(leaseMs, now);
+  report.reclaimed = reclaimed.length;
+
+  const claimed = await repository.claimDueSocialPublishJobs(limit, now);
+  report.claimed = claimed.length;
+
+  for (const job of claimed) {
+    // §2.1 — the inventory guard runs BEFORE anything is dispatched. A read
+    // failure is a failure, never a silent "in stock".
+    let hasStock: boolean;
+    try {
+      hasStock = await repository.productHasStock(job.productId);
+    } catch (error) {
+      const finished = await repository.finishSocialPublishJob(job.id, {
+        status: 'FAILED',
+        error: sanitizeJobError(error),
+      });
+      report[finished ? 'failed' : 'lost'] += 1;
+      continue;
+    }
+    if (!hasStock) {
+      const finished = await repository.finishSocialPublishJob(job.id, {
+        status: 'SKIPPED_OUT_OF_STOCK',
+        error: 'out of stock',
+      });
+      report[finished ? 'skipped' : 'lost'] += 1;
+      continue;
+    }
+
+    let outcome: SocialJobDispatchResult;
+    try {
+      outcome = await options.dispatch(job);
+    } catch (error) {
+      const finished = await repository.finishSocialPublishJob(job.id, {
+        status: 'FAILED',
+        error: sanitizeJobError(error),
+      });
+      report[finished ? 'failed' : 'lost'] += 1;
+      continue;
+    }
+
+    if (outcome.status === 'UNKNOWN') {
+      // No receipt. The row stays RUNNING and the lease rule resolves it; a
+      // retry here could duplicate a post that may already exist (D-196).
+      report.unknown += 1;
+      continue;
+    }
+
+    if (outcome.status === 'FAILED') {
+      const finished = await repository.finishSocialPublishJob(job.id, {
+        status: 'FAILED',
+        error: sanitizeJobError(outcome.error ?? 'dispatch reported FAILED'),
+      });
+      report[finished ? 'failed' : 'lost'] += 1;
+      continue;
+    }
+
+    // §2.2 — the child is inserted in the SAME call as the completion, so a
+    // completed chain step can never exist without its next iteration.
+    const next = buildNextIterationJob(job, newJobId(), now);
+    const finished = await repository.finishSocialPublishJob(job.id, {
+      status: 'COMPLETED',
+      next,
+    });
+    if (!finished) {
+      report.lost += 1;
+      continue;
+    }
+    report.completed += 1;
+    if (next !== null) {
+      report.chained += 1;
+    }
+  }
+
+  return report;
+}
