@@ -1,15 +1,15 @@
 'use client';
 
 /**
- * B7 local mock publishing (D-195) — the approval surface.
+ * B7 social publishing (D-195/D-196) — the approval surface.
  *
- * It shows the EXACT strings the preview produced, the selected media and the
- * snapshot hash, and it publishes only after an explicit checkbox. Every step
- * is a server action; the text is never sent by this component, only the
- * product id, the image ids and an aspect ratio.
+ * It shows the EXACT strings the preview produced, the selected media, the
+ * snapshot hash and the Telegram buy button, and it publishes only after an
+ * explicit checkbox. Every step is a server action; the text is never sent by
+ * this component, only the product id, the image ids and an aspect ratio.
  *
- * The channel wording is honest: nothing leaves this machine, and a "sent"
- * state is a MOCK delivery.
+ * The browser cannot know whether live sending is enabled, so the wording is
+ * neutral: a publish MAY reach Instagram or Telegram.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -27,6 +27,10 @@ import type {
   SocialStaged,
   SocialStatusReport,
 } from '@/server/social-publish';
+import {
+  SOCIAL_PUBLISH_NOTICES,
+  SocialChannelPreview,
+} from '@/components/admin/social-publish-preview';
 
 const SOCIAL_ASPECT_RATIOS = ['1:1', '4:5', '16:9'] as const;
 
@@ -49,7 +53,7 @@ const CHANNEL_LABELS: Record<'instagram' | 'telegram', string> = {
  * send may have happened and no durable receipt exists, so it is never retried.
  */
 const CHANNEL_STATES: Record<string, { label: string; tone: string; note?: string }> = {
-  PUBLISHED: { label: 'منتشر شد (آزمایشی)', tone: 'text-success' },
+  PUBLISHED: { label: 'منتشر شد', tone: 'text-success' },
   UNKNOWN: {
     label: 'نامشخص',
     tone: 'text-danger',
@@ -159,9 +163,9 @@ export function SocialPublishPanel({
       data-state={dispatch !== null ? 'done' : staged !== null ? 'staged' : 'idle'}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-cp-label font-semibold text-ink">انتشار شبکه‌های اجتماعی (آزمایشی محلی)</h2>
+        <h2 className="text-cp-label font-semibold text-ink">انتشار شبکه‌های اجتماعی</h2>
         <span className="text-cp-caption text-ink-muted">
-          فقط حالت آزمایشی؛ هیچ پیامی به اینستاگرام یا تلگرام نمی‌رود.
+          {SOCIAL_PUBLISH_NOTICES.header}
         </span>
       </div>
 
@@ -233,28 +237,14 @@ export function SocialPublishPanel({
           <p className="cp-code text-cp-caption text-ink-muted">
             شناسهٔ تصویر وضعیت: <span data-snapshot-hash>{staged.hash_prefix}</span>
           </p>
-          {(['instagram', 'telegram'] as const).map((channel) => {
-            const snapshot = staged.snapshot[channel];
-            return (
-              <div
-                key={channel}
-                className="grid gap-1 rounded-[--radius-cp] border border-edge bg-surface-muted p-3"
-              >
-                <span className="text-cp-label font-semibold text-ink">
-                  متن دقیق {CHANNEL_LABELS[channel]}
-                </span>
-                <p
-                  className="whitespace-pre-wrap text-cp-body text-ink"
-                  data-snapshot-text={channel}
-                >
-                  {snapshot.text}
-                </p>
-                <span className="text-cp-caption text-ink-muted" data-snapshot-meta={channel}>
-                  {snapshot.chars} نویسه · زمان: {snapshot.scheduled_slot}
-                </span>
-              </div>
-            );
-          })}
+          {(['instagram', 'telegram'] as const).map((channel) => (
+            <SocialChannelPreview
+              key={channel}
+              channel={channel}
+              label={CHANNEL_LABELS[channel]}
+              snapshot={staged.snapshot[channel]}
+            />
+          ))}
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-2 text-cp-body text-ink">
               <input
@@ -272,7 +262,7 @@ export function SocialPublishPanel({
               disabled={!approved || publish.kind === 'busy'}
               data-publish-button
             >
-              {publish.kind === 'busy' ? 'در حال ارسال آزمایشی…' : 'تأیید و ارسال آزمایشی'}
+              {publish.kind === 'busy' ? SOCIAL_PUBLISH_NOTICES.publishing : SOCIAL_PUBLISH_NOTICES.publish}
             </button>
           </div>
         </div>
@@ -287,7 +277,8 @@ export function SocialPublishPanel({
       {dispatch !== null ? (
         <div className="grid gap-1" data-publish-status="done">
           <span className="text-cp-label font-semibold text-ink">
-            نتیجهٔ ارسال آزمایشی {dispatch.already_dispatched ? '(تکراری؛ همان ارسال)' : ''}
+            {SOCIAL_PUBLISH_NOTICES.result}{' '}
+            {dispatch.already_dispatched ? '(تکراری؛ همان ارسال)' : ''}
           </span>
           {(['instagram', 'telegram'] as const).map((channel) => {
             const entry = dispatch.channels[channel];

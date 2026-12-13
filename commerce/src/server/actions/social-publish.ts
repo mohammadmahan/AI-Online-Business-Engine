@@ -23,6 +23,7 @@ import {
   currentInputs,
   mediaByteLength,
   mediaHashFromStoragePath,
+  mediaLocalPath,
   resolveMediaDirectory,
   type PublishMedia,
   type PublishProductInput,
@@ -120,8 +121,18 @@ async function loadInputs(
       publicUrl: image.publicUrl,
       mediaHash,
       byteLength,
+      localPath: mediaLocalPath(image.storagePath, directory) ?? '',
     });
   }
+
+  const storeBase = (process.env.SOCIAL_STORE_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  const features = [
+    product.fabricType.trim() === '' ? '' : `جنس: ${product.fabricType}`,
+    product.season.trim() === '' ? '' : `فصل: ${product.season}`,
+    (product.careInstructions ?? '').trim() === ''
+      ? ''
+      : `نگهداری: ${(product.careInstructions ?? '').trim()}`,
+  ].filter((item) => item !== '');
 
   return {
     ok: true,
@@ -131,6 +142,9 @@ async function loadInputs(
         title: product.title,
         descriptionRaw: product.descriptionRaw,
         metaDescription: product.metaDescription,
+        priceToman: product.discountPrice ?? product.basePrice,
+        purchaseUrl: storeBase === '' ? '' : `${storeBase}/products/${product.slug}`,
+        features,
       },
       media,
     },

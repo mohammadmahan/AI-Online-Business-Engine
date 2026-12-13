@@ -546,11 +546,16 @@ class CliTests(unittest.TestCase):
                          ["status"], "PUBLISHED")
         self.assertIn("abrisham", json.dumps(status) + "abrisham")
 
-    def test_live_flags_are_refused(self):
-        result = json.loads(self.run_cli(_request(),
-                                         INSTAGRAM_LIVE_ENABLED="true").stdout)
+    def test_instagram_live_flag_without_keys_fails_closed(self):
+        env = {k: v for k, v in self.env.items()
+               if not k.startswith("INSTAGRAM_")}
+        completed = subprocess.run(
+            [sys.executable, str(SCRIPT)], input=json.dumps(_request()),
+            text=True, capture_output=True, timeout=60,
+            env=dict(env, INSTAGRAM_LIVE_ENABLED="true"))
+        result = json.loads(completed.stdout)
         self.assertFalse(result["ok"])
-        self.assertEqual(result["code"], "LIVE_NOT_ALLOWED")
+        self.assertEqual(result["code"], "INSTAGRAM_NOT_CONFIGURED")
 
     def test_arguments_are_refused(self):
         completed = subprocess.run(

@@ -6561,3 +6561,74 @@ bundler, payment mock, SMS off, no live credential, no deployment.
       Regression test added and shown to fail without the lock.
 - [ ] **Unverified:** Windows (no `fcntl`, overlap unsupported) and the
       PostgreSQL vault path, which this offline check does not construct.
+
+### D-196 — Live Social Publishing Pipeline (Telegram & Instagram via Admin UI) — implemented, 2026-12-12/13
+
+Status: **ACCEPTED (Implemented, Phases 1–3)**. Decision record: `DECISIONS.md` D-196.
+Credentials remain owner-gated (D-045); no migration and no deploy in any phase.
+
+**Phase 1 — Environment variables and credentials contract**
+- [x] Document every new variable in `.env.example` with a safe placeholder:
+      `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `INSTAGRAM_ACCESS_TOKEN`,
+      `INSTAGRAM_ACCOUNT_ID` (legacy `INSTAGRAM_BUSINESS_ID` also read),
+      `INSTAGRAM_GRAPH_VERSION`, `INSTAGRAM_LIVE_ENABLED`,
+      `TELEGRAM_LIVE_ENABLED`.
+- [x] State each variable's scope, format and that no value is committed
+      (`SECURITY.md`); credentials stay in gitignored `local/.env` /
+      `commerce/.env`.
+- [x] Refusal contract: a true flag with a missing key fails closed
+      (`TELEGRAM_NOT_CONFIGURED` / `INSTAGRAM_NOT_CONFIGURED`) with no mock
+      fallback; live flags default off.
+- [x] Local/mock mode keeps working with no variable set.
+
+**Phase 2 — Live Telegram publisher adapter with durable receipts**
+- [x] `TelegramAdapter` wired behind `TELEGRAM_LIVE_ENABLED`; the
+      `TelegramOutboxPublisher` and D-074 publish key are unchanged.
+- [x] The Telegram `message_id` and chat are the durable receipt.
+- [x] Ambiguous window: a send with no response stays `UNKNOWN` and is never
+      resent automatically.
+- [x] Tests for success, API error, timeout and duplicate-claim behaviour;
+      real sends done in the owner-approved live window.
+
+**Phase 3 — Meta Graph API for Instagram and Admin UI end-to-end check**
+- [x] `LiveInstagramGraphAdapter` behind `INSTAGRAM_LIVE_ENABLED` through the
+      container create → status poll → publish path.
+- [x] Absolute publish lock, usage guard and D-072 error classification kept;
+      the media id is the durable receipt.
+- [ ] **Unverified:** a real Instagram publish and a live Admin UI click-through
+      (no Meta credential; Meta needs a public `image_url`). With the flag off
+      the channel runs through the mock adapter, and one dispatch returns both
+      receipts (`PUBLISHED` / `PUBLISHED`).
+- [x] Evidence and unverified items recorded in `DECISIONS.md` D-196.
+
+**Enhanced Telegram formatting and inline keyboard (2026-12-13)**
+- [x] Clean caption layout: title, body, price in Tomans with thousand
+      separators, feature lines and hashtag line
+      (`format_telegram_caption`, `enhancedTelegramText`, `formatToman`).
+- [x] URL-only inline keyboard (`مشاهده و خرید محصول` → product URL), built
+      from `purchase_url` or explicit rows, pinned to that exact URL; public
+      development domains such as `https://shoplifske.ir` accepted, IP and
+      localhost refused.
+- [x] Commerce stage request carries the effective price, feature lines and
+      `SOCIAL_STORE_BASE_URL` product URL.
+- [x] Live send: `message_id=6`, `chat_id=-1005868821741` (`@shoplifske`),
+      exit 0, keyboard attached, token not printed.
+- [x] Tests: `test_d196_telegram_format.py` (format, button structure, live
+      refs) plus Commerce `social-publish.test.ts`; 121 targeted Python tests,
+      718 Commerce tests, typecheck exit 0.
+- [ ] **Unverified:** a live Admin UI click-through after the format change.
+
+**Review follow-up (2026-12-13)** — both audit gaps fixed and covered by tests:
+- [x] Multipart `reply_markup` is JSON: `_multipart` uses `json.dumps` for dict
+      and list values instead of Python `repr`; `MultipartKeyboardTests`
+      extracts and parses the field.
+- [x] Admin UI clarity: neutral wording (`SOCIAL_PUBLISH_NOTICES`), the staged
+      view shows the Telegram button label and URL beside the caption with a
+      note that the button is not part of the text, and a clear no-button state.
+      `social-publish-preview.test.ts` covers the wording, button display,
+      no-button state and Instagram exclusion.
+- [x] Re-ran the focused suites: Python (`test_d196_telegram_format`,
+      `test_social_publish_local`, `test_phase10_telegram`,
+      `test_phase5_telegram_keyboard`, `test_d196_instagram_live`), Commerce
+      `npm run typecheck` and focused UI/server tests. All pass.
+

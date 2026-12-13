@@ -11,7 +11,8 @@
  * This module only starts that tool and checks its answer:
  *  - fixed absolute script path (no path comes from a request);
  *  - `shell:false` and argv only, so a request can never become a command;
- *  - a minimal child environment: no session secret, no DATABASE_URL, no token;
+ *  - a minimal child environment: no session secret, no DATABASE_URL, and no
+ *    Telegram token unless the live flag is on and a token is set;
  *  - hard timeout and output caps with SIGKILL on breach;
  *  - the answer is shape-checked again here, per action.
  *
@@ -70,6 +71,7 @@ export interface SocialSnapshot {
     chat_id: string;
     kind: string;
     media: string[];
+    inline_keyboard?: Array<Array<{ text: string; url: string }>>;
   };
   hashtags: string[];
   seo: { meta_description_fa: string; seo_keywords: string[] };
@@ -141,6 +143,61 @@ interface RunnerOutcome {
 
 export type SocialPublishRunner = (request: SocialRequest) => Promise<RunnerOutcome>;
 
+const LIVE_TRUE = new Set(['1', 'true', 'yes', 'on']);
+
+/**
+ * The live Telegram credential handover (D-196 Phase 2).
+ *
+ * Empty by default, so the child keeps using the mock adapter. A token is
+ * passed ONLY when `TELEGRAM_LIVE_ENABLED` is true and the token is non-empty;
+ * a true flag with no token stays out of the environment and the Python gate
+ * refuses the run (no mock receipt is invented).
+ */
+/**
+ * The live Instagram credential handover (D-196 Phase 3).
+ *
+ * Empty unless `INSTAGRAM_LIVE_ENABLED` is true and both the token and the
+ * account id are set. `INSTAGRAM_ACCOUNT_ID` wins over the legacy
+ * `INSTAGRAM_BUSINESS_ID`; the child still refuses if one is missing.
+ */
+export function liveInstagramEnv(
+  env: Record<string, string | undefined> = process.env,
+): Record<string, string> {
+  const flag = (env.INSTAGRAM_LIVE_ENABLED ?? '').trim().toLowerCase();
+  const token = (env.INSTAGRAM_ACCESS_TOKEN ?? '').trim();
+  const account = (
+    (env.INSTAGRAM_ACCOUNT_ID ?? '').trim() ||
+    (env.INSTAGRAM_BUSINESS_ID ?? '').trim()
+  );
+  if (!LIVE_TRUE.has(flag) || token === '' || account === '') {
+    return {};
+  }
+  return {
+    INSTAGRAM_LIVE_ENABLED: 'true',
+    INSTAGRAM_ACCESS_TOKEN: token,
+    INSTAGRAM_ACCOUNT_ID: account,
+  };
+}
+
+export function liveTelegramEnv(
+  env: Record<string, string | undefined> = process.env,
+): Record<string, string> {
+  const flag = (env.TELEGRAM_LIVE_ENABLED ?? '').trim().toLowerCase();
+  const token = (env.TELEGRAM_BOT_TOKEN ?? '').trim();
+  if (!LIVE_TRUE.has(flag) || token === '') {
+    return {};
+  }
+  const out: Record<string, string> = {
+    TELEGRAM_LIVE_ENABLED: 'true',
+    TELEGRAM_BOT_TOKEN: token,
+  };
+  const chat = (env.TELEGRAM_CHAT_ID ?? '').trim();
+  if (chat !== '') {
+    out.TELEGRAM_CHAT_ID = chat;
+  }
+  return out;
+}
+
 /** Fixed argv, minimal environment, `shell:false`. */
 const defaultRunner: SocialPublishRunner = (request) =>
   new Promise<RunnerOutcome>((resolve) => {
@@ -173,6 +230,10 @@ const defaultRunner: SocialPublishRunner = (request) =>
           ...(process.env.SOCIAL_PUBLISH_STATE_DIR?.trim()
             ? { SOCIAL_PUBLISH_STATE_DIR: process.env.SOCIAL_PUBLISH_STATE_DIR.trim() }
             : {}),
+          // Credentials only when the live gate is open; otherwise the child
+          // stays on the deterministic mock adapters.
+          ...liveTelegramEnv(),
+          ...liveInstagramEnv(),
         } as unknown as NodeJS.ProcessEnv,
         stdio: 'pipe',
         windowsHide: true,

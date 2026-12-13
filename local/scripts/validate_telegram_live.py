@@ -20,7 +20,7 @@ Two modes:
          files or printed).
     Exit 0 = contracts valid.
 
-  LIVE (--live)
+      LIVE (--live)
     Opt-in reachability probe against the REAL Telegram Bot API:
       - GATED: requires TELEGRAM_LIVE_ENABLED=true AND
         TELEGRAM_BOT_TOKEN in the environment (D-075/D-045). Without
@@ -29,7 +29,18 @@ Two modes:
       - Performs a single getMe round-trip through the injected
         transport (read-only; no messages sent), reporting the bot
         username; token material is redacted from any output.
-    Exit 0 = reachable · 1 = API findings · 2 = gate closed/unreachable.
+      - Exit 0 = reachable · 1 = API findings · 2 = gate closed.
+
+  SEND (--send)
+    Phase 1 delivery test (D-196): sends ONE plain-text test message
+    to TELEGRAM_CHAT_ID through the official Bot API
+    (POST https://api.telegram.org/bot<TOKEN>/sendMessage), parses the
+    JSON response and prints the returned message_id.
+      - Credentials: TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID from the
+        environment; when unset, read from the gitignored `local/.env`
+        (never printed, never committed).
+      - Exit 0 = delivered · 2 = credentials missing · 3 = network/
+        timeout · 4 = API/authorization error (401, 403, 400 …).
 """
 from __future__ import annotations
 
@@ -60,6 +71,10 @@ from services.sync_engine import EventStore  # noqa: E402
 
 REQUIRED_LIVE_ENV = (LIVE_ENV_FLAG, "TELEGRAM_BOT_TOKEN")
 OPTIONAL_ENV = (WEBHOOK_SECRET_ENV,)
+TOKEN_ENV = "TELEGRAM_BOT_TOKEN"
+CHAT_ENV = "TELEGRAM_CHAT_ID"
+LOCAL_ENV_FILE = REPO / "local" / ".env"
+API_BASE = "https://api.telegram.org"
 
 
 def ok(msg: str) -> None:
@@ -231,6 +246,105 @@ def env_report() -> None:
        "reference; nothing defaults")
 
 
+def load_local_env() -> None:
+    """Fill missing credentials from the gitignored local/.env.
+
+    A tiny KEY=VALUE parser (no dependency). Values are never printed.
+    """
+    if os.environ.get(TOKEN_ENV) and os.environ.get(CHAT_ENV):
+        return
+    if not LOCAL_ENV_FILE.is_file():
+        return
+    for raw in LOCAL_ENV_FILE.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key in (TOKEN_ENV, CHAT_ENV) and value:
+            os.environ.setdefault(key, value)
+
+
+def send_mode(text: str, button_url: str = "",
+              button_text: str = "") -> None:
+    """Send one test message through the official Bot API (D-196 Phase 1).
+
+    An optional inline-keyboard button is validated locally first (URL-only,
+    public domain) so a bad URL is a local refusal, not a Telegram error.
+    """
+    import urllib.error
+    import urllib.request
+
+    from canonical.telegram_contracts import validate_inline_keyboard
+
+    load_local_env()
+    token = (os.environ.get(TOKEN_ENV) or "").strip()
+    chat_id = (os.environ.get(CHAT_ENV) or "").strip()
+    if not token or not chat_id:
+        missing = [n for n, v in ((TOKEN_ENV, token), (CHAT_ENV, chat_id))
+                   if not v]
+        print(f"  [GATE] missing credential(s): {', '.join(missing)}")
+        print(f"  [GATE] set them in the environment or in "
+              f"{LOCAL_ENV_FILE.relative_to(REPO)} (gitignored)")
+        print("=== NOT SENT (exit 2) — no mock fallback ===")
+        sys.exit(2)
+
+    message = {"chat_id": chat_id, "text": text}
+    if button_url:
+        keyboard = validate_inline_keyboard(
+            [[{"text": button_text or "مشاهده و خرید محصول",
+               "url": button_url}]], allowed_urls={button_url})
+        message["reply_markup"] = {"inline_keyboard": keyboard}
+
+    url = f"{API_BASE}/bot{token}/sendMessage"
+    body = json.dumps(message, ensure_ascii=False).encode()
+    req = urllib.request.Request(
+        url, data=body, headers={"Content-Type": "application/json"})
+    print(f"=== Telegram sendMessage → chat {chat_id} "
+          f"(text {len(text)} chars, keyboard={bool(button_url)}) ===")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            status, payload = resp.status, resp.read(65536).decode(
+                "utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        status = exc.code
+        payload = exc.read(65536).decode("utf-8", "replace")
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        print(f"  [FAIL] network error: {redact(str(exc), extra_secrets=[token])}")
+        print("=== NO RESPONSE (exit 3) — delivery unknown, do not retry "
+              "blindly ===")
+        sys.exit(3)
+
+    try:
+        data = json.loads(payload)
+    except ValueError:
+        data = None
+    if status == 200 and isinstance(data, dict) and data.get("ok"):
+        result = data.get("result") or {}
+        mid = result.get("message_id")
+        print(f"  [OK  ] delivered · message_id={mid} · "
+              f"chat_id={result.get('chat', {}).get('id')} · "
+              f"date={result.get('date')}")
+        print(f"message_id={mid}")
+        print("=== SENT (exit 0) ===")
+        sys.exit(0)
+
+    # Authorization / API error: 401 bad token, 403 no rights, 400 bad chat
+    desc = (data or {}).get("description") if isinstance(data, dict) else None
+    err = f"HTTP {status}: {desc or payload[:300]}"
+    print(f"  [FAIL] Bot API rejected the send: "
+          f"{redact(err, extra_secrets=[token])}")
+    if status in (401, 403):
+        print("  [HINT] check the token and that the bot is an admin (or "
+              "member) of the channel")
+    elif status == 400:
+        print("  [HINT] check TELEGRAM_CHAT_ID (channel must be @username or "
+              "the numeric -100… id)")
+    print("=== FAILED (exit 4) — nothing was delivered ===")
+    sys.exit(4)
+
+
 def offline_mode() -> None:
     print("=== Telegram live wiring — OFFLINE contract verification ===")
     gate_contract()
@@ -287,8 +401,39 @@ def main() -> None:
     ap.add_argument("--live", action="store_true",
                     help="opt-in live Bot API probe (requires the D-075 "
                          "env gate; read-only getMe)")
+    ap.add_argument("--send", action="store_true",
+                    help="send ONE test message (D-196 Phase 1) and print "
+                         "the returned message_id")
+    ap.add_argument("--text", default=None,
+                    help="message text for --send")
+    ap.add_argument("--title", default=None,
+                    help="product title: compose the clean layout for --send")
+    ap.add_argument("--price-toman", default=None, type=int,
+                    help="price in Tomans for the composed layout")
+    ap.add_argument("--feature", action="append", default=[],
+                    help="one highlight line (repeatable)")
+    ap.add_argument("--hashtag", action="append", default=[],
+                    help="one hashtag (repeatable)")
+    ap.add_argument("--button-url", default="",
+                    help="add an inline keyboard button to this URL")
+    ap.add_argument("--button-text", default="",
+                    help="button label (default: مشاهده و خرید محصول)")
     args = ap.parse_args()
-    live_mode() if args.live else offline_mode()
+    if args.send:
+        text = args.text or ("Test message from AI Online Business Engine "
+                            "(D-196 Phase 1 live check).")
+        if args.title:
+            from canonical.social_publish_local import (
+                format_telegram_caption)
+            text = format_telegram_caption(
+                args.title, args.price_toman, args.feature, args.hashtag,
+                args.text or "")
+        send_mode(text, button_url=args.button_url,
+                  button_text=args.button_text)
+    elif args.live:
+        live_mode()
+    else:
+        offline_mode()
 
 
 if __name__ == "__main__":

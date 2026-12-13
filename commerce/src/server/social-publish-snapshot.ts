@@ -30,6 +30,8 @@ export interface PublishMediaInput {
 export interface PublishMedia extends PublishMediaInput {
   mediaHash: string;
   byteLength: number;
+  /** Absolute local object path, when it resolves (D-196 live photo upload). */
+  localPath?: string;
 }
 
 export interface PublishProductInput {
@@ -37,6 +39,84 @@ export interface PublishProductInput {
   title: string;
   descriptionRaw: string;
   metaDescription: string | null;
+  /** Effective price in Tomans (discount wins); null when unknown. */
+  priceToman?: number | null;
+  /** Absolute storefront product URL, or "" when no public base is set. */
+  purchaseUrl?: string;
+  /** Short highlights shown under the price. */
+  features?: string[];
+}
+
+/** The default Telegram buy-button label (merchant copy, not model text). */
+export const PURCHASE_BUTTON_LABEL = 'مشاهده و خرید محصول';
+
+/** Grouped Tomans (`1,250,000`), or "" when there is no positive amount. */
+export function formatToman(value: number | null | undefined): string {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    return '';
+  }
+  return Math.round(value).toLocaleString('en-US');
+}
+
+/** An absolute public http(s) URL, or null (localhost/IPs never become buttons). */
+export function absolutePublicUrl(value: string | undefined): string | null {
+  const raw = (value ?? '').trim();
+  if (raw === '') {
+    return null;
+  }
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      return null;
+    }
+    const host = url.hostname.toLowerCase();
+    const isIpLiteral = host.includes(':') || /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+    if (
+      url.username !== '' ||
+      url.password !== '' ||
+      !host.includes('.') ||
+      isIpLiteral ||
+      host === 'localhost' ||
+      host.endsWith('.localhost')
+    ) {
+      return null;
+    }
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The clean Telegram layout: title, approved body, price, highlights and the
+ * hashtag line the body already carries. Plain text — no parse_mode — so the
+ * contract stays `""` and nothing needs escaping.
+ */
+export function enhancedTelegramText(input: {
+  title: string;
+  baseText: string;
+  priceToman?: number | null;
+  features?: string[];
+}): string {
+  const blocks: string[] = [];
+  const title = input.title.trim();
+  if (title !== '') {
+    blocks.push(`✨ ${title}`);
+  }
+  if (input.baseText.trim() !== '') {
+    blocks.push(input.baseText.trim());
+  }
+  const price = formatToman(input.priceToman);
+  if (price !== '') {
+    blocks.push(`💰 قیمت: ${price} تومان`);
+  }
+  const features = (input.features ?? [])
+    .map((item) => item.trim())
+    .filter((item) => item !== '');
+  if (features.length > 0) {
+    blocks.push(features.map((item) => `• ${item}`).join('\n'));
+  }
+  return blocks.join('\n\n');
 }
 
 export type StageRequestResult =
@@ -62,6 +142,24 @@ export function resolveMediaDirectory(
  * directory: the storage path comes from a database row, so it is re-checked
  * here rather than trusted.
  */
+/** The absolute local object path inside the media directory, or `null`. */
+export function mediaLocalPath(storagePath: string, directory: string): string | null {
+  const hash = mediaHashFromStoragePath(storagePath);
+  if (hash === null) {
+    return null;
+  }
+  const absolute = path.resolve(directory, storagePath);
+  const root = path.resolve(directory);
+  if (absolute !== root && !absolute.startsWith(`${root}${path.sep}`)) {
+    return null;
+  }
+  try {
+    return statSync(absolute).isFile() ? absolute : null;
+  } catch {
+    return null;
+  }
+}
+
 export function mediaByteLength(storagePath: string, directory: string): number | null {
   const hash = mediaHashFromStoragePath(storagePath);
   if (hash === null) {
@@ -100,7 +198,12 @@ export function currentInputs(
     title: product.title,
     descriptionRaw: product.descriptionRaw,
     metaDescription: product.metaDescription ?? '',
-    media: media.map((item) => ({ media_hash: item.mediaHash })),
+    media: media.map((item) => ({
+      media_hash: item.mediaHash,
+      // Not part of the digest; the live transport uses it to upload the
+      // object itself, so no public image URL is needed (D-196).
+      storage_path: item.localPath ?? '',
+    })),
   };
 }
 
@@ -128,6 +231,19 @@ export function buildStageRequest(input: {
     return { ok: false, message: 'متن آمادهٔ یکی از کانال‌ها خالی است.' };
   }
 
+  const purchaseUrl = absolutePublicUrl(input.product.purchaseUrl);
+  const price = formatToman(input.product.priceToman);
+  const enhanced =
+    price !== '' || purchaseUrl !== null || (input.product.features?.length ?? 0) > 0;
+  const telegramText = enhanced
+    ? enhancedTelegramText({
+        title: input.product.title,
+        baseText: posts.telegram,
+        priceToman: input.product.priceToman,
+        features: input.product.features,
+      })
+    : posts.telegram;
+
   const instagramDraft = input.preview.channels.instagram_caption.draft;
   const seoDraft = input.preview.channels.seo_copy.draft;
   const meta = typeof seoDraft.meta_description_fa === 'string' ? seoDraft.meta_description_fa : '';
@@ -150,11 +266,15 @@ export function buildStageRequest(input: {
           aspect_ratio: input.aspectRatio,
         },
         telegram: {
-          text: posts.telegram,
+          text: telegramText,
           chat_id: input.chatId.trim(),
           scheduled_slot: input.slot,
+          ...(purchaseUrl === null
+            ? {}
+            : { inline_keyboard: [[{ text: PURCHASE_BUTTON_LABEL, url: purchaseUrl }]] }),
         },
       },
+      ...(purchaseUrl === null ? {} : { purchase_url: purchaseUrl }),
       hashtags: stringList(instagramDraft.hashtags, 30),
       media: input.media.map((item) => ({
         media_ref: item.publicUrl,

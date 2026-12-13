@@ -49,7 +49,7 @@ import os
 import re
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
-from typing import Dict, Iterator, List, Optional, Tuple
+from typing import Callable, Dict, Iterator, List, Optional, Tuple
 
 try:  # POSIX advisory locks; absent on Windows, where overlap is unsupported.
     import fcntl
@@ -63,17 +63,19 @@ from canonical.fashion_social_bundler import (
     BUNDLE_MODEL, BUNDLE_PROVIDER, BUNDLE_SCHEMA, BUNDLE_TASK,
     PROPOSAL_PREFIX, BundleNotApproved, FashionSocialBundler,
     approved_bundle_payload, proposal_id_for, validate_bundle_payload)
-from canonical.instagram_adapter import MockInstagramAdapter
+from canonical.instagram_adapter import (
+    InstagramAdapter, MockInstagramAdapter)
 from canonical.instagram_contracts import (
     CONTAINER_STATUS, MEDIA_CREATE, MEDIA_PUBLISH, PENDING as IG_PENDING,
     PUBLISHED as IG_PUBLISHED, caption_hash as ig_caption_hash,
     publish_idempotency_key as ig_publish_key)
 from canonical.instagram_publisher import (
     InstagramOutboxPublisher, _JsonVault as IgJsonVault)
-from canonical.telegram_adapter import MockTelegramAdapter
+from canonical.telegram_adapter import MockTelegramAdapter, TelegramAdapter
 from canonical.telegram_contracts import (
-    PUBLISHED as TG_PUBLISHED,
-    keyboard_hash, publish_idempotency_key as tg_publish_key)
+    PUBLISHED as TG_PUBLISHED, TelegramContractError,
+    keyboard_hash, publish_idempotency_key as tg_publish_key,
+    validate_inline_keyboard)
 from canonical.telegram_publisher import (
     TelegramOutboxPublisher, _JsonVault as TgJsonVault)
 from services.sync_engine import EventStore, ProvenanceEngine
@@ -225,6 +227,64 @@ def _hashtags(raw) -> List[str]:
     return tags
 
 
+PURCHASE_BUTTON_LABEL = "مشاهده و خرید محصول"
+
+
+def format_toman(amount) -> str:
+    """Grouped Tomans (1,250,000), or "" when there is no usable amount."""
+    try:
+        value = int(amount)
+    except (TypeError, ValueError):
+        return ""
+    return f"{value:,}" if value > 0 else ""
+
+
+def format_telegram_caption(title, price_toman=None, features=None,
+                            hashtags=None, body="") -> str:
+    """Clean Telegram caption: title, body, price, highlights, hashtags.
+
+    Plain text only — the contract's parse_mode stays empty, so no escaping
+    is needed and the caption is exactly what the merchant approves.
+    """
+    blocks: List[str] = []
+    name = _text(title).strip()
+    if name:
+        blocks.append(f"✨ {name}")
+    message = _text(body).strip()
+    if message:
+        blocks.append(message)
+    price = format_toman(price_toman)
+    if price:
+        blocks.append(f"💰 قیمت: {price} تومان")
+    lines = [str(item).strip() for item in (features or [])
+             if str(item).strip()]
+    if lines:
+        blocks.append("\n".join(f"• {line}" for line in lines))
+    tags = [str(tag).strip().lstrip("#") for tag in (hashtags or [])]
+    tags = [tag for tag in tags if tag]
+    if tags:
+        blocks.append(" ".join(f"#{tag}" for tag in tags))
+    return "\n\n".join(blocks)
+
+
+def _telegram_keyboard(telegram: Dict, product: Dict, request: Dict,
+                       allowed_urls) -> List[List[Dict[str, str]]]:
+    """URL-only buy button: explicit rows, else the product's own URL."""
+    raw = telegram.get("inline_keyboard")
+    if raw in (None, [], ()):
+        raw = []
+        url = _text(request.get("purchase_url")
+                    or product.get("purchase_url")).strip()
+        if url:
+            label = _text(telegram.get("button_text")).strip()
+            raw = [[{"text": label or PURCHASE_BUTTON_LABEL, "url": url}]]
+    try:
+        return validate_inline_keyboard(raw, allowed_urls=allowed_urls)
+    except TelegramContractError as exc:
+        raise SocialPublishError("INVALID_CHANNEL_PAYLOAD",
+                                 f"telegram: {exc}")
+
+
 def build_payload(request: Dict) -> Tuple[Dict, str]:
     """Turn one approved-preview request into a contract-valid payload.
 
@@ -243,7 +303,18 @@ def build_payload(request: Dict) -> Tuple[Dict, str]:
 
     caption = _text(instagram.get("caption"))
     text = _text(telegram.get("text"))
+    if not text.strip():
+        # No approved text: compose the standard clean layout from the
+        # product facts the caller supplied.
+        text = format_telegram_caption(
+            product.get("title"), product.get("price_toman"),
+            product.get("features"), tags, product.get("announcement"))
     chat_id = telegram.get("chat_id")
+    purchase_url = _text(request.get("purchase_url")
+                         or product.get("purchase_url")).strip()
+    keyboard = _telegram_keyboard(
+        telegram, product, request,
+        {purchase_url} if purchase_url else None)
     _require(caption.strip() != "", "INVALID_CHANNEL_PAYLOAD",
              "the Instagram text is empty")
     _require(text.strip() != "", "INVALID_CHANNEL_PAYLOAD",
@@ -303,6 +374,8 @@ def build_payload(request: Dict) -> Tuple[Dict, str]:
         },
         "approval": {"required": True, "state": "PROPOSED"},
     }
+    if keyboard:
+        payload[TELEGRAM]["inline_keyboard"] = keyboard
     payload[INSTAGRAM]["scheduled_slot"] = _text(
         instagram.get("scheduled_slot")).strip()
     payload[INSTAGRAM]["aspect_ratio"] = _text(
@@ -342,8 +415,12 @@ def _noop_applier(_proposal_id: str, _ref: Dict) -> Dict:
 class SocialPublishLedger:
     """Event-store backed stage / approve / dispatch / status."""
 
-    def __init__(self, state_dir: Optional[str] = None, *,
-                 clock=None):
+    def __init__(self, state_dir: Optional[str] = None, *, clock=None,
+                 telegram_adapter_factory: Optional[
+                     Callable[[], TelegramAdapter]] = None,
+                 instagram_adapter_factory: Optional[
+                     Callable[[], InstagramAdapter]] = None,
+                 live_telegram: bool = False):
         self.dir = _state_dir(state_dir)
         os.makedirs(self.dir, exist_ok=True)
         self.store = EventStore(os.path.join(self.dir, "events.json"))
@@ -360,6 +437,15 @@ class SocialPublishLedger:
                                                  "telegram-vault.json")),
             provenance=self.provenance)
         self._clock = clock or (lambda: datetime.now(timezone.utc))
+        # Default is the deterministic mock (resolved at send time, so a
+        # caller that replaces the module symbol keeps working). A live
+        # adapter is INJECTED by the CLI only after its own owner gate
+        # (D-075); this module never reads a live flag or a credential.
+        self._telegram_adapter_factory = telegram_adapter_factory
+        # Instagram: injected by the CLI only behind the live owner gate;
+        # the default resolves to the deterministic mock at send time.
+        self._instagram_adapter_factory = instagram_adapter_factory
+        self.live_telegram = bool(live_telegram)
 
     # -- internals -------------------------------------------------------------
 
@@ -447,7 +533,8 @@ class SocialPublishLedger:
     # -- dispatch --------------------------------------------------------------
 
     def dispatch(self, bundle_id: str, *, actor: str,
-                 current_inputs: Optional[Dict] = None) -> Dict:
+                 current_inputs: Optional[Dict] = None,
+                 media_paths: Optional[List[str]] = None) -> Dict:
         try:
             state, payload = approved_bundle_payload(self.lifecycle, bundle_id)
         except BundleNotApproved as exc:
@@ -475,7 +562,8 @@ class SocialPublishLedger:
         # invocations cannot both read "not started" and both send. It adds no
         # dispatch path and no queue (G-6 unchanged).
         with self.publication_lock(key):
-            return self._dispatch_locked(bundle_id, key, state, actor)
+            return self._dispatch_locked(bundle_id, key, state, actor,
+                                         media_paths=media_paths)
 
     @contextmanager
     def publication_lock(self, key: str) -> Iterator[None]:
@@ -519,7 +607,8 @@ class SocialPublishLedger:
             self.store._seq = itertools.count(highest + 1)
 
     def _dispatch_locked(self, bundle_id: str, key: str, state: str,
-                         actor: str) -> Dict:
+                         actor: str,
+                         media_paths: Optional[List[str]] = None) -> Dict:
         self._reload_store()
         link = self._link(key)
         first_pass: Dict[str, Dict] = {}
@@ -542,8 +631,10 @@ class SocialPublishLedger:
                                  TELEGRAM: tg["payload"]},
                     "dispatched_by": actor}
             self._record(link["event_id"], link)
-            first_pass[INSTAGRAM] = self._send(INSTAGRAM, ig["payload"], actor)
-            first_pass[TELEGRAM] = self._send(TELEGRAM, tg["payload"], actor)
+            first_pass[INSTAGRAM] = self._send(INSTAGRAM, ig["payload"], actor,
+                                               media_paths)
+            first_pass[TELEGRAM] = self._send(TELEGRAM, tg["payload"], actor,
+                                              media_paths)
             resumed = True
         else:
             # A link event means the publication was STARTED, not completed.
@@ -557,18 +648,24 @@ class SocialPublishLedger:
                 payload = (link.get("payloads") or {}).get(channel)
                 if not isinstance(payload, dict) or not payload:
                     continue  # nothing to resume from; never guess a payload
-                first_pass[channel] = self._send(channel, payload, actor)
+                first_pass[channel] = self._send(channel, payload, actor,
+                                                 media_paths)
                 resumed = True
         return self._report(bundle_id, key, link, state,
                             already_dispatched=not resumed,
                             first_pass=first_pass)
 
-    def _send(self, channel: str, payload: Dict, actor: str) -> Dict:
+    def _send(self, channel: str, payload: Dict, actor: str,
+              media_paths: Optional[List[str]] = None) -> Dict:
         if channel == INSTAGRAM:
+            factory = (self._instagram_adapter_factory
+                       or MockInstagramAdapter)
             return self.instagram.publish(
-                payload, MockInstagramAdapter(), actor=actor)
-        return self.telegram.publish(
-            payload, MockTelegramAdapter(), actor=actor)
+                payload, factory(), actor=actor)
+        ref = (_live_send_ref(payload, media_paths) if self.live_telegram
+               else payload)
+        factory = self._telegram_adapter_factory or MockTelegramAdapter
+        return self.telegram.publish(ref, factory(), actor=actor)
 
     def _report(self, bundle_id: str, key: str, link: Dict, state: str, *,
                 already_dispatched: bool,
@@ -736,7 +833,9 @@ class SocialPublishLedger:
             elif action == "dispatch":
                 result = self.dispatch(
                     _bundle_id(request), actor=actor,
-                    current_inputs=request.get("current_inputs"))
+                    current_inputs=request.get("current_inputs"),
+                    media_paths=_current_media_paths(
+                        request.get("current_inputs")))
             elif action == "status":
                 result = self.status(request)
             else:
@@ -749,11 +848,108 @@ class SocialPublishLedger:
         return dict(result, ok=True)
 
 
+def _current_media_paths(current_inputs) -> List[str]:
+    """Local file paths the caller reports for the approved media (in order).
+
+    Read from `current_inputs.media[].storage_path`, which is NOT part of the
+    publication digest (only `media_hash` is), so this adds no identity.
+    """
+    if not isinstance(current_inputs, dict):
+        return []
+    out: List[str] = []
+    for item in current_inputs.get("media") or []:
+        if isinstance(item, dict):
+            value = item.get("storage_path")
+            out.append(value if isinstance(value, str) else "")
+    return out
+
+
 def _bundle_id(request: Dict) -> str:
     bundle_id = _text(request.get("bundle_id")).strip()
     _require(bundle_id.startswith(f"{PROPOSAL_PREFIX}|"), "INVALID_INPUT",
              "bundle_id is required")
     return bundle_id
+
+
+def _local_file(candidate) -> str:
+    """The candidate as a usable local file path, or ""."""
+    text = candidate if isinstance(candidate, str) else ""
+    try:
+        return text if text and os.path.isfile(text) else ""
+    except OSError:
+        return ""
+
+
+def _live_send_ref(payload: Dict,
+                   media_paths: Optional[List[str]] = None) -> Dict:
+    """Live transport view: a real photo when a local file exists.
+
+    Order of resolution: the payload's own `media_ref` (valid when the build
+    already used local paths), then the caller-supplied local paths. A missing
+    file, or a caption over Telegram's 1024-char photo limit, falls back to
+    the text message. The D-074 `publish_key` is always kept, so the receipt
+    lands on the same publication.
+    """
+    caption = payload.get("caption") or payload.get("text") or ""
+    if len(caption) > 1024:
+        return _live_text_ref(payload)
+    candidates: List = []
+    if payload.get("kind") in ("photo", "video"):
+        candidates.append(payload.get("media_ref"))
+    else:
+        for item in payload.get("items") or []:
+            if isinstance(item, dict):
+                candidates.append(item.get("media_ref"))
+    candidates.extend(media_paths or [])
+    path = next((found for found in map(_local_file, candidates) if found),
+                "")
+    if not path:
+        return _live_text_ref(payload)
+    digest = hashlib.sha256()
+    try:
+        with open(path, "rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        size = os.path.getsize(path)
+    except OSError:
+        return _live_text_ref(payload)
+    ref = {
+        "publish_key": payload.get("publish_key"),
+        "chat_id": payload.get("chat_id"),
+        "content_id": payload.get("content_id"),
+        "kind": "photo",
+        "media_ref": path,
+        "media_hash": digest.hexdigest(),
+        "file_size_bytes": size,
+        "caption": caption,
+        "scheduled_slot": payload.get("scheduled_slot"),
+        "parse_mode": payload.get("parse_mode", ""),
+    }
+    if payload.get("inline_keyboard"):
+        ref["inline_keyboard"] = payload["inline_keyboard"]
+    return ref
+
+
+def _live_text_ref(payload: Dict) -> Dict:
+    """The live transport's view of a queued Telegram payload.
+
+    A live send uses the approved caption as the message body (the text the
+    merchant approved, verbatim) and keeps the D-074 `publish_key`, so the
+    Telegram `message_id` lands on the SAME publication as the mock path.
+    Nothing about the stored bundle changes.
+    """
+    ref = {
+        "publish_key": payload.get("publish_key"),
+        "chat_id": payload.get("chat_id"),
+        "content_id": payload.get("content_id"),
+        "kind": "text",
+        "text": payload.get("caption") or payload.get("text") or "",
+        "scheduled_slot": payload.get("scheduled_slot"),
+        "parse_mode": payload.get("parse_mode", ""),
+    }
+    if payload.get("inline_keyboard"):
+        ref["inline_keyboard"] = payload["inline_keyboard"]
+    return ref
 
 
 def snapshot_view(payload: Dict) -> Dict:
@@ -771,6 +967,7 @@ def snapshot_view(payload: Dict) -> Dict:
                    "chat_id": telegram.get("chat_id", ""),
                    "kind": telegram.get("kind", ""),
                    "scheduled_slot": telegram.get("scheduled_slot", ""),
+                   "inline_keyboard": telegram.get("inline_keyboard") or [],
                    "media": [m.get("media_hash", "")
                              for m in (telegram.get("media") or [])]},
         "hashtags": payload.get("hashtags") or [],
@@ -808,6 +1005,8 @@ __all__ = [
     "build_payload",
     "canonical_instagram_key",
     "canonical_telegram_key",
+    "format_telegram_caption",
+    "format_toman",
     "inputs_digest",
     "snapshot_view",
 ]

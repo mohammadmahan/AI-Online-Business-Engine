@@ -8110,3 +8110,112 @@ durable receipt and one attempt per channel; a retry returns the same receipts
 with zero extra sends. Regression test
 `ProcessOverlapTests.test_overlapping_cli_dispatches_send_once_and_keep_one_receipt`
 fails on the unfixed module (LEDGER_ERROR) and passes with the lock.
+
+## D-196: Live Social Publishing Pipeline (Telegram & Instagram via Admin UI)
+
+**Date:** 2026-12-12 · **Updated:** 2026-12-13
+**Status:** ACCEPTED (Implemented, Phases 1–3). Telegram live sending, the
+enhanced caption layout, the inline keyboard and the Instagram two-step adapter
+are implemented. A real Instagram publish is NOT verified: no Meta credential
+exists and no public `image_url` is available locally.
+
+**Situation.** D-194 shows the approved channel text and D-195 publishes it
+through the canonical Phase 5 publishers with mock adapters only
+(`MockInstagramAdapter`, `MockTelegramAdapter`). The mock receipts
+(`MOCK_PUB_2`, message id `1001`) prove the pipeline, not a delivery. The live
+adapters that already exist in the repository (`GraphApiAdapter`,
+`TelegramAdapter`, both gated by D-045/D-071) are not wired to this path, and the
+Admin UI has no live publishing step. Merchant-facing publishing therefore stops
+at the mock boundary today.
+
+**Scope.** Move this one path from mock delivery to live delivery:
+
+- live Telegram Bot API sends and live Instagram publishing through the Meta
+  Graph API;
+- the same Admin UI flow: preview (D-194) → stage and approve (HITL, M2
+  lifecycle) → publish → durable per-channel receipt;
+- unchanged D-194/D-195 guarantees: approved text is sent verbatim, per-channel
+  durable state (`PUBLISHED` / `FAILED` / `NOT_STARTED` / `UNKNOWN`), no resend
+  of `UNKNOWN`, and the local per-publication idempotency lock.
+
+Out of scope: any new queue, a second dispatcher, migration `0010`, the old
+Commerce `social_post_outbox`, and any change to D-069–D-076 publish-key
+semantics. G-6 stands: only the existing canonical publishing paths are used.
+
+**Phases (planning checklist in `TODO.md`):**
+
+1. Environment variable definitions (`.env.example`) and the credentials
+   contract — names, scope, refusal when absent, no secret in the repository.
+2. Live Telegram publisher adapter with durable receipt tracking.
+3. Meta Graph API integration for Instagram, then Admin UI end-to-end
+   publishing verification.
+
+**Constraints (unchanged).** Credentials are owner-gated (D-045): none is
+requested, stored or committed by this decision. Live flags stay closed by
+default and a missing credential must fail closed, never silently fall back to a
+mock send. No push, no deploy and no database migration is part of this record.
+
+**Implementation (2026-12-13).**
+
+- Live adapters are constructed only by `local/scripts/social_publish_local.py`,
+  behind `TELEGRAM_LIVE_ENABLED` / `INSTAGRAM_LIVE_ENABLED`; the canonical
+  ledger receives injected factories and stays free of live imports. A true
+  flag with missing keys refuses (`TELEGRAM_NOT_CONFIGURED` /
+  `INSTAGRAM_NOT_CONFIGURED`) instead of inventing a mock receipt.
+- Telegram: `LiveTelegramAdapter` sends text or a multipart photo through the
+  Bot API; the `message_id` is the durable receipt. Live evidence: message ids
+  2, 3, 4, 5, and 6 (the enhanced sample below).
+- Enhanced Telegram layout: `format_telegram_caption()` in
+  `local/canonical/social_publish_local.py` builds title (`✨`), body, price in
+  Tomans with thousand separators (`💰`), feature lines (`•`) and the hashtag
+  line. Commerce builds the same layout from the product row
+  (`enhancedTelegramText`, `formatToman`) so the staged text carries the real
+  price and highlights.
+- Inline keyboard: a URL-only `inline_keyboard` row
+  (`مشاهده و خرید محصول` → the product URL). Sources are the request's
+  `purchase_url` or explicit rows; every URL is validated and pinned to that
+  exact product URL. Public placeholder domains used in development
+  (`https://shoplifske.ir/…`) pass; IP literals and localhost are refused.
+  The D-074 publish key keeps its keyboard digest, so keyboard and button-less
+  payloads stay distinct.
+- Live sample (2026-12-13, `validate_telegram_live.py --send`):
+  `message_id=6`, `chat_id=-1005868821741`, chat `@shoplifske`, exit 0. The
+  caption carried the title, `💰 قیمت: 485,000 تومان`, three feature lines,
+  three hashtags, and the keyboard. Token material was never printed.
+- Admin UI clarity (2026-12-13). The panel wording is now neutral
+  (`SOCIAL_PUBLISH_NOTICES` in `social-publish-preview.tsx`): it says a
+  publish MAY send a real message, and the buttons read `تأیید و انتشار`.
+  The old "trial send / nothing leaves this machine" claims are gone because
+  the browser cannot read the live flag. The staged view lists the Telegram
+  button label and URL beside the caption, with a note that the button sits
+  under the message and is not part of the text; when the snapshot has no
+  keyboard it says so. `social-publish-preview.test.ts` covers the neutral
+  wording, the label/URL display, the no-button state and that Instagram
+  never shows the Telegram block.
+- Multipart keyboard serialization (2026-12-13). The live transport's
+  `_multipart` helper encoded `reply_markup` with Python `repr`, which is not
+  valid Bot API JSON (single quotes, `True`/`None`). Dict and list values are
+  now encoded with `json.dumps`, so the photo path carries the same valid
+  keyboard JSON as the text path. `MultipartKeyboardTests`
+  (`test_d196_telegram_format.py`) extracts the multipart field and parses it
+  as JSON.
+- Instagram: `LiveInstagramGraphAdapter` implements create (`POST /media`) →
+  poll `status_code=FINISHED` → `POST /media_publish` with `creation_id`,
+  proxy-aware transport, token redaction and local aspect-ratio/public-URL
+  refusals. It is covered by mocked Meta tests only; with
+  `INSTAGRAM_LIVE_ENABLED=false` the channel runs through the mock adapter and
+  records `MOCK_PUB_*`, so one Admin UI publish returns both channel receipts
+  (`PUBLISHED` / `PUBLISHED`).
+- Tests: 123 targeted Python tests (0 fail, 2 skipped), 718 Commerce tests
+  (0 fail), `tsc --noEmit` exit 0. Full local `discover` failures are the
+  pre-existing security/portability sweeps, verified on a clean `HEAD`
+  worktree.
+- Review follow-up (2026-12-13): the two gaps found in the read-only audit —
+  the non-JSON multipart `reply_markup` and the misleading Admin UI wording —
+  are fixed and covered by tests (see the two bullets above).
+
+**Remaining unverified.** A real Instagram publish (no `INSTAGRAM_ACCESS_TOKEN`
+/ `INSTAGRAM_ACCOUNT_ID`; Meta needs a public `image_url` and local media URLs
+are `127.0.0.1`), a live Admin UI click-through (the wording and button preview
+are unit-tested, but the browser flow was not clicked through), and the
+Windows no-`fcntl` overlap case.

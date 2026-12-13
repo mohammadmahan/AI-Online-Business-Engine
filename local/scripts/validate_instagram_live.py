@@ -23,9 +23,18 @@ Two verification layers:
     Requires the full gate. Performs ONE read-only GET of the
     business account fields (id/username/followers_count) — no
     container, no publish, no mutation. Exits 2 without credentials —
-    never a false pass.
+    never a false pass. Credentials are read from the environment, then
+    from the gitignored `local/.env` (INSTAGRAM_ACCESS_TOKEN,
+    INSTAGRAM_ACCOUNT_ID or the legacy INSTAGRAM_BUSINESS_ID).
+    HTTP(S)_PROXY / HTTPS_PROXY are honored for the probe.
 
-Exit codes: 0 drill PASSED · 1 drill FAILED · 2 cannot assess.
+  MOCK MODE (`mock`)
+    Offline probe drill: the SAME probe/parse/exit-code path runs against
+    three canned responses (200 ok, 400 Graph error, proxy/network
+    failure). No credential and no network is used, so response parsing
+    and error codes are verifiable without Meta access.
+
+Exit codes: 0 PASSED · 1 FAILED / API error · 2 cannot assess.
 """
 from __future__ import annotations
 
@@ -52,6 +61,125 @@ from canonical.instagram_publisher import _TokenExpired  # noqa: E402
 
 OFFLINE = "offline"
 LIVE = "live"
+MOCK = "mock"
+ACCOUNT_ENV = "INSTAGRAM_ACCOUNT_ID"
+LOCAL_ENV_FILE = REPO / "local" / ".env"
+
+
+def _load_local_env() -> None:
+    """Fill missing Instagram keys from the gitignored local/.env.
+
+    The environment always wins; a real value is never printed. Values
+    without a credential stay unset, so the gate still exits 2.
+    """
+    names = (LIVE_ENV_FLAG, TOKEN_ENV, ACCOUNT_ENV, BUSINESS_ENV)
+    if not LOCAL_ENV_FILE.is_file():
+        return
+    if os.environ.get(TOKEN_ENV) and (os.environ.get(ACCOUNT_ENV)
+                                      or os.environ.get(BUSINESS_ENV)):
+        return
+    for raw in LOCAL_ENV_FILE.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key in names and value:
+            os.environ.setdefault(key, value)
+
+
+def _account_id() -> str:
+    return (os.environ.get(ACCOUNT_ENV)
+            or os.environ.get(BUSINESS_ENV) or "").strip()
+
+
+def _redact_all(text, token: str = "") -> str:
+    """Redact Graph token markers and the exact token value."""
+    out = redact(str(text))
+    if token:
+        out = out.replace(str(token), "[REDACTED]")
+    return out
+
+
+def _proxy_summary() -> str:
+    """The proxy in use, without credentials, or 'none'."""
+    import urllib.request
+    from urllib.parse import urlsplit
+    proxies = urllib.request.getproxies()
+    raw = proxies.get("https") or proxies.get("http") or ""
+    if not raw:
+        return "none"
+    parts = urlsplit(raw if "//" in raw else f"//{raw}")
+    host = parts.hostname or ""
+    port = f":{parts.port}" if parts.port else ""
+    return f"{parts.scheme or 'proxy'}://{host}{port}"
+
+
+def _probe(transport, account: str, token: str):
+    """GET the account fields. Returns (kind, payload).
+
+    kind: "ok" | "api" (payload = status, error dict) | "network" |
+    "bad_json". The URL is never printed.
+    """
+    url = (f"https://graph.facebook.com/{GRAPH_API_VERSION}/{account}"
+           f"?fields=id,username&access_token={token}")
+    try:
+        status, raw = transport(url)
+    except (TimeoutError, OSError) as exc:
+        return "network", str(exc)
+    try:
+        body = json.loads(raw)
+    except (TypeError, ValueError):
+        return "bad_json", raw
+    if status == 200 and isinstance(body, dict) and body.get("id"):
+        return "ok", body
+    error = body.get("error") if isinstance(body, dict) else None
+    return "api", (status, error if isinstance(error, dict) else
+                   {"message": str(raw)[:200]})
+
+
+def _evaluate(transport, account: str, token: str):
+    """One probe -> (exit_code, message). The live and mock modes share it."""
+    kind, payload = _probe(transport, account, token)
+    if kind == "ok":
+        username = payload.get("username", "?")
+        return 0, (f"business account reachable: @{username} "
+                   f"(id {payload.get('id')}, {GRAPH_API_VERSION})")
+    if kind == "api":
+        status, error = payload
+        code = error.get("code", "?")
+        message = error.get("message", "")
+        hint = "token invalid or expired" if str(code) in ("190", "102") \
+            else "check the account id and token scopes"
+        return 1, (f"graph HTTP {status}: {message} (code {code}; {hint})")
+    if kind == "network":
+        return 1, f"unreachable: {payload}"
+    return 1, "graph returned a non-JSON body"
+
+
+def _http_transport():
+    """urlopen transport that honors HTTP_PROXY/HTTPS_PROXY/NO_PROXY."""
+    import urllib.error
+    import urllib.request
+
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler(urllib.request.getproxies()))
+
+    def transport(url: str):
+        request = urllib.request.Request(url,
+                                         headers={"Accept":
+                                                  "application/json"})
+        try:
+            with opener.open(request, timeout=15) as resp:
+                return resp.status, resp.read(65536).decode(
+                    "utf-8", "replace")
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.read(65536).decode("utf-8", "replace")
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise ConnectionError(str(exc))
+
+    return transport
 
 
 def _gate() -> bool:
@@ -194,48 +322,86 @@ def run_offline() -> int:
 
 def run_live() -> int:
     print("=== INSTAGRAM LIVE PROBE (opt-in, READ-ONLY) ===")
-    os.environ.setdefault(LIVE_ENV_FLAG, "true")
-    if os.environ.get(LIVE_ENV_FLAG) != "true":
-        print("  [GATE] INSTAGRAM_LIVE_ENABLED is not true")
+    _load_local_env()
+    if os.environ.get(LIVE_ENV_FLAG, "").strip().lower() != "true":
+        print(f"  [GATE] {LIVE_ENV_FLAG} is not true")
+        print("=== CANNOT PROBE (exit 2) — set INSTAGRAM_LIVE_ENABLED=true "
+              "to authorize the read-only probe ===")
         return 2
     token = os.environ.get(TOKEN_ENV, "").strip()
-    business = os.environ.get(BUSINESS_ENV, "").strip()
-    if not token or not business:
-        print(f"  [GATE] {TOKEN_ENV}/{BUSINESS_ENV} missing — set "
-              "INSTAGRAM_LIVE_ENABLED=true and both keys to authorize "
-              "the read-only probe")
+    account = _account_id()
+    if not token or not account:
+        missing = [name for name, value in
+                   ((TOKEN_ENV, token),
+                    (f"{ACCOUNT_ENV} (or {BUSINESS_ENV})", account))
+                   if not value]
+        print(f"  [GATE] missing credential(s): {', '.join(missing)}")
+        print(f"  [GATE] set them in the environment or in "
+              f"{LOCAL_ENV_FILE.relative_to(REPO)} (gitignored), then "
+              "re-run this script with `live`")
+        print("=== CANNOT PROBE (exit 2) — no false pass without "
+              "credentials ===")
         return 2
-    import urllib.error
-    import urllib.request
-
-    url = (f"https://graph.facebook.com/{GRAPH_API_VERSION}/{business}"
-           f"?fields=id,username,followers_count"
-           f"&access_token={token}")
+    print(f"  proxy in use: {_proxy_summary()}")
+    credential = token
     try:
-        with urllib.request.urlopen(url, timeout=10) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-        username = redact(str(body.get("username", "?")))
-        followers = body.get("followers_count", "?")
-        print(f"  [OK  ] business account reachable: @{username} "
-              f"(followers={followers}, {GRAPH_API_VERSION})")
-    except urllib.error.HTTPError as exc:
-        detail = redact(exc.read().decode("utf-8", "replace")[:200])
-        print(f"  [FAIL] graph HTTP {exc.code}: {detail}")
-        return 1
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        print(f"  [FAIL] unreachable: {redact(str(exc))}")
+        code, message = _evaluate(_http_transport(), account, token)
+    except ConnectionError as exc:
+        code, message = 1, f"unreachable: {exc}"
+    print(f"  [{'OK  ' if code == 0 else 'FAIL'}] "
+          f"{_redact_all(message, credential)}")
+    if code != 0:
+        print("=== LIVE PROBE FAILED (exit 1) ===")
         return 1
     print("  Read-only: no container created, no publish, no mutation.")
     print("=== LIVE VERIFIED (exit 0) ===")
     return 0
 
 
+def run_mock() -> int:
+    """Offline probe drill: parsing and exit codes without a credential."""
+    print("=== INSTAGRAM PROBE MOCK DRILL (offline) ===")
+    token = "EAAGmockTOKEN1234567890"
+    account = "17841400000000000"
+    cases = [
+        ("ok", lambda url: (200, json.dumps(
+            {"id": account, "username": "shoplifse_demo"})), 0, "@shoplifse_demo"),
+        ("graph error", lambda url: (400, json.dumps(
+            {"error": {"message": f"Error validating access token {token}",
+                       "code": 190}})), 1, "code 190"),
+        ("network", lambda url: (_ for _ in ()).throw(
+            ConnectionError("proxy refused at 127.0.0.1:8080")), 1,
+         "unreachable"),
+        ("bad json", lambda url: (200, "<html>not json</html>"), 1,
+         "non-JSON"),
+    ]
+    good = True
+    for label, transport, want_code, want_text in cases:
+        try:
+            code, message = _evaluate(transport, account, token)
+        except ConnectionError as exc:
+            code, message = 1, f"unreachable: {exc}"
+        message = _redact_all(message, token)
+        leaked = token in message
+        if code != want_code or want_text not in message or leaked:
+            print(f"  [FAIL] {label}: code={code} message={message}")
+            good = False
+        else:
+            print(f"  [OK  ] {label} → exit {code}: {message}")
+    print("  No credential was read and no network call was made.")
+    print("=== MOCK VERIFIED (exit 0) ===" if good
+          else "=== MOCK FAILED (exit 1) ===")
+    return 0 if good else 1
+
+
 def main() -> int:
     mode = sys.argv[1] if len(sys.argv) > 1 else OFFLINE
     if mode == LIVE:
         return run_live()
+    if mode == MOCK:
+        return run_mock()
     if mode != OFFLINE:
-        print(f"usage: {Path(__file__).name} [offline|live]")
+        print(f"usage: {Path(__file__).name} [offline|live|mock]")
         return 2
     return run_offline()
 

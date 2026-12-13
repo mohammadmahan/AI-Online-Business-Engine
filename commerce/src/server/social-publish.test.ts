@@ -22,8 +22,12 @@ import {
   type SocialRequest,
 } from '@/server/social-publish';
 import {
+  PURCHASE_BUTTON_LABEL,
+  absolutePublicUrl,
   buildStageRequest,
   currentInputs,
+  enhancedTelegramText,
+  formatToman,
   mediaByteLength,
   mediaHashFromStoragePath,
 } from '@/server/social-publish-snapshot';
@@ -252,6 +256,86 @@ describe('D-195 bridge — refusals are real refusals', () => {
     });
     assert.equal(result.ok, true);
     assert.equal(seen[0]?.action, 'stage');
+  });
+});
+
+describe('D-196 Telegram format and buy button', () => {
+  const ENHANCED = {
+    ...PRODUCT,
+    priceToman: 1_250_000,
+    purchaseUrl: 'https://shop.example.com/products/silk-shirt',
+    features: ['جنس: ابریشم', 'فصل: چهارفصل'],
+  };
+
+  it('groups Tomans and accepts only public absolute URLs', () => {
+    assert.equal(formatToman(1_250_000), '1,250,000');
+    assert.equal(formatToman(0), '');
+    assert.equal(formatToman(null), '');
+    assert.equal(absolutePublicUrl('https://shop.example.com/products/x'),
+      'https://shop.example.com/products/x');
+    assert.equal(absolutePublicUrl('http://127.0.0.1:3001/products/x'), null);
+    assert.equal(absolutePublicUrl('/products/x'), null);
+    assert.equal(absolutePublicUrl('ftp://shop.example.com/x'), null);
+  });
+
+  it('lays out title, price, highlights and hashtags', () => {
+    const text = enhancedTelegramText({
+      title: 'شومیز ابریشمی یقه گرد',
+      baseText: 'اطلاعیهٔ آزمایشی\n\n#پاییز',
+      priceToman: 1_250_000,
+      features: ['جنس: ابریشم', 'فصل: چهارفصل'],
+    });
+    assert.equal(text, [
+      '✨ شومیز ابریشمی یقه گرد',
+      'اطلاعیهٔ آزمایشی\n\n#پاییز',
+      '💰 قیمت: 1,250,000 تومان',
+      '• جنس: ابریشم\n• فصل: چهارفصل',
+    ].join('\n\n'));
+  });
+
+  it('stages the enhanced caption with a URL-only inline keyboard', () => {
+    const result = buildStageRequest({
+      actor: 'admin',
+      product: ENHANCED,
+      preview: PREVIEW,
+      media: MEDIA,
+      chatId: '@shop_demo',
+      slot: SLOT,
+      aspectRatio: '4:5',
+    });
+    assert.equal(result.ok, true);
+    if (!result.ok) {
+      return;
+    }
+    const telegram = (result.request.channels as Record<string, Record<string, unknown>>).telegram;
+    assert.equal(telegram?.text,
+      '✨ شومیز ابریشمی یقه گرد\n\nاطلاعیهٔ آزمایشی\n\n#پاییز\n\n' +
+      '💰 قیمت: 1,250,000 تومان\n\n• جنس: ابریشم\n• فصل: چهارفصل');
+    assert.deepEqual(telegram?.inline_keyboard, [[{
+      text: PURCHASE_BUTTON_LABEL,
+      url: ENHANCED.purchaseUrl,
+    }]]);
+    assert.equal(result.request.purchase_url, ENHANCED.purchaseUrl);
+  });
+
+  it('keeps the approved text when there is no pricing or URL', () => {
+    const result = buildStageRequest({
+      actor: 'admin',
+      product: PRODUCT,
+      preview: PREVIEW,
+      media: MEDIA,
+      chatId: '@shop_demo',
+      slot: SLOT,
+      aspectRatio: '4:5',
+    });
+    assert.equal(result.ok, true);
+    if (!result.ok) {
+      return;
+    }
+    const telegram = (result.request.channels as Record<string, Record<string, unknown>>).telegram;
+    assert.equal(telegram?.text, 'اطلاعیهٔ آزمایشی\n\n#پاییز');
+    assert.equal(telegram?.inline_keyboard, undefined);
+    assert.equal(result.request.purchase_url, undefined);
   });
 });
 
