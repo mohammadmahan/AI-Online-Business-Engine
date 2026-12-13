@@ -6632,3 +6632,122 @@ Credentials remain owner-gated (D-045); no migration and no deploy in any phase.
       `test_phase5_telegram_keyboard`, `test_d196_instagram_live`), Commerce
       `npm run typecheck` and focused UI/server tests. All pass.
 
+### D-197 — Social Publication Scheduling, Recurrence, and Queue Engine — design accepted, 2026-12-13
+
+Status: **ACCEPTED (Design & Roadmap Phase)**. Decision record:
+`DECISIONS.md` D-197. No schema, migration, worker or UI exists yet; every
+item below is open. Nothing here runs a live send or a live migration.
+Depends on D-196 (approved stage, live/mock dispatch, `fcntl` lock).
+
+**Phase 1 — Schema, migration and server actions**
+- [ ] Add the `social_publish_job_status` enum: `PENDING`, `RUNNING`,
+      `COMPLETED`, `FAILED`, `CANCELLED`, `SKIPPED_OUT_OF_STOCK`.
+  - [ ] Export it from `commerce/src/db/schema/index.ts` with its type alias.
+  - [ ] Reuse the existing `social_channel` enum; add no third value.
+- [ ] Add `commerce/src/db/schema/social-publish-jobs.ts` with the table
+      `social_publish_jobs`.
+  - [ ] Columns exactly as in D-197 §1, including the new `parent_job_id`
+        self-reference.
+  - [ ] `uniqueIndex` on `idempotency_key`.
+  - [ ] `index` on `(status, scheduled_at)`, on
+        `(product_id, channel, scheduled_at)` and on `parent_job_id`.
+  - [ ] `check` on `current_iteration between 1 and repeat_count`.
+  - [ ] `check` on `(repeat_count = 1) = (interval_hours is null)`.
+  - [ ] `check` on `interval_hours between 1 and 720` when present.
+  - [ ] `check` on `repeat_count between 1 and 30`.
+  - [ ] `check` on `status <> 'FAILED' or last_error is not null`.
+- [ ] Write the `idempotency_key` builder (job id + iteration + ISO-8601 UTC
+      second-precision time) as one pure helper with unit tests.
+- [ ] Generate the Drizzle migration (number assigned at generation; do NOT
+      run `db:migrate` against a live database in this phase).
+  - [ ] `npm run db:check` passes.
+- [ ] Repository contract additions: `createSocialPublishJob`,
+      `listSocialPublishJobs`, `cancelSocialPublishJob`.
+  - [ ] Implement in `repository.ts` (Postgres).
+  - [ ] Implement in `repository-memory.ts` with the same semantics.
+  - [ ] `cancelSocialPublishJob` is a conditional update on
+        `status = 'PENDING'` and returns whether it changed a row.
+- [ ] Server actions in `commerce/src/server/actions/social-publish.ts`.
+  - [ ] `scheduleSocialPublication(productId, input)`.
+  - [ ] `cancelSocialPublication(jobId)`.
+  - [ ] `listSocialPublishJobs(productId, channel)`.
+  - [ ] Each action requires the admin session.
+  - [ ] Typed failures: `INVALID_SCHEDULE`, `NOT_FOUND`, `NOT_CANCELLABLE`,
+        `VALIDATION_ERROR`.
+- [ ] Validation rules with tests.
+  - [ ] A past `scheduled_at` is refused.
+  - [ ] `repeat_count` outside `1..30` is refused.
+  - [ ] `repeat_count > 1` with no interval is refused.
+  - [ ] `interval_hours` outside `1..720` is refused.
+  - [ ] Non-UUID product or job id is refused.
+- [ ] Cancel race test: a cancel that arrives after the worker claims the row
+      reports `NOT_CANCELLABLE` and does not overwrite the send.
+
+**Phase 2 — Dispatcher worker, recurrence and guards**
+- [ ] Add `commerce/scripts/dispatch-social-jobs.mjs` following the existing
+      `dispatch-scheduler.mjs` pattern; no new service, no cron system.
+- [ ] Claim query in one transaction:
+      `PENDING` + `scheduled_at <= now()` + `ORDER BY scheduled_at` +
+      `LIMIT n` + `FOR UPDATE SKIP LOCKED` → `RUNNING`.
+  - [ ] Test: two concurrent workers claim different rows, never the same one.
+  - [ ] Test: the second worker does not block on the first worker's rows.
+- [ ] Approval resolution before dispatch.
+  - [ ] Missing stage → `FAILED` with a `last_error` and no send.
+  - [ ] Expired stage → `FAILED` with a `last_error` and no send.
+  - [ ] Snapshot digest mismatch → refusal, no send.
+- [ ] Inventory guard.
+  - [ ] One shared `productHasStock` helper; no ad-hoc stock query.
+  - [ ] Stock zero → `SKIPPED_OUT_OF_STOCK`, no dispatch, chain stops.
+  - [ ] Test: stock becomes zero between approve and due time.
+- [ ] Recurrence handler.
+  - [ ] On `PUBLISHED` and `current_iteration < repeat_count`, insert the child
+        row with `parent_job_id`, incremented iteration, `scheduled_at =
+        now() + interval_hours` and a fresh `idempotency_key`.
+  - [ ] Last iteration inserts nothing.
+  - [ ] Test: three-iteration chain with a fake clock places each start at the
+        previous completion plus the interval.
+- [ ] Lease rule.
+  - [ ] A `RUNNING` row older than 15 minutes is reclaimed and marked `FAILED`
+        (`lease expired; no receipt`).
+  - [ ] A reclaimed row is never re-sent.
+  - [ ] The worker never resends an `UNKNOWN` receipt.
+- [ ] Dispatch integration.
+  - [ ] Call the existing D-196 CLI with `idempotency_key` as the dedupe key.
+  - [ ] Map the receipt: `PUBLISHED` → `COMPLETED`, `FAILED` → `FAILED`,
+        `UNKNOWN` → keep `RUNNING` for the lease rule.
+  - [ ] Live flag on with a missing credential still fails closed (D-196).
+- [ ] Keep the D-074 publish key, the canonical ledger and the
+      `fcntl.flock` path unchanged; a duplicate job yields one receipt.
+- [ ] Tests with fake timers/mock CLI only; no live send in any test.
+
+**Phase 3 — Admin UI**
+- [ ] Add the publish-mode control to the staged section: `اکنون` / `زمان‌بندی`.
+- [ ] Add the date and time inputs; convert to UTC; show the local rendering.
+- [ ] Add recurrence inputs: repeat count `1..30`, interval value, unit
+      (`ساعت` / `روز`) mapped to `interval_hours`.
+- [ ] Show the computed next occurrences before confirmation.
+- [ ] Keep the existing approval checkbox; label the button
+      `تأیید و زمان‌بندی` in scheduled mode.
+- [ ] Add `social-publish-queue.tsx`: `scheduled_at`, iteration (`۲ از ۳`),
+      status badge, `last_error` when set.
+- [ ] Add the `لغو` action for `PENDING` rows only.
+- [ ] Hide or disable cancel for `RUNNING`; keep `CANCELLED` visible as history.
+- [ ] Show a neutral notice that a schedule may send real messages (D-196).
+- [ ] Focused component tests: form validation, badge states, cancel
+      availability, and no cancel button on `RUNNING` or `COMPLETED`.
+- [ ] `npm run typecheck` exit 0.
+
+**Phase 4 — Offline integration, resilience and closeout**
+- [ ] End-to-end offline test: schedule → due → guard → dispatch → child row.
+- [ ] Mock timer suite that covers a multi-day chain without waiting.
+- [ ] Resilience checks.
+  - [ ] Worker crash mid-dispatch leaves `RUNNING` and later becomes `FAILED`.
+  - [ ] Cancel during `RUNNING` is refused and changes nothing.
+  - [ ] Sold-out after approval skips the iteration and stops the chain.
+  - [ ] Two workers on one due row produce one receipt.
+- [ ] Verify no test sends a live message and no test touches a live database.
+- [ ] Update `DATA_MODEL.md` with the table and its constraints.
+- [ ] Update `DECISIONS.md` D-197 from design-only to implemented, with
+      evidence and the unverified items named.
+- [ ] Re-run the focused suites and record the counts here.
+

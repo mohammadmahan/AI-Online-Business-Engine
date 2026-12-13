@@ -8219,3 +8219,200 @@ mock send. No push, no deploy and no database migration is part of this record.
 are `127.0.0.1`), a live Admin UI click-through (the wording and button preview
 are unit-tested, but the browser flow was not clicked through), and the
 Windows no-`fcntl` overlap case.
+
+## D-197: Automated Social Publication Scheduling, Recurrence, and Queue Engine for Local Commerce
+
+**Date:** 2026-12-13 · **Status:** ACCEPTED (Design & Roadmap Phase)
+
+**Situation.** D-196 publishes one approved publication at the moment the
+merchant clicks. The merchant must be at the screen for every post. Nothing in
+the repository decides WHEN a post goes out, how often it repeats, or what
+happens when the product sells out between the approval and the send.
+
+**Problem statement.** Store owners need autonomous control over when and how
+often product promotions appear on Telegram and Instagram, without a manual
+trigger at dispatch time. They need future scheduling, periodic reposting
+(repeat count, configurable hour/day intervals), stock-depletion safety, and
+the ability to review or cancel queued publications.
+
+**Scope.** Add a scheduling, recurrence and queue layer ABOVE the D-196
+publish path. The approved text, the contract-valid payload, the D-074 publish
+key, the live/mock adapters, the HITL approval and the file lock stay exactly
+as they are. This decision adds a job table, a polling worker, an inventory
+guard, a recurrence chain and the Admin UI controls.
+
+Out of scope: any second publisher path, any change to the canonical Python
+contracts, any credential, any live database migration in this record, the old
+mock `social_post_outbox` (D-195), and any new queue technology (no Redis, no
+cron system, no external scheduler). G-6 stands: every send still goes through
+`local/scripts/social_publish_local.py` and the canonical publishers.
+
+### 1. Data architecture — `social_publish_jobs`
+
+One row is one scheduled attempt for one product on one channel. The table is
+a Commerce (PostgreSQL, D-055) table, written with Drizzle like the D-172
+schema. `timestamptz` stores UTC; the UI renders the store timezone
+(`Asia/Tehran`).
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `id` | `uuid` | Primary key, `defaultRandom()`. |
+| `product_id` | `uuid` | NOT NULL, `references products.id` `onDelete: cascade`. |
+| `channel` | enum `social_channel` | NOT NULL. Reuses the existing enum: `'TELEGRAM'`, `'INSTAGRAM'`. |
+| `scheduled_at` | `timestamptz` | NOT NULL. The exact trigger time (UTC). |
+| `status` | enum `social_publish_job_status` | NOT NULL, default `'PENDING'`. Values: `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`, `CANCELLED`, `SKIPPED_OUT_OF_STOCK`. |
+| `repeat_count` | `integer` | NOT NULL, default `1`. Total planned iterations of the chain, `1..30`. |
+| `current_iteration` | `integer` | NOT NULL, default `1`. This row's index in the chain, `1..repeat_count`. |
+| `interval_hours` | `integer` | NULL. Hours between successive reposts. NULL exactly when `repeat_count = 1`; `1..720` otherwise. A day interval is stored as `hours = days * 24`; one column, one unit. |
+| `idempotency_key` | `text` | NOT NULL, UNIQUE. Derived as `job_id + ':' + iteration + ':' + scheduled_at` (ISO-8601 UTC, second precision), e.g. `8f1c…:2:2030-01-08T09:00:00Z`. One key per chain step, so a repeated worker pass can never send the same step twice. |
+| `parent_job_id` | `uuid` | NULL, self-reference `references social_publish_jobs.id` `onDelete: cascade`. **Added by the child-job model** (see §3): the iteration that spawned this row. NULL for iteration 1. |
+| `last_error` | `text` | NULL. Human-readable failure diagnostics; set only with `FAILED`. Never holds a token or a response body. |
+| `created_at` | `timestamptz` | NOT NULL, `defaultNow()`. |
+| `updated_at` | `timestamptz` | NOT NULL, `defaultNow()`. The worker also uses it as the `RUNNING` lease stamp. |
+
+Indexes and constraints (all enforced in the database, not only in code):
+
+- `uniqueIndex` on `idempotency_key`.
+- `index` on `(status, scheduled_at)` — the worker's polling query.
+- `index` on `(product_id, channel, scheduled_at)` — the queue view.
+- `index` on `parent_job_id` — chain lookup.
+- `check` `current_iteration between 1 and repeat_count`.
+- `check` `(repeat_count = 1) = (interval_hours is null)`.
+- `check` `interval_hours is null or interval_hours between 1 and 720`.
+- `check` `repeat_count between 1 and 30`.
+- `check` `status <> 'FAILED' or last_error is not null`.
+
+The job row stores **no approved text**. That is deliberate: the approved
+caption, the media hash and the payload stay in the D-194/D-196 stage record,
+which is the only source of what the merchant approved. The job is a pointer
+plus a clock, so a schedule cannot carry text that was never approved.
+
+### 2. Engine architecture and workflow
+
+**Dispatcher / polling worker** (`commerce/scripts/dispatch-social-jobs.mjs`,
+run by the existing scheduler pattern used by
+`dispatch-scheduler.mjs`; it is not a new service):
+
+1. Claim in one transaction:
+   `UPDATE social_publish_jobs SET status='RUNNING', updated_at=now()
+   WHERE id IN (SELECT id FROM social_publish_jobs WHERE status='PENDING'
+   AND scheduled_at <= now() ORDER BY scheduled_at LIMIT $n FOR UPDATE
+   SKIP LOCKED) RETURNING *`.
+   `FOR UPDATE SKIP LOCKED` is the optimistic lock: two workers never claim the
+   same row, and a worker never waits on another worker's row.
+2. Resolve the approved stage for `(product_id, channel)`. A missing, expired
+   or digest-mismatched stage fails the job with `last_error` and sends
+   nothing.
+3. Run the inventory guard (§2.1).
+4. Dispatch through the existing D-196 CLI with the job's
+   `idempotency_key` as the dedupe key, then write the terminal status from the
+   receipt: `PUBLISHED` → `COMPLETED`, `FAILED` → `FAILED`, `UNKNOWN` → keep
+   `RUNNING` and let the lease rule resolve it (never retried automatically).
+5. Release and exit. A lease older than 15 minutes is reclaimed by the next
+   pass; a reclaimed row is classified `FAILED` with
+   `last_error='lease expired; no receipt'`, never re-sent.
+
+**2.1 Inventory guard.** Before any dispatch the worker reads the product
+stock through one shared helper (`productHasStock`), not an ad-hoc query. If
+the stock is zero, the row becomes `SKIPPED_OUT_OF_STOCK` with
+`last_error='out of stock'`, no message is sent, and the chain stops: a
+sold-out product is not re-posted by the next iteration. The guard is a
+pre-flight read, not a reservation; the storefront remains the authority on
+stock.
+
+**2.2 Recurrence handler.** When a dispatch returns `COMPLETED` and
+`current_iteration < repeat_count`, the same transaction inserts the child row:
+`parent_job_id = completed.id`, `current_iteration = current_iteration + 1`,
+`scheduled_at = now() + interval_hours`, `repeat_count` and `interval_hours`
+copied, `status='PENDING'`, fresh `idempotency_key`. The child's time is
+measured from the actual completion, so a late run cannot collapse two
+iterations into the same minute. The last iteration inserts nothing: the
+chain is finished.
+
+**2.3 Idempotency and safety.** Three independent layers, each already proven
+in this repository:
+
+- the database `idempotency_key` UNIQUE (one insert per chain step);
+- the D-074 publish key and the canonical ledger's per-publication
+  `fcntl.flock`, with the store reloaded inside the lock
+  (`local/scripts/social_publish_local.py`, `local/canonical/social_publish_local.py`)
+  — a duplicate job cannot produce a second send or a second receipt;
+- the payload hash / snapshot digest from D-194/D-196 — a job points at an
+  approved snapshot, and a changed snapshot is a refusal, not a silent resend.
+
+A job never resends an `UNKNOWN` receipt, never retries a `FAILED` job
+automatically, and never falls back to a mock receipt when the live flag is on
+and a credential is missing (D-196 fail-closed rule kept).
+
+### 3. UI / UX architecture
+
+`commerce/src/components/admin/social-publish-panel.tsx` gains a publishing
+mode control in the staged section:
+
+- **Publish mode:** `اکنون` (now, the D-196 path) or `زمان‌بندی` (schedule).
+  Scheduling requires a date and a time; the value is converted to UTC and
+  refused if it is in the past.
+- **Recurrence:** repeat count `1..30`, and when the count is above 1 an
+  interval value plus a unit (`ساعت` / `روز`) that is stored as
+  `interval_hours`. The form shows the computed next occurrences before the
+  merchant confirms.
+- **Confirmation:** the existing approval checkbox stays; the button reads
+  `تأیید و زمان‌بندی` for a scheduled job, and the result line names the exact
+  UTC time and the local rendering.
+
+A new **queue table** (`social-publish-queue.tsx`) lists the jobs of the
+current product with `scheduled_at`, iteration (`۲ از ۳`), status badge, and
+`last_error` when present. `PENDING` rows have an explicit `لغو` action; a
+`CANCELLED` row stays visible as history. `RUNNING` rows show the lease state
+and no cancel button. The table is read-only for `COMPLETED`,
+`SKIPPED_OUT_OF_STOCK` and `FAILED` rows.
+
+Server actions, following the existing `useActionState` pattern in
+`actions/social-publish.ts`: `scheduleSocialPublication`,
+`cancelSocialPublication`, `listSocialPublishJobs`. All three require the
+admin session like every other action, validate every field with the same
+`isUuid`/enum helpers, and return typed failure codes
+(`INVALID_SCHEDULE`, `NOT_FOUND`, `NOT_CANCELLABLE`, `VALIDATION_ERROR`).
+Cancellation is a conditional update (`status='PENDING'` in the WHERE clause),
+so a cancel that races the worker loses cleanly instead of overwriting a send.
+
+### 4. Four-phase delivery roadmap
+
+**Phase 1 — Schema and server actions.** `social_publish_job_status` enum; the
+`social_publish_jobs` table with the constraints above; generated Drizzle
+migration (number assigned at generation time; nothing is executed by this
+record); repository methods (`createSocialPublishJob`,
+`listSocialPublishJobs`, `cancelSocialPublishJob`) in both the Postgres and the
+memory repository; the three server actions; unit tests for validation,
+refusal and cancellation races.
+
+**Phase 2 — Worker, recurrence and guards.** The polling worker with
+`FOR UPDATE SKIP LOCKED`; the inventory guard; the recurrence handler; the
+lease rule; dispatch through the D-196 CLI. Tests with fake clocks and a mocked
+CLI: claim once under two workers, stock-zero skip, chain of three
+iterations, lease expiry, dependency on an expired approval.
+
+**Phase 3 — Admin UI.** Publish-mode control, recurrence inputs and next-run
+preview, the queue table with badges and the cancel action, and focused
+component tests for the form validation and the badge/action states.
+
+**Phase 4 — Integration and closeout.** Offline end-to-end tests (schedule → due
+→ guard → dispatch → child row), mock timers, resilience checks (worker crash
+mid-send, cancel during `RUNNING`, sold-out after approval), a live-free
+verification that no message is sent by tests, and documentation wrap-up in
+`DECISIONS.md`, `TODO.md` and `DATA_MODEL.md`.
+
+### 5. Risks and limits
+
+- Poll granularity is the worker run interval; a job can start up to that
+  interval late. No hard real-time promise is made.
+- Recurrence is capped at 30 iterations, so a chain cannot run unbounded.
+- A skipped or failed iteration stops the chain; the merchant restarts by
+  scheduling again.
+- The queue is per product and channel. Two products cannot share one job.
+- No credential, migration execution, deploy or live send is authorized by
+  this record. Live sends stay owner-gated (D-045) and flag-gated (D-196).
+
+**Status of the phases:** design accepted only. No schema, code, migration or
+UI from this decision exists in the repository yet; the checklist lives in
+`TODO.md`.
