@@ -7,6 +7,7 @@ export { commerce } from './schema';
 export {
   productStatus,
   orderStatus,
+  orderPaymentMethod,
   discountType,
   orderStatusSource,
   notificationChannel,
@@ -18,6 +19,7 @@ export {
 export type {
   ProductStatus,
   OrderStatus,
+  OrderPaymentMethod,
   DiscountType,
   OrderStatusSource,
   NotificationChannel,

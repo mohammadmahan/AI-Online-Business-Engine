@@ -5,12 +5,14 @@ import type { OrderStatus } from '@/db/schema';
 import {
   ORDER_STATUS_LABELS,
   ORDER_TRANSITIONS,
+  RESTOCKING_STATUSES,
   TRACKING_ALLOWED_STATUSES,
   canSetTracking,
   canTransition,
   computeTotals,
   isTerminal,
   nextStatuses,
+  normalizeOrderNumber,
   transitionConfirmation,
 } from '@/lib/order-rules';
 import type { OrderDetail } from '@/server/repository';
@@ -21,7 +23,16 @@ import type { OrderDetail } from '@/server/repository';
  * pin the edges (not just the states) that the roadmap left to be inferred.
  */
 describe('order lifecycle (§2.3)', () => {
-  const ALL_STATUSES: OrderStatus[] = ['PENDING', 'PAID', 'PROCESSING', 'SHIPPED', 'CANCELLED'];
+  const ALL_STATUSES: OrderStatus[] = [
+    'PENDING',
+    'PAID',
+    'PROCESSING',
+    'SHIPPED',
+    'CANCELLED',
+    'DELIVERED',
+    'RETURNED',
+    'REFUNDED',
+  ];
 
   it('covers every status in the schema enum', () => {
     assert.deepEqual(Object.keys(ORDER_TRANSITIONS).sort(), [...ALL_STATUSES].sort());
@@ -30,12 +41,22 @@ describe('order lifecycle (§2.3)', () => {
     }
   });
 
-  it('moves money before the parcel and stops at the shipped/ cancelled ends', () => {
+  it('moves money before the parcel and follows it to delivery, return or refund', () => {
     assert.deepEqual(nextStatuses('PENDING'), ['PAID', 'CANCELLED']);
     assert.deepEqual(nextStatuses('PAID'), ['PROCESSING', 'CANCELLED']);
     assert.deepEqual(nextStatuses('PROCESSING'), ['SHIPPED', 'CANCELLED']);
-    assert.deepEqual(nextStatuses('SHIPPED'), []);
+    assert.deepEqual(nextStatuses('SHIPPED'), ['DELIVERED', 'RETURNED']);
+    assert.deepEqual(nextStatuses('DELIVERED'), ['RETURNED']);
+    assert.deepEqual(nextStatuses('RETURNED'), ['REFUNDED']);
+    assert.deepEqual(nextStatuses('REFUNDED'), []);
     assert.deepEqual(nextStatuses('CANCELLED'), []);
+  });
+
+  it('refuses a refund that was never returned and a return that never shipped', () => {
+    assert.equal(canTransition('DELIVERED', 'REFUNDED'), false);
+    assert.equal(canTransition('PAID', 'REFUNDED'), false);
+    assert.equal(canTransition('PROCESSING', 'RETURNED'), false);
+    assert.equal(canTransition('RETURNED', 'RETURNED'), false);
   });
 
   it('never allows a self-transition or a skip-forward', () => {
@@ -50,19 +71,39 @@ describe('order lifecycle (§2.3)', () => {
     assert.equal(canTransition('PENDING', 'PAID'), true);
   });
 
-  it('treats shipped and cancelled as terminal', () => {
-    assert.equal(isTerminal('SHIPPED'), true);
+  it('treats refunded and cancelled as terminal, and shipped as still moving', () => {
+    assert.equal(isTerminal('REFUNDED'), true);
     assert.equal(isTerminal('CANCELLED'), true);
+    assert.equal(isTerminal('SHIPPED'), false, 'a shipped parcel can still arrive');
+    assert.equal(isTerminal('RETURNED'), false);
     assert.equal(isTerminal('PROCESSING'), false);
   });
 
+  it('restocks a cancellation and a return, and nothing else', () => {
+    assert.deepEqual(RESTOCKING_STATUSES, ['CANCELLED', 'RETURNED']);
+    assert.equal(RESTOCKING_STATUSES.includes('REFUNDED'), false);
+  });
+
   it('accepts a tracking code only once the order is moving', () => {
-    assert.deepEqual(TRACKING_ALLOWED_STATUSES, ['PROCESSING', 'SHIPPED']);
+    assert.deepEqual(TRACKING_ALLOWED_STATUSES, ['PROCESSING', 'SHIPPED', 'DELIVERED']);
     assert.equal(canSetTracking('PENDING'), false);
     assert.equal(canSetTracking('PAID'), false);
     assert.equal(canSetTracking('PROCESSING'), true);
     assert.equal(canSetTracking('SHIPPED'), true);
+    assert.equal(canSetTracking('DELIVERED'), true);
     assert.equal(canSetTracking('CANCELLED'), false);
+  });
+});
+
+describe('buyer order number (D-198 A4)', () => {
+  it('normalises a formatted id to the eight-character reference', () => {
+    assert.equal(normalizeOrderNumber('3f2a9c1b-8d4e-4a7f'), '3F2A9C1B');
+    assert.equal(normalizeOrderNumber(' 3F2A-9C1B '), '3F2A9C1B');
+  });
+
+  it('refuses a number too short to identify an order', () => {
+    assert.equal(normalizeOrderNumber('3F2A'), null);
+    assert.equal(normalizeOrderNumber(''), null);
   });
 });
 
@@ -107,6 +148,12 @@ describe('transition confirmations (§2.3 / irreversible actions)', () => {
         // badge, which the component renders.
         assert.match(copy.title, /لغو/);
         assert.equal(copy.danger, true);
+      } else if (status === 'RETURNED' || status === 'REFUNDED') {
+        // D-198 A3 — a return and a refund are also destructive, final moves.
+        // The title names the ACTION (مرجوعی / بازپرداخت), while the state's
+        // resulting label is rendered separately in the dialog's badge.
+        assert.match(copy.title, status === 'RETURNED' ? /مرجوعی/ : /بازپرداخت/);
+        assert.equal(copy.danger, true);
       } else {
         assert.match(copy.title, new RegExp(ORDER_STATUS_LABELS[status]));
         assert.equal(copy.danger, false);
@@ -132,6 +179,7 @@ function order(overrides: Partial<OrderDetail> = {}): OrderDetail {
     shippingAddress: 'تهران، خیابان ولیعصر',
     postalCode: '1234567890',
     paymentRefId: 'zp-1',
+    paymentMethod: 'ONLINE',
     items: [
       {
         id: 'item-1',

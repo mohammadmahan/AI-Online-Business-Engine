@@ -88,6 +88,20 @@ export interface ShippingQuote {
   priority: number;
   deliveryEstimate: ShippingDeliveryEstimate;
   capabilities: ShippingCapabilities;
+  /**
+   * D-198 A1 — true when the carrier collects the money at delivery.
+   *
+   * Derived from the pricing rule (`CASH_ON_DELIVERY`) OR the capability, so a
+   * registry entry that prices a carrier at 0 and still collects on delivery
+   * cannot be mistaken for a FREE carrier. Checkout reads this ONE flag to
+   * decide whether a gateway is involved at all.
+   */
+  cashOnDelivery: boolean;
+}
+
+/** One predicate for "this carrier is paid on delivery", used by quote + tests. */
+export function isCashOnDeliveryCarrier(carrier: ShippingCarrier): boolean {
+  return carrier.pricing.type === 'CASH_ON_DELIVERY' || carrier.capabilities.cashOnDelivery;
 }
 
 export type ShippingRefusalCode =
@@ -496,6 +510,7 @@ export function quoteShipping(
       priority: carrier.priority,
       deliveryEstimate: carrier.deliveryEstimate,
       capabilities: carrier.capabilities,
+      cashOnDelivery: isCashOnDeliveryCarrier(carrier),
     },
   };
 }
@@ -530,6 +545,7 @@ export const SHIPPING_METHODS: ShippingMethod[] = VALIDATED_DEFAULT_SHIPPING_CON
           ? carrier.pricing.base
           : 0,
     description: carrier.description,
+    cashOnDelivery: isCashOnDeliveryCarrier(carrier),
   }),
 );
 

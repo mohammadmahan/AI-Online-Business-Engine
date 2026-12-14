@@ -571,11 +571,14 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
 /** The inline sandbox order result; it never claims a payment that did not occur. */
 function CheckoutSuccess({ result }: { result: OrderPlaced }) {
   const paymentUnavailable = result.payment.status === 'UNAVAILABLE';
+  const cashOnDelivery = result.paymentMethod === 'CASH_ON_DELIVERY';
   const description = result.replayed
     ? 'این سبد پیش‌تر ثبت شده بود؛ سفارش تازه‌ای ایجاد نشد و موجودی یا تخفیف دوباره مصرف نشد.'
-    : paymentUnavailable
-      ? 'سفارش با وضعیت «در انتظار پرداخت» ثبت شده است؛ پرداخت آنلاین انجام نشده و هیچ مبلغی از مشتری دریافت نشده است.'
-      : 'سفارش با وضعیت «در انتظار پرداخت» ثبت شده است.';
+    : cashOnDelivery
+      ? 'سفارش ثبت شد. مبلغ سفارش هنگام تحویل به مأمور ارسال پرداخت می‌شود و پرداخت آنلاین انجام نمی‌شود.'
+      : paymentUnavailable
+        ? 'سفارش با وضعیت «در انتظار پرداخت» ثبت شده است؛ پرداخت آنلاین انجام نشده و هیچ مبلغی از مشتری دریافت نشده است.'
+        : 'سفارش با وضعیت «در انتظار پرداخت» ثبت شده است.';
 
   return (
     <section
@@ -600,6 +603,17 @@ function CheckoutSuccess({ result }: { result: OrderPlaced }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <dt className="text-sf-ink-muted">شناسهٔ سفارش</dt>
           <dd className="sf-code break-all text-sf-ink">{result.orderId}</dd>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <dt className="text-sf-ink-muted">پیگیری سفارش</dt>
+          <dd>
+            <Link
+              className="sf-link text-sf-caption"
+              href={`/orders/track?order=${encodeURIComponent(result.orderId.replace(/[^0-9a-zA-Z]/g, '').slice(0, 8).toUpperCase())}`}
+            >
+              صفحهٔ پیگیری سفارش
+            </Link>
+          </dd>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <dt className="text-sf-ink-muted">وضعیت پرداخت</dt>

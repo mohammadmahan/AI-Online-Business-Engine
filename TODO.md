@@ -12,6 +12,11 @@ Living task list for the AI-First Online Business Engine.
 > D-139). The earlier 2026-11-03 acceptance claim and the 2026-11-11 unverified
 > finding are retained as history. The latest isolated evidence is in
 > `docs/audits/remediation-2026-11-11.md`.
+>
+> **Active track (2026-12-14): D-198 Phase 1 — Order & Checkout Integrity.**
+> The D-198 roadmap is recorded in `DECISIONS.md`; the four milestones and the
+> Phase 1 evidence are at the end of this file. Everything stays local and
+> headless: no credential, no live payment or SMS call, no production migration.
 
 - Conventions: `[ ]` open, `[x]` done. Completed items stay until the
   phase closes.
@@ -6771,8 +6776,14 @@ component tests, not clicked through in a browser.
 - [x] Focused component tests: form validation, recurrence preview, badge
       states, cancel availability and the disabled state while cancelling.
 - [x] `npm run typecheck` exit 0; full suite 799 pass, 0 fail.
-- [ ] **Unverified:** a live Admin UI click-through with a real product and the
-      scheduler running against a database.
+- [x] **Verified headlessly against PostgreSQL (2026-12-14).** Evidence:
+      `commerce/src/__tests__/live-db/d197-admin-ui-live.test.ts` renders the
+      real panel, the schedule fields, the Tehran→UTC conversion and preview,
+      and the queue from real Postgres rows, then runs
+      `npm run scheduler:social-jobs -- --once` against the token-gated endpoint
+      to move a due job `PENDING` → `COMPLETED`. 4/4 tests pass on the
+      disposable harness (`COMMERCE_DATABASE_URL` on loopback:55431); without
+      that variable the suite skips by name. No browser was opened.
 
 **Phase 4 — Offline integration, resilience and closeout** — **DONE, 2026-12-14**
 
@@ -6816,7 +6827,71 @@ client: the dispatcher is injected and the repository is in-memory.
 - [x] Re-run the focused suites and record the counts here.
   Evidence: focused e2e 7 pass, 0 fail; full suite 806 pass, 0 fail;
   `tsc --noEmit` exit 0.
-- [ ] **Unverified:** a live Admin UI click-through and a real scheduled send
-      against a database (needs an approved D-196 publication).
+- [x] **Admin UI workflow verified headlessly** — same evidence as Phase 3:
+      the real panel, schedule preview, queue display and the real runner over a
+      real Postgres queue. Migration `0011_secret_komodo.sql` applied on the
+      harness: 12 journal rows, `commerce.social_publish_jobs` with its enum,
+      five CHECK constraints, three indexes and both foreign keys.
+      - Note: the scheduler test injects the D-196 ledger (one APPROVED
+        publication, `PUBLISHED` receipt), so no live message is sent.
+- [ ] **Unverified:** a real live dispatch of an approved D-196 publication
+      through `createLedgerSocialJobDispatcher` with live flags and
+      credentials (owner-gated, D-045/D-196).
 
 
+
+### D-198 — System Evolution Roadmap — Phase 1 implemented, 2026-12-14
+
+Decision record: `DECISIONS.md` D-198. The track has four milestones, worked in
+order; each is worked locally and headlessly, and no milestone authorizes a
+credential, a live payment/SMS call, a production migration or a deploy
+(D-045/D-139).
+
+- [ ] **Milestone 1 — Order & Checkout Integrity (Phase 1) — DONE, 2026-12-14**
+      (implementation listed below; the milestone stays open until a browser
+      click-through of the COD receipt and tracking page is recorded).
+- [ ] **Milestone 2 — Operational Reliability**: deployable/observable
+      schedulers, social publish retries, failure alerting, payment-verification
+      checks, stock history/restock ledger and a dead-letter path.
+- [ ] **Milestone 3 — Admin UX**: sales analytics, job/log view, paginated
+      lists and gallery thumbnails in the merchant panel.
+- [ ] **Milestone 4 — Channel Expansion**: Bale and Eitaa channels,
+      transactional email, then account/OTP checkout as separate owner-approved
+      steps.
+
+**Phase 1 deliverables — DONE, 2026-12-14**
+
+- [x] A1 — cash-on-delivery checkout. `quoteShipping` exposes one
+      `cashOnDelivery` flag (`isCashOnDeliveryCarrier` in
+      `commerce/src/lib/shipping.ts`); `placeCheckoutOrder` skips
+      `gateway.authorize()` for a COD carrier, records `payment_method`, and
+      answers `payment.status = 'CASH_ON_DELIVERY'` with no reference or
+      redirect. The order stays `PENDING` (no money arrived). The success panel
+      says the amount is collected on delivery.
+- [x] A3 — `order_status` extended with `DELIVERED`, `RETURNED`, `REFUNDED`;
+      one-way map `PENDING → PAID → PROCESSING → SHIPPED → DELIVERED →
+      RETURNED → REFUNDED` (plus `RETURNED` from `SHIPPED` and `CANCELLED` from
+      `PENDING`/`PAID`/`PROCESSING`). `RESTOCKING_STATUSES` restocks a cancel
+      and a return in the transition transaction. Labels, confirmations and
+      tracking-code states updated (`commerce/src/lib/order-rules.ts`).
+- [x] B8 — abandoned stock release.
+      `CommerceRepository.releaseAbandonedOrders(cutoff)` (Postgres and memory)
+      cancels `ONLINE` orders still `PENDING` past the cutoff, restocks them and
+      writes a `SYSTEM` history row, all in one transaction; COD orders are
+      excluded. `releaseAbandonedOrderStock()` owns the 60-minute timeout and
+      refuses a non-positive value.
+- [x] A4 — public tracking page at `/orders/track`. Requires order number AND
+      phone; both are normalised and matched by
+      `CommerceRepository.findOrderForTracking`; the page shows status, carrier,
+      tracking code, total and item count only, with no authentication.
+- [x] Migration `commerce/drizzle/0012_order_lifecycle_and_cod.sql` (new enum,
+      three statuses, `payment_method` column defaulting to `ONLINE`); applied
+      to the disposable loopback harness only.
+- [x] Tests: `checkout-cod.test.ts` (4), `abandoned-orders.test.ts` (5),
+      `order-tracking.test.ts` (3), extended `order-rules.test.ts`; live
+      `__tests__/live-db/d198-phase1-live.test.ts` (4/4 on loopback).
+      Full suite 822 pass, 0 fail; `tsc --noEmit` exit 0; `drizzle-kit check`
+      clean.
+- [ ] **Unverified:** a browser click-through of the COD checkout receipt and
+      `/orders/track` (headless data path and copy are tested; the pages were
+      not opened), and any behaviour needing live credentials or deployment.

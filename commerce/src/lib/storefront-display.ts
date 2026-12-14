@@ -65,12 +65,17 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   AUTHORIZED: 'پرداخت تأیید شد',
   DECLINED: 'پرداخت تأیید نشد',
   UNAVAILABLE: 'درگاه پرداخت متصل نیست',
+  CASH_ON_DELIVERY: 'پرداخت هنگام تحویل',
 };
 
-export const PAYMENT_STATUS_TONE: Record<PaymentStatus, 'success' | 'warning' | 'danger'> = {
+export const PAYMENT_STATUS_TONE: Record<
+  PaymentStatus,
+  'success' | 'warning' | 'danger'
+> = {
   AUTHORIZED: 'success',
   DECLINED: 'danger',
   UNAVAILABLE: 'warning',
+  CASH_ON_DELIVERY: 'warning',
 };
 
 export const CATALOG_SORT_OPTIONS: Array<{ value: CatalogSort; label: string }> = [

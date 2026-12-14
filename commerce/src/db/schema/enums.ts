@@ -7,13 +7,41 @@ export const productStatus = commerce.enum('product_status', [
   'ARCHIVED',
 ]);
 
-/** D-172 §1.5 — order lifecycle as specified for the fashion track. */
+/**
+ * D-172 §1.5 order lifecycle, extended by D-198 A3.
+ *
+ * The first five values are the D-172 set. D-198 adds the states a parcel
+ * reaches AFTER it leaves the shop, so the merchant can record what actually
+ * happened to a delivered or returned order instead of leaving it `SHIPPED`
+ * forever:
+ *
+ *   - `DELIVERED` — the carrier delivered the parcel to the buyer;
+ *   - `RETURNED`  — the parcel came back to the shop (goods are restocked);
+ *   - `REFUNDED`  — the buyer's money was returned.
+ */
 export const orderStatus = commerce.enum('order_status', [
   'PENDING',
   'PAID',
   'PROCESSING',
   'SHIPPED',
   'CANCELLED',
+  'DELIVERED',
+  'RETURNED',
+  'REFUNDED',
+]);
+
+/**
+ * D-198 A1 — HOW the order is expected to be paid.
+ *
+ * The distinction is load-bearing, not cosmetic: an `ONLINE` order waits for a
+ * gateway authorisation, while a `CASH_ON_DELIVERY` order is never sent to a
+ * gateway at all and is collected by the carrier on delivery. It also keeps the
+ * abandoned-order sweep (D-198 B8) away from COD orders, which are legitimately
+ * `PENDING` until the parcel arrives.
+ */
+export const orderPaymentMethod = commerce.enum('order_payment_method', [
+  'ONLINE',
+  'CASH_ON_DELIVERY',
 ]);
 
 /** D-172 §2.4 — coupon kind: percentage or fixed amount. */
@@ -120,6 +148,7 @@ export const socialPublishJobStatus = commerce.enum('social_publish_job_status',
 
 export type ProductStatus = (typeof productStatus.enumValues)[number];
 export type OrderStatus = (typeof orderStatus.enumValues)[number];
+export type OrderPaymentMethod = (typeof orderPaymentMethod.enumValues)[number];
 export type DiscountType = (typeof discountType.enumValues)[number];
 export type OrderStatusSource = (typeof orderStatusSource.enumValues)[number];
 export type NotificationChannel = (typeof notificationChannel.enumValues)[number];

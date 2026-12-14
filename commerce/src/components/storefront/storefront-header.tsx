@@ -45,6 +45,12 @@ export function StorefrontHeader() {
           <Link className="sf-link whitespace-nowrap text-sf-caption font-medium" href="/catalog">
             همهٔ محصولات
           </Link>
+          <Link
+            className="sf-link whitespace-nowrap text-sf-caption font-medium"
+            href="/orders/track"
+          >
+            پیگیری سفارش
+          </Link>
           <button
             type="button"
             className={sfButton.quietCompact}

@@ -1,6 +1,7 @@
 import type { OrderStatus } from '@/db/schema';
 import { ORDER_SHIPPED_KIND, SMS_CHANNEL } from '@/lib/notification-rules';
 import {
+  ABANDONED_ORDER_TIMEOUT_MINUTES,
   TRACKING_ALLOWED_STATUSES,
   canTransition,
 } from '@/lib/order-rules';
@@ -12,6 +13,7 @@ import type {
   OrderNotificationIntent,
   OrderStatusHistoryEntry,
   OrderTransitionTrigger,
+  PublicOrderTracking,
 } from '../repository';
 
 /**
@@ -43,6 +45,48 @@ export type OrderMutationResult =
 
 export async function listOrders(repo: CommerceRepository) {
   return repo.listOrders();
+}
+
+/**
+ * D-198 B8 — release the stock of abandoned unpaid orders.
+ *
+ * The rule is plain: an `ONLINE` order still `PENDING` after the timeout never
+ * got its payment, so its reserved stock is holding the shelf hostage. The
+ * repository performs the cancellation, restock and `SYSTEM` audit row in one
+ * transaction; this function only decides the cutoff.
+ *
+ * The timeout is validated here rather than trusted: a zero or negative window
+ * would sweep brand-new checkouts, which is the one failure this must not have.
+ */
+export async function releaseAbandonedOrderStock(
+  repo: CommerceRepository,
+  options: { now?: Date; timeoutMinutes?: number } = {},
+): Promise<{ orderIds: string[]; cutoff: Date }> {
+  const now = options.now ?? new Date();
+  const timeoutMinutes = options.timeoutMinutes ?? ABANDONED_ORDER_TIMEOUT_MINUTES;
+  if (!Number.isFinite(timeoutMinutes) || timeoutMinutes <= 0) {
+    throw new RangeError('the abandoned-order timeout must be a positive number of minutes');
+  }
+  const cutoff = new Date(now.getTime() - timeoutMinutes * 60_000);
+  const orderIds = await repo.releaseAbandonedOrders(cutoff, now);
+  return { orderIds, cutoff };
+}
+
+/**
+ * D-198 A4 — the public tracking lookup.
+ *
+ * Both values are required and both are checked by the repository. Nothing is
+ * guessed here: an unknown pair answers `null`, which the page shows as the
+ * same "not found" message whatever the reason.
+ */
+export async function lookupOrderForTracking(
+  repo: CommerceRepository,
+  input: { orderNumber: string; phoneNumber: string },
+): Promise<PublicOrderTracking | null> {
+  return repo.findOrderForTracking({
+    orderNumber: input.orderNumber.trim(),
+    phoneNumber: input.phoneNumber.trim(),
+  });
 }
 
 export async function getOrder(

@@ -2,14 +2,21 @@ import { randomUUID } from 'node:crypto';
 
 import type { CheckoutTotals, CouponRuleInput, StockLevel } from '@/contracts/storefront';
 import type { CouponRow } from '@/contracts/promotions';
-import type { OrderStatus, OrderStatusSource, ProductStatus } from '@/db/schema';
+import type {
+  OrderPaymentMethod,
+  OrderStatus,
+  OrderStatusSource,
+  ProductStatus,
+} from '@/db/schema';
 import { computeCheckoutTotals, evaluateCoupon } from '@/lib/checkout-rules';
 import {
   MAX_SMS_ATTEMPTS,
   NOTIFICATION_LEASE_MS,
+  normalizeSmsRecipient,
   orderReference,
 } from '@/lib/notification-rules';
 import { stockLevelFor } from '@/lib/inventory-rules';
+import { RESTOCKING_STATUSES, normalizeOrderNumber } from '@/lib/order-rules';
 import type { SocialPostRecord, SocialPostStatus } from '@/lib/social-copy';
 import type {
   SocialJobFinish,
@@ -84,6 +91,8 @@ export interface MemoryRepositorySeed {
     customerPhone: string;
     postalCode: string;
     status: OrderStatus;
+    /** D-198 A1 — omitted fixtures are legacy ONLINE orders. */
+    paymentMethod?: OrderPaymentMethod;
     totalAmount: number;
     discountAmount: number;
     shippingAmount: number;
@@ -261,6 +270,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
 
   const ordersTable: MemoryOrderRow[] = (seed.orders ?? []).map((order) => ({
     ...order,
+    paymentMethod: order.paymentMethod ?? 'ONLINE',
     carrierId: order.carrierId ?? null,
     carrierName: order.carrierName ?? null,
     itemCount: order.items.reduce((total, item) => total + item.quantity, 0),
@@ -326,6 +336,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       },
       couponApplied: order.discountAmount > 0,
       status: order.status,
+      paymentMethod: order.paymentMethod,
       replayed: true,
       paymentRefId: order.paymentRefId,
       paymentAuthorization: authorization
@@ -966,9 +977,9 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       if (order.status === status) {
         return true;
       }
-      // Cancelling returns the stock the order consumed — the same rule the SQL
-      // path applies.
-      if (status === 'CANCELLED') {
+      // Cancelling or receiving a RETURNED parcel returns the stock the order
+      // consumed — the same rule the SQL path applies (D-198 A3).
+      if (RESTOCKING_STATUSES.includes(status)) {
         for (const item of order.items) {
           if (item.variantId === null) {
             continue;
@@ -1007,6 +1018,64 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       }
       order.trackingCode = trackingCode;
       return true;
+    },
+
+    async findOrderForTracking(input) {
+      const prefix = normalizeOrderNumber(input.orderNumber);
+      const phoneNumber = normalizeSmsRecipient(input.phoneNumber);
+      if (prefix === null || phoneNumber === null) {
+        return null;
+      }
+      const order = ordersTable.find(
+        (entry) =>
+          entry.customerPhone === phoneNumber &&
+          entry.id.replace(/[^0-9a-zA-Z]/g, '').toUpperCase().startsWith(prefix),
+      );
+      if (!order) {
+        return null;
+      }
+      return {
+        orderNumber: orderReference(order.id),
+        status: order.status,
+        trackingCode: order.trackingCode,
+        carrierName: order.carrierName,
+        totalAmount: order.totalAmount,
+        itemCount: order.itemCount,
+        createdAt: order.createdAt,
+        paymentMethod: order.paymentMethod,
+      };
+    },
+
+    async releaseAbandonedOrders(cutoff, now = new Date()) {
+      const released: string[] = [];
+      for (const order of ordersTable) {
+        if (
+          order.status !== 'PENDING' ||
+          order.paymentMethod !== 'ONLINE' ||
+          order.createdAt.getTime() >= cutoff.getTime()
+        ) {
+          continue;
+        }
+        for (const item of order.items) {
+          const variant = item.variantId
+            ? variantsTable.find((entry) => entry.variantId === item.variantId)
+            : undefined;
+          if (variant) {
+            variant.stockQuantity += item.quantity;
+          }
+        }
+        order.status = 'CANCELLED';
+        appendStatusHistory({
+          orderId: order.id,
+          fromStatus: 'PENDING',
+          toStatus: 'CANCELLED',
+          source: 'SYSTEM',
+          metadata: { reason: 'ABANDONED_PENDING_TIMEOUT' },
+        });
+        released.push(order.id);
+      }
+      void now;
+      return released;
     },
 
     async listCoupons() {
@@ -1291,6 +1360,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         customerPhone: customer.phoneNumber,
         postalCode: customer.postalCode,
         status: 'PENDING',
+        paymentMethod: input.paymentMethod ?? 'ONLINE',
         totalAmount: totals.total,
         discountAmount: totals.discount,
         shippingAmount: totals.shipping,
@@ -1355,6 +1425,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         totals,
         couponApplied: coupon !== null,
         status: 'PENDING',
+        paymentMethod: input.paymentMethod ?? 'ONLINE',
         replayed: false,
         paymentRefId: input.paymentRefId,
         paymentAuthorization: null,

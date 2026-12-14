@@ -189,8 +189,15 @@ export interface CheckoutTotals {
   total: number;
 }
 
-/** Standard status vocabulary every payment adapter must speak (§3.4, AC-8). */
-export type PaymentStatus = 'AUTHORIZED' | 'DECLINED' | 'UNAVAILABLE';
+/**
+ * Standard status vocabulary every payment adapter must speak (§3.4, AC-8).
+ *
+ * D-198 A1 adds `CASH_ON_DELIVERY`: no gateway was called at all, and the
+ * carrier collects the money when the parcel arrives. It is a distinct status
+ * rather than `UNAVAILABLE` because the payment route IS configured — it is
+ * simply not online.
+ */
+export type PaymentStatus = 'AUTHORIZED' | 'DECLINED' | 'UNAVAILABLE' | 'CASH_ON_DELIVERY';
 
 export interface PaymentAttempt {
   status: PaymentStatus;
@@ -215,6 +222,8 @@ export interface OrderPlaced {
   orderId: string;
   totals: CheckoutTotals;
   payment: PaymentAttempt;
+  /** D-198 A1 — how this order is paid; `CASH_ON_DELIVERY` never redirects. */
+  paymentMethod: 'ONLINE' | 'CASH_ON_DELIVERY';
   /** True when the coupon was accepted AND its usage counter was incremented. */
   couponApplied: boolean;
   /** The persisted order status; a fresh storefront order is `PENDING`. */
@@ -267,4 +276,6 @@ export interface ShippingMethod {
   /** Integer Toman added to the order (0 = paid to the carrier on delivery). */
   amount: number;
   description: string;
+  /** D-198 A1 — true when the amount is collected by the carrier on delivery. */
+  cashOnDelivery?: boolean;
 }

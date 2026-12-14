@@ -12,7 +12,7 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 
-import { orderStatus, orderStatusSource } from './enums';
+import { orderPaymentMethod, orderStatus, orderStatusSource } from './enums';
 import { commerce } from './schema';
 import { productVariants } from './catalog';
 
@@ -73,6 +73,16 @@ export const orders = commerce.table(
     carrierId: varchar('carrier_id', { length: 64 }),
     carrierName: varchar('carrier_name', { length: 255 }),
     status: orderStatus('status').notNull().default('PENDING'),
+    /**
+     * D-198 A1 — the payment route chosen at checkout.
+     *
+     * `ONLINE` is the D-172 behaviour and the default for historical rows:
+     * the order is only paid when a gateway authorises it. `CASH_ON_DELIVERY`
+     * means no gateway is called at all and the carrier collects the amount.
+     * The abandoned-order sweep reads this column so it never cancels a COD
+     * order that is waiting for its parcel.
+     */
+    paymentMethod: orderPaymentMethod('payment_method').notNull().default('ONLINE'),
     /**
      * Checkout idempotency key, owned by the browser's checkout intent.
      *

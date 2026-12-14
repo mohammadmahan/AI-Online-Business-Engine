@@ -72,6 +72,7 @@ const PLACED: OrderPlaced = {
     message: 'درگاه پرداخت تنظیم نشده است.',
     reference: null,
   },
+  paymentMethod: 'ONLINE',
   couponApplied: false,
   status: 'PENDING',
   replayed: false,

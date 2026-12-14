@@ -14,6 +14,7 @@ import type { CommerceDb } from '@/db';
 import { sortSizes } from '@/lib/catalog-filters';
 import { computeCheckoutTotals, evaluateCoupon } from '@/lib/checkout-rules';
 import { stockLevelFor } from '@/lib/inventory-rules';
+import { RESTOCKING_STATUSES, normalizeOrderNumber } from '@/lib/order-rules';
 import type {
   SocialChannel,
   SocialPostDraft,
@@ -29,6 +30,7 @@ import type {
 import {
   MAX_SMS_ATTEMPTS,
   NOTIFICATION_LEASE_MS,
+  normalizeSmsRecipient,
   orderReference,
   type OrderNotificationChannel,
   type OrderNotificationKind,
@@ -57,6 +59,7 @@ import {
 import type {
   DiscountType,
   NotificationStatus,
+  OrderPaymentMethod,
   OrderStatus,
   OrderStatusSource,
   ProductStatus,
@@ -169,7 +172,27 @@ export interface OrderDetail extends OrderListItem {
   shippingAddress: string;
   postalCode: string;
   paymentRefId: string | null;
+  paymentMethod: OrderPaymentMethod;
   items: OrderItemView[];
+}
+
+/**
+ * D-198 A4 — what the PUBLIC tracking page may show about an order.
+ *
+ * Deliberately narrower than `OrderDetail`: no address, no postal code, no
+ * payment reference, no line items. A buyer who knows the order number AND the
+ * phone it was placed with sees the status and the parcel's tracking code, and
+ * nothing that would help someone who knows only one of the two.
+ */
+export interface PublicOrderTracking {
+  orderNumber: string;
+  status: OrderStatus;
+  trackingCode: string | null;
+  carrierName: string | null;
+  totalAmount: number;
+  itemCount: number;
+  createdAt: Date;
+  paymentMethod: OrderPaymentMethod;
 }
 
 /**
@@ -399,6 +422,11 @@ export interface PlaceOrderInput {
   /** Server-resolved registry snapshot; direct callers get the process config. */
   shippingConfig?: ShippingConfig;
   items: Array<{ variantId: string; quantity: number }>;
+  /**
+   * D-198 A1 — how the order will be paid. Omitted means `ONLINE`, which is
+   * what every caller written before this field existed meant.
+   */
+  paymentMethod?: OrderPaymentMethod;
   /** Coupon code, already upper-cased by the caller; `null` for none. */
   couponCode: string | null;
   /** Recorded only when a gateway actually authorised (AC-8); `null` otherwise. */
@@ -430,6 +458,8 @@ export type PlaceOrderWriteResult =
       couponApplied: boolean;
       /** The persisted status; a fresh storefront write is always PENDING. */
       status: OrderStatus;
+      /** D-198 A1 — the persisted payment route (replay reports the stored one). */
+      paymentMethod: OrderPaymentMethod;
       /** True when the key already named an order and nothing was written. */
       replayed: boolean;
       /** A VERIFIED payment reference, when one is already recorded. */
@@ -495,6 +525,7 @@ function replayOrderResult(
     },
     couponApplied: existing.discountAmount > 0,
     status: existing.status,
+    paymentMethod: existing.paymentMethod,
     replayed: true,
     paymentRefId: existing.paymentRefId,
     paymentAuthorization:
@@ -893,6 +924,34 @@ export interface CommerceRepository {
    * the roadmap's SMS is triggered by this entry (Phase 6), not by a status.
    */
   updateOrderTracking(orderId: string, trackingCode: string): Promise<boolean>;
+
+  /**
+   * D-198 A4 — the public tracking lookup.
+   *
+   * Matches on the phone number AND the short order reference together, so a
+   * reference alone is not enough to read an order. `null` covers "no such
+   * order", "wrong phone" and "malformed input" alike: the page must not tell
+   * a stranger which of the three happened.
+   */
+  findOrderForTracking(input: {
+    orderNumber: string;
+    phoneNumber: string;
+  }): Promise<PublicOrderTracking | null>;
+
+  /**
+   * D-198 B8 — cancel every abandoned ONLINE order older than `cutoff`.
+   *
+   * An abandoned order is `PENDING` (no gateway ever completed it) and older
+   * than the timeout. Each one is cancelled and its stock returned in ONE
+   * transaction per order, with a `SYSTEM` audit row, so the sweep can never
+   * restock without recording why. COD orders are excluded: they are
+   * legitimately pending until the carrier collects.
+   *
+   * Returns the ids this call released; a concurrent sweep that already moved
+   * a row simply does not see it.
+   */
+  releaseAbandonedOrders(cutoff: Date, now?: Date): Promise<string[]>;
+
   listCoupons(): Promise<Array<typeof coupons.$inferSelect>>;
   findCouponByCode(code: string): Promise<typeof coupons.$inferSelect | null>;
   createCoupon(input: NewCouponInput): Promise<typeof coupons.$inferSelect>;
@@ -1925,6 +1984,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
           shippingAddress: orders.shippingAddress,
           postalCode: customers.postalCode,
           paymentRefId: orders.paymentRefId,
+          paymentMethod: orders.paymentMethod,
         })
         .from(orders)
         .innerJoin(customers, eq(orders.customerId, customers.id))
@@ -1988,7 +2048,9 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
 
         // Only reachable on a real move now, so the `previous !== 'CANCELLED'`
         // guard the earlier version needed is implied by the branch above.
-        if (status === 'CANCELLED') {
+        // D-198 A3 — a RETURNED parcel puts its goods back on the shelf, so it
+        // restocks by the same rule as a cancellation.
+        if (RESTOCKING_STATUSES.includes(status)) {
           const lines = await tx
             .select({ variantId: orderItems.variantId, quantity: orderItems.quantity })
             .from(orderItems)
@@ -2074,6 +2136,113 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         .where(eq(orders.id, orderId))
         .returning({ id: orders.id });
       return rows.length === 1;
+    },
+
+    /**
+     * D-198 A4 — phone + short reference, both required.
+     *
+     * The reference is matched against the upper-cased order id prefix, which
+     * is the same eight characters the SMS body and the checkout receipt use.
+     * The phone is compared in its normalised `09…` form, so `+98…` and `09…`
+     * both resolve. A malformed reference answers `null` before any query.
+     */
+    async findOrderForTracking(input) {
+      const prefix = normalizeOrderNumber(input.orderNumber);
+      // The same MSISDN rule the SMS path uses, so `+98…`, `0098…` and `09…`
+      // all resolve to the number the customer row holds.
+      const phoneNumber = normalizeSmsRecipient(input.phoneNumber);
+      if (prefix === null || phoneNumber === null) {
+        return null;
+      }
+
+      const [head] = await db
+        .select({
+          id: orders.id,
+          status: orders.status,
+          trackingCode: orders.trackingCode,
+          carrierName: orders.carrierName,
+          totalAmount: orders.totalAmount,
+          createdAt: orders.createdAt,
+          paymentMethod: orders.paymentMethod,
+        })
+        .from(orders)
+        .innerJoin(customers, eq(orders.customerId, customers.id))
+        .where(
+          and(
+            eq(customers.phoneNumber, phoneNumber),
+            sql`upper(${orders.id}::text) like ${`${prefix}%`}`,
+          ),
+        )
+        .limit(1);
+      if (!head) {
+        return null;
+      }
+
+      const [counted] = await db
+        .select({ itemCount: sql<number>`coalesce(sum(${orderItems.quantity}), 0)` })
+        .from(orderItems)
+        .where(eq(orderItems.orderId, head.id));
+
+      return {
+        orderNumber: head.id.replace(/[^0-9a-zA-Z]/g, '').slice(0, 8).toUpperCase(),
+        status: head.status,
+        trackingCode: head.trackingCode,
+        carrierName: head.carrierName,
+        totalAmount: head.totalAmount,
+        itemCount: Number(counted?.itemCount ?? 0),
+        createdAt: head.createdAt,
+        paymentMethod: head.paymentMethod,
+      };
+    },
+
+    /**
+     * D-198 B8 — the abandoned-order sweep.
+     *
+     * Rows are selected `FOR UPDATE SKIP LOCKED` so two sweeps cannot restock
+     * the same order twice; the stock is returned, the row is cancelled and the
+     * `SYSTEM` audit row is appended in the same transaction. The `paymentMethod`
+     * guard keeps COD orders out: they are pending by design until delivery.
+     */
+    async releaseAbandonedOrders(cutoff, now = new Date()) {
+      return db.transaction(async (tx) => {
+        const abandoned = await tx
+          .select({ id: orders.id })
+          .from(orders)
+          .where(
+            and(
+              eq(orders.status, 'PENDING'),
+              eq(orders.paymentMethod, 'ONLINE'),
+              lt(orders.createdAt, cutoff),
+            ),
+          )
+          .for('update', { skipLocked: true });
+
+        for (const order of abandoned) {
+          const lines = await tx
+            .select({ variantId: orderItems.variantId, quantity: orderItems.quantity })
+            .from(orderItems)
+            .where(eq(orderItems.orderId, order.id));
+          for (const line of lines) {
+            await tx
+              .update(productVariants)
+              .set({ stockQuantity: sql`${productVariants.stockQuantity} + ${line.quantity}` })
+              .where(eq(productVariants.id, line.variantId));
+          }
+          await tx
+            .update(orders)
+            .set({ status: 'CANCELLED', updatedAt: now })
+            .where(eq(orders.id, order.id));
+          await tx.insert(orderStatusHistory).values({
+            orderId: order.id,
+            fromStatus: 'PENDING',
+            toStatus: 'CANCELLED',
+            source: 'SYSTEM',
+            metadata: { reason: 'ABANDONED_PENDING_TIMEOUT' },
+          });
+        }
+
+        return abandoned.map((order) => order.id);
+      });
     },
 
     async listCoupons() {
@@ -2282,6 +2451,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         };
       }
       const shippingAmount = shippingQuote.quote.amount;
+      const paymentMethod: OrderPaymentMethod = input.paymentMethod ?? 'ONLINE';
 
       try {
         return await db.transaction(async (tx) => {
@@ -2454,9 +2624,11 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
                   totalAmount: totals.total,
                   discountAmount: totals.discount,
                   shippingAmount: totals.shipping,
-                  carrierId: shippingQuote.quote.carrierId,
+                                    carrierId: shippingQuote.quote.carrierId,
                   carrierName: shippingQuote.quote.carrierName,
                   status: 'PENDING',
+                  paymentMethod,
+
                   idempotencyKey,
                   checkoutIntentHash: input.intentHash ?? null,
                   paymentRefId: input.paymentRefId,
@@ -2474,6 +2646,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
                   carrierId: shippingQuote.quote.carrierId,
                   carrierName: shippingQuote.quote.carrierName,
                   status: 'PENDING',
+                  paymentMethod,
                   paymentRefId: input.paymentRefId,
                   shippingAddress: input.shippingAddress.trim(),
                 })
@@ -2560,6 +2733,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
             totals,
             couponApplied: couponId !== null,
             status: 'PENDING' as const,
+            paymentMethod,
             replayed: false,
             paymentRefId: input.paymentRefId,
             paymentAuthorization: null,

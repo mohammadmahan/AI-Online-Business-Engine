@@ -2,6 +2,7 @@ import type {
   CartAvailabilityLine,
   CheckoutDraft,
   OrderRefused,
+  PaymentAttempt,
   PlaceOrderResult,
 } from '@/contracts/storefront';
 import { quantityProblem } from '@/lib/checkout-rules';
@@ -160,6 +161,13 @@ export async function placeCheckoutOrder(
     };
   }
 
+  // D-198 A1 — the carrier decides whether a gateway is involved at all. A
+  // COD carrier (Tipax pay-on-delivery) collects the money itself, so the
+  // order is written and confirmed without any gateway call or redirect.
+  const paymentMethod = shippingQuote.quote.cashOnDelivery
+    ? ('CASH_ON_DELIVERY' as const)
+    : ('ONLINE' as const);
+
   const couponCode = draft.couponCode ? normalizeCouponCode(draft.couponCode) : null;
   const intentHash = checkoutIntentHash({
     lines: normalized.items,
@@ -184,6 +192,7 @@ export async function placeCheckoutOrder(
       shippingConfig,
       items: normalized.items,
       couponCode,
+      paymentMethod,
       idempotencyKey: draft.idempotencyKey,
       intentHash,
       paymentRefId: null,
@@ -236,10 +245,28 @@ export async function placeCheckoutOrder(
       ok: true,
       orderId: written.orderId,
       totals: written.totals,
-      payment,
+      payment:
+        written.paymentMethod === 'CASH_ON_DELIVERY'
+          ? cashOnDeliveryAttempt()
+          : payment,
+      paymentMethod: written.paymentMethod,
       couponApplied: written.couponApplied,
       status: written.status,
       replayed: true,
+    };
+  }
+
+  // D-198 A1 — no gateway call and no redirect: the carrier takes the money.
+  if (written.paymentMethod === 'CASH_ON_DELIVERY') {
+    return {
+      ok: true,
+      orderId: written.orderId,
+      totals: written.totals,
+      payment: cashOnDeliveryAttempt(),
+      paymentMethod: 'CASH_ON_DELIVERY',
+      couponApplied: written.couponApplied,
+      status: written.status,
+      replayed: false,
     };
   }
 
@@ -258,8 +285,26 @@ export async function placeCheckoutOrder(
     orderId: written.orderId,
     totals: written.totals,
     payment,
+    paymentMethod: 'ONLINE',
     couponApplied: written.couponApplied,
     status: written.status,
     replayed: false,
+  };
+}
+
+/**
+ * D-198 A1 — what checkout reports for a pay-on-delivery order.
+ *
+ * `CASH_ON_DELIVERY` rather than `UNAVAILABLE`: the payment route exists and is
+ * agreed; it is simply settled by the carrier, not by a gateway. `reference`
+ * and `redirectUrl` are absent because nothing was charged and nowhere to go.
+ */
+function cashOnDeliveryAttempt(): PaymentAttempt {
+  return {
+    status: 'CASH_ON_DELIVERY',
+    code: 'CASH_ON_DELIVERY',
+    message:
+      'سفارش ثبت شد. مبلغ سفارش هنگام تحویل، به مأمور ارسال پرداخت می‌شود؛ پرداخت آنلاین انجام نمی‌شود.',
+    reference: null,
   };
 }

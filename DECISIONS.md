@@ -8439,3 +8439,129 @@ of the Admin UI, and a real scheduled send. A real send also needs an APPROVED
 publication in the D-196 ledger; without one the job ends `FAILED` with
 `approved publication is not available`. No live send, credential, migration
 execution or deploy is authorized by this record.
+
+## D-198: System Evolution Roadmap: Order Integrity, Operational Reliability, Admin UX, and Channel Expansion
+
+**Date:** 2026-12-14 · **Status:** ACCEPTED — Phase 1 IMPLEMENTED; Phases 2–4 planned.
+
+**Situation.** The read-only gap analysis of 2026-12-14 found that the D-172
+commerce track can take a customer's details, reserve stock and write a
+`PENDING` order, but it cannot finish the order honestly: every checkout calls a
+payment gateway even when the chosen carrier collects cash, the lifecycle stops
+at `SHIPPED` with no record of delivery, return or refund, stock reserved by an
+abandoned checkout is never released, and a buyer has no way to look up a parcel
+without calling the shop. The same audit named reliability gaps (schedulers that
+run only where an operator starts them, no social retry, no alerting), admin gaps
+(no sales analytics, no log view) and channel gaps (Instagram and Telegram only,
+email and Bale/Eitaa absent).
+
+**Problem statement.** The shop needs a sequence that keeps a real order true
+from placement to money: the right payment route per order, a lifecycle that can
+state what happened after shipping, stock that comes back when a cart is
+abandoned, and a public status page the buyer can use. Reliability, admin and
+channel work must follow, in that order, without inventing providers or
+credentials the owner has not approved.
+
+**Scope.** Four milestones, worked one at a time. This record approves the
+roadmap and documents the Phase 1 implementation; it grants no credential, no
+live payment or SMS call, no production migration and no deploy (D-045/D-139).
+
+1. **Order & Checkout Integrity** — cash-on-delivery checkout, delivered/returned/
+   refunded states, abandoned-stock release, buyer tracking page. (Phase 1, below.)
+2. **Operational Reliability** — schedulers that are deployable and observable,
+   social publish retries, failure alerting, payment-verification checks, a stock
+   history/restock ledger and a dead-letter path.
+3. **Admin UX** — sales analytics, an operator-visible job/log view, paginated
+   lists and thumbnail handling for the merchant panel.
+4. **Channel Expansion** — Bale and Eitaa publication channels, transactional
+   email, and account/OTP checkout as separate, owner-approved steps.
+
+### 1. A1 — Cash-on-delivery checkout
+
+A carrier that is paid on delivery must never reach a payment gateway. The
+registry already carries the fact (`pricing.type = 'CASH_ON_DELIVERY'` and
+`capabilities.cashOnDelivery`); `quoteShipping` now exposes one derived flag
+(`cashOnDelivery`) and `isCashOnDeliveryCarrier` is the single predicate behind
+it. Checkout reads that flag from the SAME quote it already resolved, so a
+browser cannot switch the route by editing the submitted method id.
+
+The order row gains `payment_method` (`order_payment_method`:
+`ONLINE` | `CASH_ON_DELIVERY`, default `ONLINE`). Checkout skips
+`gateway.authorize()` entirely for a COD order, records the route on the order,
+and answers `payment.status = 'CASH_ON_DELIVERY'` with no reference and no
+redirect URL. The order stays `PENDING`: no money has arrived, so marking it
+paid would be the fake status AC-8 forbids. The storefront's success panel says
+the amount is collected on delivery, and it is shown no gateway button.
+
+### 2. A3 — order lifecycle to delivery, return and refund
+
+`order_status` gains `DELIVERED`, `RETURNED`, `REFUNDED`. The map in
+`src/lib/order-rules.ts` is still one-way and now reads:
+
+`PENDING → PAID → PROCESSING → SHIPPED → DELIVERED → RETURNED → REFUNDED`,
+with `CANCELLED` reachable from `PENDING`, `PAID` and `PROCESSING`, and
+`RETURNED` also reachable directly from `SHIPPED` (a carrier return). `PAID`
+cannot be refunded directly: money returns only after goods came back. A return
+restocks through the same transaction as a cancellation
+(`RESTOCKING_STATUSES = ['CANCELLED', 'RETURNED']`); a refund moves money only.
+
+The panel reads this one map, so the dropdown, the server refusal and the tests
+cannot disagree. `SHIPPED` is no longer terminal; `CANCELLED` and `REFUNDED`
+are. Tracking codes may be recorded in `PROCESSING`, `SHIPPED` and `DELIVERED`.
+
+### 3. B8 — abandoned stock release
+
+An `ONLINE` order still `PENDING` after
+`ABANDONED_ORDER_TIMEOUT_MINUTES` (60) never completed payment, so its reserved
+stock is holding the shelf. `CommerceRepository.releaseAbandonedOrders(cutoff)`
+selects those rows `FOR UPDATE SKIP LOCKED`, returns each variant's quantity,
+moves the order to `CANCELLED` and appends a `SYSTEM` history row with
+`metadata.reason = 'ABANDONED_PENDING_TIMEOUT'` — one transaction, so a restock
+can never commit without its explanation and two sweeps cannot restock twice.
+`CASH_ON_DELIVERY` orders are excluded: they are pending by design until the
+carrier collects. `releaseAbandonedOrderStock()` in the orders service owns the
+cutoff and refuses a non-positive timeout so a bad value cannot sweep fresh
+checkouts. It is queryable and callable from a scheduler; no cron entry is added
+in this phase.
+
+### 4. A4 — public order tracking page
+
+`/orders/track` accepts an order number and the phone the order was placed with.
+The repository matches BOTH: the reference is the eight-character order id
+prefix the SMS body already uses (`normalizeOrderNumber`), and the phone is
+normalised by the same MSISDN rule the SMS path uses (`normalizeSmsRecipient`),
+so `+98…`, `0098…` and `09…` resolve identically. Either value alone, a wrong
+phone and an unknown reference all answer `null`, and the page prints ONE
+"not found" message — a short reference is not an enumeration oracle.
+
+The public read model (`PublicOrderTracking`) carries the status, carrier name,
+tracking code, total, item count and payment route only: no address, no postal
+code, no payment reference, no line items. The page is a plain GET form, a
+server component, and no account or cookie is involved. The order receipt links
+to it, and the storefront header offers it.
+
+### 5. Storage and migration
+
+Migration `commerce/drizzle/0012_order_lifecycle_and_cod.sql` creates the new
+enum, adds the three order statuses and the `payment_method` column with its
+`ONLINE` default (which backfills every historical row). The generated file
+lacked the `CREATE TYPE`, so the type is created explicitly first. The migration
+was applied ONLY to the disposable loopback harness
+(`docker-compose.db.yml`); applying it to any other instance stays owner-gated.
+
+### 6. Evidence
+
+- Offline suite: 822 tests, 822 pass, 0 fail; `tsc --noEmit` exit 0.
+  New: `server/services/checkout-cod.test.ts` (4), `abandoned-orders.test.ts`
+  (5), `order-tracking.test.ts` (3), extended `lib/order-rules.test.ts`.
+- Live PostgreSQL (loopback harness): `__tests__/live-db/d198-phase1-live.test.ts`
+  4/4 pass — COD insert with zero gateway calls, `SHIPPED → DELIVERED →
+  RETURNED` with restock and the full trail, sweep with a `SYSTEM` row, and the
+  phone + reference lookup. Without `COMMERCE_DATABASE_URL` the suite skips.
+- `drizzle-kit check` reports the migration chain consistent.
+
+**Not verified by this record:** a browser click-through of the tracking page or
+the COD success panel (the page and copy are type-checked and their data path is
+tested headlessly, but nobody opened the page), and anything that needs live
+credentials, a production migration or a deploy. Phase 2–4 are planned, not
+started.
