@@ -47,9 +47,12 @@ export function ProductGridSkeleton({
       ) : null}
       <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-3">
         {Array.from({ length: count }, (_, index) => (
-          <li key={index} className="flex h-full flex-col">
-            <Block className="aspect-[3/4] w-full" />
-            <div className="flex flex-col gap-2 pt-4">
+          <li
+            key={index}
+            className="flex h-full flex-col overflow-hidden rounded-sf-lg border border-sf-edge bg-sf-surface"
+          >
+            <Block className="aspect-[3/4] w-full rounded-none" />
+            <div className="flex flex-col gap-2 p-4 sm:p-5">
               <Block className="h-3 w-1/3" />
               <Block className="h-5 w-3/4" />
               <Block className="h-4 w-1/2" />

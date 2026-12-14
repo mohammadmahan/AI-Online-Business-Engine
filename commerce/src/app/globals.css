@@ -141,28 +141,28 @@
   /* The storefront's product imagery scales on hover; the global
      prefers-reduced-motion rule below switches that off, not just down. */
   .sf-zoom {
-    transition: transform 600ms cubic-bezier(0.2, 0.6, 0.2, 1);
+    transition: transform 900ms cubic-bezier(0.2, 0.6, 0.2, 1);
   }
 
   .group:hover .sf-zoom,
   .group:focus-visible .sf-zoom {
-    transform: scale(1.03);
+    transform: scale(1.045);
   }
 }
 
 /*
- * D-172 §3 — THE CUSTOMER STOREFRONT'S OWN VISUAL SYSTEM.
+ * D-172 §3 / D-177 Step 5 — THE CUSTOMER STOREFRONT'S OWN VISUAL SYSTEM.
  *
  * Scoped, additive and separate from the merchant panel above: the D-171 §3
  * measured tokens keep their EXACT values (the contrast gate in `control-plane/`
- * still enforces them), and the storefront gets the editorial fashion system the
- * roadmap asks for — warm ivory canvas, near-black warm ink, muted brass accent,
- * hairline rules and a display face paired with Vazirmatn.
+ * still enforces them), and the storefront gets a fashion-magazine system:
+ * obsidian ink, warm alabaster paper, stone neutrals and a single dark-bronze
+ * accent, with hairline rules and a display face beside Vazirmatn.
  *
  * Rules honoured here rather than restated per component:
  *  - every hex literal lives in THIS file (the ESLint `no-restricted-syntax`
  *    gate blocks raw hex in components);
- *  - every text pairing clears WCAG 2.2 AA (≥ 4.5:1) — measured in
+ *  - every text pairing clears WCAG 2.2 AA (>= 4.5:1) — measured in
  *    `src/__tests__/storefront-theme.test.ts`, which fails the suite if a token
  *    is edited below the floor;
  *  - `--sf-edge` / `--sf-edge-strong` are DECORATIVE hairlines, never the sole
@@ -172,16 +172,43 @@
  *    switch (src/lib/document.ts).
  */
 :root {
-  --sf-canvas: #f6f2ec;
-  --sf-surface: #fffdf9;
-  --sf-surface-muted: #efe8dd;
-  --sf-ink: #17130f;
-  --sf-ink-muted: #6a5f54;
-  --sf-edge: #e2d8c9;
-  --sf-edge-strong: #b9a892;
-  --sf-accent: #7a6234;
-  --sf-inverse: #14110e;
-  --sf-ink-inverse: #faf6ef;
+  /* Obsidian ink on alabaster paper: the luxury core. */
+  --sf-canvas: #f2ede4;
+  --sf-surface: #fbf7f0;
+  --sf-surface-muted: #e7dfd2;
+  --sf-ink: #14110d;
+  --sf-ink-muted: #635a4f;
+  --sf-edge: #dcd1c0;
+  --sf-edge-strong: #ac9a82;
+  /* Dark bronze: the only accent, and dark enough to carry text at AA (6.4:1). */
+  --sf-accent: #6b5324;
+  --sf-inverse: #0e0c0a;
+  --sf-ink-inverse: #f8f3ea;
+
+  /*
+   * Depth, glass and motion.
+   *
+   * Every value derives from the palette with `color-mix`, so there is still ONE
+   * colour source and no second hex. Motion is a token too, so no component
+   * hard-codes a duration.
+   */
+  --sf-glass: color-mix(in srgb, var(--sf-canvas) 76%, transparent);
+  --sf-glass-strong: color-mix(in srgb, var(--sf-surface) 88%, transparent);
+  --sf-hairline: color-mix(in srgb, var(--sf-ink) 9%, transparent);
+  --sf-stone: color-mix(in srgb, var(--sf-edge-strong) 45%, var(--sf-surface));
+  --sf-copper-wash: color-mix(in srgb, var(--sf-accent) 8%, transparent);
+  --sf-shadow-soft: 0 1px 2px color-mix(in srgb, var(--sf-ink) 6%, transparent);
+  --sf-shadow-card: 0 26px 60px -38px color-mix(in srgb, var(--sf-ink) 60%, transparent);
+  --sf-shadow-float: 0 60px 120px -70px color-mix(in srgb, var(--sf-ink) 78%, transparent);
+  --sf-shadow-studio:
+    0 2px 4px color-mix(in srgb, var(--sf-ink) 8%, transparent),
+    0 50px 100px -60px color-mix(in srgb, var(--sf-ink) 65%, transparent);
+  --sf-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sf-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --sf-duration-fast: 160ms;
+  --sf-duration-base: 320ms;
+  --sf-duration-slow: 700ms;
+  --sf-section-gap: clamp(4rem, 2.5rem + 6vw, 7.5rem);
 }
 
 @theme inline {
@@ -195,18 +222,30 @@
   --color-sf-accent: var(--sf-accent);
   --color-sf-inverse: var(--sf-inverse);
   --color-sf-ink-inverse: var(--sf-ink-inverse);
+  --color-sf-stone: var(--sf-stone);
 
   /* Editorial display face (Noto Naskh Arabic, self-hosted by next/font);
      Vazirmatn stays the body face for legibility in prose and numerals. */
   --font-display: var(--font-editorial), 'Noto Naskh Arabic', 'Times New Roman', serif;
 
-  --text-sf-hero: clamp(2.25rem, 1.15rem + 4.2vw, 4.5rem);
-  --text-sf-title: clamp(1.375rem, 1.05rem + 1.15vw, 2rem);
+  --text-sf-hero: clamp(2.5rem, 1.1rem + 5.6vw, 6rem);
+  --text-sf-mega: clamp(3.25rem, 1.5rem + 8vw, 9rem);
+  --text-sf-title: clamp(1.5rem, 1.05rem + 1.6vw, 2.5rem);
   --text-sf-eyebrow: 0.6875rem;
   --text-sf-body: 1rem;
   --text-sf-caption: 0.8125rem;
   --tracking-sf-wide: 0.16em;
+  --tracking-sf-tighter: -0.015em;
   --radius-sf: 2px;
+  --radius-sf-lg: 4px;
+  --radius-sf-xl: 6px;
+  --radius-sf-pill: 999px;
+
+  /* Elevation utilities: `shadow-sf-soft|card|float|studio`. */
+  --shadow-sf-soft: var(--sf-shadow-soft);
+  --shadow-sf-card: var(--sf-shadow-card);
+  --shadow-sf-float: var(--sf-shadow-float);
+  --shadow-sf-studio: var(--sf-shadow-studio);
 }
 
 @layer utilities {
@@ -241,6 +280,16 @@
     border-block-start: 1px solid var(--sf-edge);
   }
 
+  /* The single bronze hairline used to open an editorial section. */
+  .sf-rule-gold {
+    height: 1px;
+    background: linear-gradient(
+      to var(--sf-rule-direction, left),
+      var(--sf-accent),
+      color-mix(in srgb, var(--sf-accent) 15%, transparent)
+    );
+  }
+
   /* Underline-on-hover for editorial links; focus stays visible via the
      global :focus-visible outline (never colour-only affordance). */
   .sf-link {
@@ -261,6 +310,655 @@
     outline-offset: 3px;
     border-radius: 2px;
   }
+
+  /* Glass masthead. Blur only deepens the ivory that is already behind it, so
+     the header still clears AA against any page content that scrolls under. */
+  .sf-glass {
+    background-color: var(--sf-glass);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    backdrop-filter: blur(20px) saturate(140%);
+  }
+
+  .sf-glass-strong {
+    background-color: var(--sf-glass-strong);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
+    backdrop-filter: blur(26px) saturate(150%);
+  }
+
+  /* Elevated storefront surface: one hairline, one soft shadow, and a short
+     lift on hover/focus. The transition names its properties so a hover never
+     animates layout. */
+  .sf-card {
+    border: 1px solid var(--sf-edge);
+    border-radius: var(--radius-sf-lg);
+    background-color: var(--sf-surface);
+    box-shadow: var(--sf-shadow-soft);
+    transition:
+      transform var(--sf-duration-base) var(--sf-ease),
+      box-shadow var(--sf-duration-base) var(--sf-ease),
+      border-color var(--sf-duration-fast) var(--sf-ease);
+  }
+
+  .sf-card:hover,
+  .sf-card:focus-within {
+    transform: translateY(-3px);
+    border-color: var(--sf-edge-strong);
+    box-shadow: var(--sf-shadow-card);
+  }
+
+  /*
+   * The editorial product card. Square rules, a framed crop and a caption that
+   * rises a little on hover: the imagery moves, the type does not.
+   */
+  .sf-piece {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background-color: var(--sf-surface);
+    transition:
+      box-shadow var(--sf-duration-slow) var(--sf-ease),
+      transform var(--sf-duration-slow) var(--sf-ease);
+  }
+
+  .sf-piece:hover,
+  .sf-piece:focus-within {
+    transform: translateY(-4px);
+    box-shadow: var(--sf-shadow-card);
+  }
+
+  .sf-piece-media {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--sf-surface-muted);
+  }
+
+  .sf-piece-media::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 0 1px var(--sf-hairline);
+    pointer-events: none;
+  }
+
+  /* Floating actions: they appear on hover and on keyboard focus-within, and
+     they are always reachable by Tab (never `display:none` at rest). */
+  .sf-piece-actions {
+    position: absolute;
+    inset-block-start: 0.75rem;
+    inset-inline-end: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition:
+      opacity var(--sf-duration-base) var(--sf-ease),
+      transform var(--sf-duration-base) var(--sf-ease);
+  }
+
+  .sf-piece:hover .sf-piece-actions,
+  .sf-piece:focus-within .sf-piece-actions {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  @media (hover: none) {
+    .sf-piece-actions {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .sf-piece-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--sf-edge-strong);
+    border-radius: var(--radius-sf-pill);
+    background-color: var(--sf-glass-strong);
+    color: var(--sf-ink);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    box-shadow: var(--sf-shadow-soft);
+    transition:
+      background-color var(--sf-duration-fast) var(--sf-ease),
+      color var(--sf-duration-fast) var(--sf-ease),
+      transform var(--sf-duration-fast) var(--sf-ease);
+  }
+
+  .sf-piece-action:hover {
+    background-color: var(--sf-ink);
+    color: var(--sf-ink-inverse);
+    transform: scale(1.06);
+  }
+
+  .sf-piece-action[aria-pressed='true'] {
+    background-color: var(--sf-ink);
+    color: var(--sf-ink-inverse);
+  }
+
+  /* Editorial navigation link: the rule grows from the centre, so it reads the
+     same in either writing direction and needs no physical inset. */
+  .sf-nav-link {
+    position: relative;
+    color: var(--sf-ink);
+    padding-block: 0.5rem;
+    transition: color var(--sf-duration-fast) var(--sf-ease);
+  }
+
+  .sf-nav-link::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0.15rem;
+    height: 1px;
+    background-color: currentColor;
+    transform: scaleX(0);
+    transform-origin: center;
+    transition: transform var(--sf-duration-base) var(--sf-ease);
+  }
+
+  .sf-nav-link:hover::after,
+  .sf-nav-link:focus-visible::after {
+    transform: scaleX(1);
+  }
+
+  /* Hero canvas: layered paper and light, no photograph and no remote asset. */
+  .sf-hero-canvas {
+    background:
+      radial-gradient(120% 90% at 78% 0%, var(--sf-surface) 0%, transparent 58%),
+      linear-gradient(158deg, var(--sf-surface-muted) 0%, var(--sf-surface) 46%, var(--sf-edge) 100%);
+  }
+
+  /*
+   * Full-bleed editorial hero: a slow ken-burns drift inside a clipped frame,
+   * an obsidian veil for AA text, and a film grain that keeps the photograph
+   * from reading as a flat stock image. The photograph never moves the layout.
+   */
+  .sf-hero-frame {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background-color: var(--sf-inverse);
+  }
+
+  .sf-hero-print {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    animation: sf-ken-burns 26s var(--sf-ease) infinite alternate;
+    will-change: transform;
+  }
+
+  .sf-hero-veil {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(
+        to var(--sf-hero-from, left),
+        color-mix(in srgb, var(--sf-inverse) 92%, transparent) 0%,
+        color-mix(in srgb, var(--sf-inverse) 62%, transparent) 46%,
+        color-mix(in srgb, var(--sf-inverse) 18%, transparent) 82%
+      ),
+      linear-gradient(
+        to top,
+        color-mix(in srgb, var(--sf-inverse) 78%, transparent) 0%,
+        transparent 55%
+      );
+  }
+
+  /*
+   * On a phone the type sits over the middle of the photograph, so the veil
+   * becomes a bottom-up scrim until the layout splits into two columns.
+   */
+  @media (max-width: 1023px) {
+    .sf-hero-veil {
+      background:
+        linear-gradient(
+          to top,
+          color-mix(in srgb, var(--sf-inverse) 88%, transparent) 0%,
+          color-mix(in srgb, var(--sf-inverse) 62%, transparent) 42%,
+          color-mix(in srgb, var(--sf-inverse) 38%, transparent) 100%
+        );
+    }
+  }
+
+  .sf-hero-grain {
+    position: absolute;
+    inset: 0;
+    opacity: 0.32;
+    mix-blend-mode: overlay;
+    background-image: radial-gradient(
+      color-mix(in srgb, var(--sf-ink-inverse) 22%, transparent) 0.5px,
+      transparent 0.5px
+    );
+    background-size: 3px 3px;
+  }
+
+  /* A lookbook marker: a numbered bronze pin with a ring that grows on hover. */
+  .sf-hotspot {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid color-mix(in srgb, var(--sf-ink-inverse) 70%, transparent);
+    border-radius: var(--radius-sf-pill);
+    background-color: color-mix(in srgb, var(--sf-inverse) 45%, transparent);
+    color: var(--sf-ink-inverse);
+    font-size: 0.6875rem;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    transition:
+      transform var(--sf-duration-base) var(--sf-ease),
+      background-color var(--sf-duration-base) var(--sf-ease),
+      border-color var(--sf-duration-base) var(--sf-ease);
+  }
+
+  .sf-hotspot::before {
+    content: '';
+    position: absolute;
+    inset: -0.4rem;
+    border: 1px solid color-mix(in srgb, var(--sf-ink-inverse) 24%, transparent);
+    border-radius: inherit;
+    transform: scale(0.9);
+    opacity: 0;
+    transition:
+      transform var(--sf-duration-base) var(--sf-ease),
+      opacity var(--sf-duration-base) var(--sf-ease);
+  }
+
+  .sf-hotspot:hover,
+  .sf-hotspot:focus-visible,
+  .sf-hotspot[aria-expanded='true'] {
+    background-color: var(--sf-ink-inverse);
+    border-color: var(--sf-ink-inverse);
+    color: var(--sf-inverse);
+    transform: scale(1.06);
+  }
+
+  .sf-hotspot:hover::before,
+  .sf-hotspot:focus-visible::before,
+  .sf-hotspot[aria-expanded='true']::before {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  /* The small editorial label a marker opens. */
+  .sf-hotspot-card {
+    position: absolute;
+    z-index: 2;
+    width: min(15rem, 62vw);
+    border: 1px solid color-mix(in srgb, var(--sf-ink-inverse) 22%, transparent);
+    border-radius: var(--radius-sf-lg);
+    background-color: color-mix(in srgb, var(--sf-inverse) 82%, transparent);
+    padding: 0.875rem 1rem;
+    color: var(--sf-ink-inverse);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    box-shadow: var(--sf-shadow-float);
+    animation: sf-reveal var(--sf-duration-base) var(--sf-ease-out) both;
+  }
+
+  /* Asymmetric category masonry: paper tiles with a bronze index numeral. */
+  .sf-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    overflow: hidden;
+    border: 1px solid var(--sf-edge);
+    background-color: var(--sf-surface);
+    padding: clamp(1.25rem, 1rem + 1.4vw, 2.25rem);
+    transition:
+      background-color var(--sf-duration-slow) var(--sf-ease),
+      border-color var(--sf-duration-slow) var(--sf-ease),
+      color var(--sf-duration-slow) var(--sf-ease),
+      transform var(--sf-duration-slow) var(--sf-ease);
+  }
+
+  .sf-tile::after {
+    content: '';
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    height: 1px;
+    background-color: var(--sf-accent);
+    transform: scaleX(0);
+    transform-origin: var(--sf-tile-origin, left);
+    transition: transform var(--sf-duration-slow) var(--sf-ease);
+  }
+
+  .sf-tile:hover,
+  .sf-tile:focus-visible {
+    background-color: var(--sf-inverse);
+    border-color: var(--sf-inverse);
+    color: var(--sf-ink-inverse);
+    transform: translateY(-2px);
+  }
+
+  .sf-tile:hover::after,
+  .sf-tile:focus-visible::after {
+    transform: scaleX(1);
+  }
+
+  .sf-tile:hover .sf-tile-muted,
+  .sf-tile:focus-visible .sf-tile-muted {
+    color: color-mix(in srgb, var(--sf-ink-inverse) 72%, transparent);
+  }
+
+  /*
+   * Studio showcase for the 360 turntable: a lit plinth, an inner frame and
+   * cinematic corner marks. The stage inside still owns the drag and the keys.
+   */
+  .sf-studio {
+    position: relative;
+    border: 1px solid var(--sf-edge);
+    border-radius: var(--radius-sf-xl);
+    background:
+      radial-gradient(120% 80% at 50% 0%, var(--sf-surface) 0%, transparent 60%),
+      linear-gradient(180deg, var(--sf-surface) 0%, var(--sf-stone) 100%);
+    box-shadow: var(--sf-shadow-studio);
+    padding: clamp(0.75rem, 0.4rem + 1vw, 1.5rem);
+  }
+
+  .sf-studio-inner {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--sf-edge-strong) 55%, transparent);
+    border-radius: var(--radius-sf-lg);
+    background: radial-gradient(
+      90% 70% at 50% 12%,
+      var(--sf-surface) 0%,
+      var(--sf-surface-muted) 100%
+    );
+    padding: clamp(0.35rem, 0.2rem + 0.6vw, 0.75rem);
+  }
+
+  .sf-studio::before,
+  .sf-studio::after {
+    content: '';
+    position: absolute;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-color: color-mix(in srgb, var(--sf-accent) 70%, transparent);
+    border-style: solid;
+    pointer-events: none;
+  }
+
+  .sf-studio::before {
+    inset-block-start: 0.5rem;
+    inset-inline-start: 0.5rem;
+    border-width: 1px 0 0 1px;
+  }
+
+  .sf-studio::after {
+    inset-block-end: 0.5rem;
+    inset-inline-end: 0.5rem;
+    border-width: 0 1px 1px 0;
+  }
+
+  /* Film-strip scrub: a hairline track with a bronze handle. */
+  .sf-scrub {
+    width: 100%;
+    height: 2.75rem;
+    appearance: none;
+    background: transparent;
+    cursor: ew-resize;
+  }
+
+  .sf-scrub::-webkit-slider-runnable-track {
+    height: 2px;
+    background: linear-gradient(
+      to var(--sf-scrub-from, left),
+      var(--sf-accent) 0%,
+      var(--sf-accent) var(--sf-scrub-progress, 0%),
+      var(--sf-edge-strong) var(--sf-scrub-progress, 0%),
+      var(--sf-edge-strong) 100%
+    );
+  }
+
+  .sf-scrub::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -6px;
+    border: 2px solid var(--sf-surface);
+    border-radius: var(--radius-sf-pill);
+    background-color: var(--sf-accent);
+    box-shadow: var(--sf-shadow-soft);
+    transition: transform var(--sf-duration-fast) var(--sf-ease);
+  }
+
+  .sf-scrub:active::-webkit-slider-thumb {
+    transform: scale(1.15);
+  }
+
+  .sf-scrub::-moz-range-track {
+    height: 2px;
+    background-color: var(--sf-edge-strong);
+  }
+
+  .sf-scrub::-moz-range-progress {
+    height: 2px;
+    background-color: var(--sf-accent);
+  }
+
+  .sf-scrub::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--sf-surface);
+    border-radius: var(--radius-sf-pill);
+    background-color: var(--sf-accent);
+  }
+
+  /* Luxury receipt: paper with a perforated edge and dashed line items. */
+  .sf-receipt {
+    position: relative;
+    border: 1px solid var(--sf-edge);
+    border-radius: var(--radius-sf-lg);
+    background-color: var(--sf-surface);
+    box-shadow: var(--sf-shadow-card);
+  }
+
+  .sf-receipt::before,
+  .sf-receipt::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    height: 7px;
+    background-image: radial-gradient(
+      circle at 50% 0,
+      transparent 3px,
+      var(--sf-surface) 3.5px
+    );
+    background-size: 10px 8px;
+    background-repeat: repeat-x;
+    pointer-events: none;
+  }
+
+  .sf-receipt::before {
+    inset-block-start: -1px;
+  }
+
+  .sf-receipt::after {
+    inset-block-end: -1px;
+    transform: rotate(180deg);
+  }
+
+  .sf-receipt-rule {
+    border-block-start: 1px dashed color-mix(in srgb, var(--sf-ink) 22%, transparent);
+  }
+
+  /* Tactile incrementor: the disc presses in, the pressed state is a real ring. */
+  .sf-stepper {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--sf-edge-strong);
+    border-radius: var(--radius-sf-pill);
+    background-color: var(--sf-surface);
+    box-shadow: var(--sf-shadow-soft);
+  }
+
+  .sf-stepper-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--radius-sf-pill);
+    color: var(--sf-ink);
+    transition:
+      background-color var(--sf-duration-fast) var(--sf-ease),
+      transform var(--sf-duration-fast) var(--sf-ease);
+  }
+
+  .sf-stepper-button:hover:not(:disabled) {
+    background-color: var(--sf-surface-muted);
+  }
+
+  .sf-stepper-button:active:not(:disabled) {
+    transform: scale(0.88);
+    background-color: var(--sf-ink);
+    color: var(--sf-ink-inverse);
+  }
+
+  .sf-stepper-button:disabled {
+    opacity: 0.3;
+  }
+
+  /* Entrance for the masthead block: one short rise, then still. */
+  .sf-rise {
+    animation: sf-rise var(--sf-duration-base) var(--sf-ease) both;
+  }
+
+  /* One item of a staggered editorial grid. */
+  .sf-reveal {
+    animation: sf-rise var(--sf-duration-slow) var(--sf-ease-out) both;
+  }
+
+  /* Staggered entrance for a grid or a rail: the delay is positional, so the
+     markup carries no per-item style and a reduced-motion user sees everything
+     at once (the global rule shortens the duration to 0.01ms). */
+  .sf-stagger > * {
+    animation: sf-rise var(--sf-duration-slow) var(--sf-ease-out) both;
+  }
+
+  .sf-stagger > *:nth-child(1) { animation-delay: 0ms; }
+  .sf-stagger > *:nth-child(2) { animation-delay: 70ms; }
+  .sf-stagger > *:nth-child(3) { animation-delay: 140ms; }
+  .sf-stagger > *:nth-child(4) { animation-delay: 210ms; }
+  .sf-stagger > *:nth-child(5) { animation-delay: 280ms; }
+  .sf-stagger > *:nth-child(6) { animation-delay: 350ms; }
+  .sf-stagger > *:nth-child(7) { animation-delay: 420ms; }
+  .sf-stagger > *:nth-child(8) { animation-delay: 490ms; }
+  .sf-stagger > *:nth-child(n + 9) { animation-delay: 560ms; }
+
+  /* The cart drawer and the phone filter sheet share these entrances. */
+  .sf-fade-in {
+    animation: sf-fade-in var(--sf-duration-fast) var(--sf-ease) both;
+  }
+
+  .sf-dialog-in {
+    animation: sf-dialog-in var(--sf-duration-base) var(--sf-ease) both;
+  }
+
+  /* Slide up from the bottom edge, for the catalog's mobile filter sheet. */
+  .sf-sheet-up {
+    animation: sf-sheet-up var(--sf-duration-base) var(--sf-ease) both;
+  }
+
+  /* Quiet scrollbar for the filter sheet and the cart's line list. */
+  .sf-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--sf-edge-strong) transparent;
+  }
+
+  .sf-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .sf-scroll::-webkit-scrollbar-thumb {
+    border-radius: var(--radius-sf-pill);
+    background-color: var(--sf-edge-strong);
+  }
+}
+
+@keyframes sf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sf-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sf-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* A slow, one-way drift: 26s in, 26s out, so the banner never "jumps" back. */
+@keyframes sf-ken-burns {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.11);
+  }
+}
+
+/*
+ * Centred dialogs are positioned by Tailwind's `translate` property, so this
+ * animation must NOT touch `transform`: an extra translate(-50%, -50%) here
+ * shifted the storefront drawer half its own width off-screen (measured at 390).
+ * The entrance is therefore opacity plus the independent `scale` property, which
+ * composes with the centring instead of replacing it.
+ */
+@keyframes sf-dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes sf-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -275,7 +973,7 @@
 }
 
 /*
- * §2.3 — printable packing slip (فاکتور بستهبندی).
+ * §2.3 — printable packing slip (فاکتور بسته‌بندی).
  * Printing must produce the slip and nothing else: navigation, buttons and
  * result banners are removed, the surface becomes white-on-black text, and the
  * table is prevented from splitting a line across pages.

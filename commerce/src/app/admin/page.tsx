@@ -145,6 +145,7 @@ export default async function AdminOverviewPage({
             description="شمارش همهٔ سفارش‌ها؛ یک سفارش فقط در یک وضعیت است."
           />
           <Table
+            compact
             caption="شمارش سفارش‌ها بر پایهٔ وضعیت"
             head={
               <tr>
@@ -180,6 +181,7 @@ export default async function AdminOverviewPage({
             </p>
           ) : (
             <Table
+              compact
               caption="گونه‌های کم‌موجود"
               head={
                 <tr>
@@ -225,6 +227,7 @@ export default async function AdminOverviewPage({
           </p>
         ) : (
           <Table
+            compact
             caption="پرفروش‌ترین محصول‌ها"
             head={
               <tr>

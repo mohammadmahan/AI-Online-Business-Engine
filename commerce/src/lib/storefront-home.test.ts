@@ -154,8 +154,12 @@ describe('homepage rail rendering (§3.1)', () => {
 
     assert.ok(html.includes('snap-x'), 'native scroll-snap, not a JS carousel');
     assert.ok(html.includes('overflow-x-auto'));
-    assert.ok(html.includes('auto-cols-[minmax(13rem,1fr)]'), 'mobile card width');
-    assert.ok(html.includes('sm:auto-cols-[minmax(16rem,1fr)]'), 'wider cards from the sm breakpoint');
+    // D-177 Step 1: a FIXED track width, not `1fr`. With `1fr`, a rail holding
+    // one card stretched that card across the whole page (measured on Best
+    // Sellers), so the widths are asserted here to keep that defect out.
+    assert.ok(html.includes('auto-cols-[13rem]'), 'mobile card width');
+    assert.ok(html.includes('sm:auto-cols-[17rem]'), 'wider cards from the sm breakpoint');
+    assert.equal(html.includes('auto-cols-[minmax'), false, 'a single card must not stretch');
   });
 });
 

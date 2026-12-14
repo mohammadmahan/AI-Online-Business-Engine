@@ -4,7 +4,7 @@ import { ProductCard } from './product-card';
 import { SectionTitle } from './storefront-primitives';
 
 /**
- * D-172 §3.1 — a carousel rail (New Arrivals / Best Sellers).
+ * D-172 §3.1 / D-177 Step 5 — a carousel rail (New Arrivals / Best Sellers).
  *
  * A horizontally scrollable list rather than a JavaScript carousel: native
  * scroll-snap works with a trackpad, a touch swipe, a keyboard and a screen
@@ -12,8 +12,9 @@ import { SectionTitle } from './storefront-primitives';
  * with nothing in it renders NOTHING — an empty "پرفروش‌ها" heading would be a
  * claim about the shop that is not true yet.
  *
- * Editorial: the heading sits above a hairline, and the track is bled to the page
- * gutter so the first and last card align with the text column.
+ * Editorial: the heading sits above a bronze hairline, the track is bled to the
+ * page gutter so the first and last card align with the text column, and the
+ * cards enter in a short stagger (positional, so the markup stays clean).
  */
 export function ProductRail({
   id,
@@ -31,14 +32,17 @@ export function ProductRail({
   }
 
   return (
-    <section aria-labelledby={id} className="mt-14">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-sf-edge pb-3">
+    <section aria-labelledby={id} className="mt-20 sm:mt-24">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
         <SectionTitle id={id}>{title}</SectionTitle>
         {description ? (
-          <p className="text-sf-caption text-sf-ink-muted">{description}</p>
+          <p className="max-w-sm text-sf-caption leading-relaxed text-sf-ink-muted">{description}</p>
         ) : null}
       </div>
-      <ul className="mt-6 grid snap-x snap-mandatory grid-flow-col auto-cols-[minmax(13rem,1fr)] gap-6 overflow-x-auto pb-2 sm:auto-cols-[minmax(16rem,1fr)]">
+      <div aria-hidden="true" className="sf-rule-gold mt-4" />
+      {/* Fixed track width: with `1fr`, a rail holding a single card stretched
+          that card across the whole page (measured on Best Sellers). */}
+      <ul className="sf-stagger mt-7 grid snap-x snap-mandatory grid-flow-col auto-cols-[13rem] gap-6 overflow-x-auto pb-3 sm:auto-cols-[17rem]">
         {cards.map((card) => (
           <li key={card.id} className="snap-start">
             <ProductCard card={card} />

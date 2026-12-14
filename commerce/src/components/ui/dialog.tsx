@@ -34,18 +34,19 @@ const SURFACE = {
       'cp-target absolute start-4 top-4 rounded-[--radius-cp] border border-edge-strong px-2 py-1 text-cp-caption text-ink',
   },
   storefront: {
-    overlay: 'fixed inset-0 z-40 bg-sf-inverse/35',
+    overlay: 'sf-fade-in fixed inset-0 z-40 bg-sf-inverse/40 backdrop-blur-[2px]',
     content:
       // The drawer is fixed and vertically centred, so it must never grow past
       // the viewport: without a cap, a full basket pushed the checkout CTA below
-      // the screen with no way to scroll to it.
-      'fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-sf border border-sf-edge bg-sf-surface p-6 text-sf-ink shadow-xl',
+      // the screen with no way to scroll to it. The glass fill blurs the page
+      // underneath, while the text still sits on an opaque ivory surface for AA.
+      'sf-dialog-in fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-sf-lg border border-sf-edge bg-sf-surface/97 p-6 text-sf-ink shadow-sf-float backdrop-blur-2xl sm:p-7',
     // `pe-12` reserves the inline-end gap the storefront close button occupies,
     // so a longer heading can never run underneath it (measured overlap at 390).
-    title: 'pe-12 font-display text-sf-title font-semibold leading-snug text-sf-ink',
+    title: 'pe-12 font-display text-sf-title font-semibold leading-snug tracking-[var(--tracking-sf-tighter)] text-sf-ink',
     description: 'mt-1.5 text-sf-caption leading-relaxed text-sf-ink-muted',
     close:
-      'absolute end-4 top-4 inline-flex min-h-11 min-w-11 items-center justify-center rounded-sf border border-sf-edge-strong px-3 py-2 text-sf-caption text-sf-ink transition-colors hover:bg-sf-muted',
+      'absolute end-4 top-4 inline-flex min-h-11 min-w-11 items-center justify-center rounded-sf border border-sf-edge-strong bg-sf-surface/70 px-3 py-2 text-sf-caption text-sf-ink backdrop-blur-sm transition-[background-color,border-color] hover:border-sf-ink hover:bg-sf-muted',
   },
 } as const;
 

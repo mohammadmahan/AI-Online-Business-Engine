@@ -195,7 +195,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
     return (
       <section
         aria-labelledby="checkout-empty-title"
-        className="mt-8 mx-auto flex max-w-2xl flex-col items-start gap-4 border border-sf-edge bg-sf-surface p-6 sm:p-8"
+        className="mt-8 mx-auto flex max-w-2xl flex-col items-start gap-4 rounded-sf-lg border border-sf-edge bg-sf-surface p-6 shadow-sf-card sm:p-8"
       >
         <SectionEyebrow>سبد خرید</SectionEyebrow>
         <h2
@@ -332,7 +332,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
     <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-14">
       <section
         aria-labelledby="checkout-customer-title"
-        className="border border-sf-edge bg-sf-surface p-5 sm:p-8"
+        className="rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-soft sm:p-8"
       >
         <header className="border-b border-sf-edge pb-5">
           <SectionEyebrow>اطلاعات گیرنده</SectionEyebrow>
@@ -513,10 +513,10 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
                 <label
                   key={option.carrierId}
                   className={cn(
-                    'flex cursor-pointer items-start gap-3 rounded-sf border p-3 text-sf-caption text-sf-ink transition-colors',
+                    'flex cursor-pointer items-start gap-3 rounded-sf-lg border p-4 text-sf-caption text-sf-ink transition-[border-color,background-color,box-shadow] duration-200',
                     selectedCarrierId === option.carrierId
-                      ? 'border-sf-ink bg-sf-surface'
-                      : 'border-sf-edge bg-sf-surface hover:border-sf-edge-strong',
+                      ? 'border-sf-ink bg-sf-surface shadow-sf-card'
+                      : 'border-sf-edge bg-sf-surface hover:border-sf-edge-strong hover:bg-sf-muted/40',
                   )}
                 >
                   <input
@@ -545,7 +545,10 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
           <div>
             <button
               type="submit"
-              className={cn(sfButton.primary, 'w-full disabled:opacity-60 sm:w-auto')}
+              className={cn(
+                sfButton.primary,
+                'w-full transition-transform duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 disabled:hover:scale-100 sm:w-auto',
+              )}
               disabled={busy || eligible.length === 0}
               aria-busy={busy}
             >
@@ -555,10 +558,10 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
         </form>
       </section>
 
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-6 lg:sticky lg:top-24">
         <section
           aria-labelledby="checkout-summary-title"
-          className="border border-sf-edge bg-sf-surface p-5 sm:p-6"
+          className="rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-card sm:p-6"
         >
           <header>
             <SectionEyebrow>خلاصهٔ سفارش</SectionEyebrow>
@@ -658,8 +661,12 @@ function CheckoutSuccess({ result }: { result: OrderPlaced }) {
     <section
       role="status"
       aria-labelledby="checkout-result-title"
-      className="border border-sf-ink bg-sf-surface p-5 sm:p-8"
+      className="relative overflow-hidden rounded-sf-lg border border-sf-ink bg-sf-surface p-5 shadow-sf-float sm:p-8"
     >
+      <span
+        aria-hidden="true"
+        className="absolute inset-x-0 top-0 h-1 bg-linear-to-l from-transparent via-sf-accent/70 to-transparent"
+      />
       <header>
         <SectionEyebrow>نتیجهٔ سفارش</SectionEyebrow>
         <h2
@@ -789,7 +796,7 @@ function CheckoutNotice({
     <div
       role="status"
       className={cn(
-        'border bg-sf-surface p-4',
+        'rounded-sf-lg border bg-sf-surface p-4 shadow-sf-soft',
         tone === 'danger' ? 'border-sf-accent' : 'border-sf-edge',
       )}
     >

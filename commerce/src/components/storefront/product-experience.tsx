@@ -31,6 +31,7 @@ import { sfButton, sfChip, sfField } from '@/components/storefront/storefront-pr
 import { cn } from '@/lib/utils';
 
 import { useCart } from './cart-provider';
+import { Product360Viewer } from './product-360-viewer';
 import { ProductGallery } from './product-gallery';
 
 /**
@@ -75,6 +76,8 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
   const [quantity, setQuantity] = useState(1);
   const [sizeChartOpen, setSizeChartOpen] = useState(false);
   const [cartNotice, setCartNotice] = useState<string | null>(null);
+  /** D-177 Step 2 — the stage shows either the photo gallery or the 360° turn. */
+  const [imageView, setImageView] = useState<'gallery' | 'spin'>('gallery');
   const sizeGuideRef = useRef<HTMLButtonElement>(null);
 
   const sizes = useMemo(
@@ -112,14 +115,52 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
 
   return (
     <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-14">
-      {/* The colour is part of the key: switching colour resets the viewer, so a
-          stale index can never point past the new photo list. */}
-      <ProductGallery
-        key={selectedColor ?? 'all'}
-        images={gallery}
-        title={product.title}
-        colorLabel={selectedColor}
-      />
+      <div className="flex flex-col gap-4">
+        {/* Two views, one stage. The purchase controls below never move: the
+            toggle only swaps which image viewer fills the same 3:4 column. */}
+        <div
+          role="group"
+          aria-label="نمای تصویر محصول"
+          className="flex flex-wrap items-center gap-2"
+        >
+          <button
+            type="button"
+            aria-pressed={imageView === 'gallery'}
+            className={cn(
+              sfChip.base,
+              imageView === 'gallery' ? sfChip.active : sfChip.rest,
+            )}
+            onClick={() => setImageView('gallery')}
+          >
+            گالری تصاویر
+          </button>
+          <button
+            type="button"
+            aria-pressed={imageView === 'spin'}
+            className={cn(sfChip.base, imageView === 'spin' ? sfChip.active : sfChip.rest)}
+            onClick={() => setImageView('spin')}
+          >
+            نمای ۳۶۰ درجه
+          </button>
+        </div>
+
+        {imageView === 'gallery' ? (
+          /* The colour is part of the key: switching colour resets the viewer, so
+             a stale index can never point past the new photo list. */
+          <ProductGallery
+            key={selectedColor ?? 'all'}
+            images={gallery}
+            title={product.title}
+            colorLabel={selectedColor}
+          />
+        ) : (
+          <Product360Viewer
+            key={`spin-${selectedColor ?? 'all'}`}
+            title={product.title}
+            colorLabel={selectedColor}
+          />
+        )}
+      </div>
 
       <div className="flex flex-col gap-8">
         <div className="flex flex-col gap-3">

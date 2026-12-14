@@ -9,13 +9,14 @@ import { focusStorefrontLandmark, resolveFocusReturn } from '@/lib/focus-return'
 import { canDecrementLine } from '@/lib/cart-rules';
 import { MAX_LINE_QUANTITY } from '@/lib/checkout-rules';
 import { formatCountFa, formatToman } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { Modal } from '@/components/ui/dialog';
 import { sfButton } from '@/components/storefront/storefront-primitives';
 
 import { useCart } from './cart-provider';
 
 /**
- * D-172 §3.4 — the slide-over cart drawer.
+ * D-172 §3.4 / D-177 Step 5 — the slide-over cart drawer.
  *
  * Radix's dialog primitive supplies the focus trap, escape handling and focus
  * return, so the drawer is usable with a keyboard and a screen reader rather
@@ -23,14 +24,12 @@ import { useCart } from './cart-provider';
  * input with spinner arrows is unusable on a phone), and each control's
  * accessible name says which line it affects.
  *
- * The subtotal here is explicitly labelled as display-only: the authoritative
- * totals are computed on the server at checkout.
- *
- * D-177 §Phase 2A — the drawer is a CUSTOMER surface, so it renders in the
- * storefront chrome (`surface="storefront"`): ivory surface, warm ink, hairlines,
- * display-face heading and the storefront focus ring. Every accessible name,
- * role, heading level, focus trap, Escape behaviour and live-region announcement
- * is unchanged by that restyle, and the admin `--cp-*` tokens are untouched.
+ * Luxury treatment: the drawer reads like a boutique receipt — dashed line
+ * items, a perforated subtotal slip, tactile steppers that press in, and the
+ * total set in the display face. Every accessible name, role, heading level,
+ * live region, focus target and cart action is unchanged; only chrome and
+ * layout moved. The subtotal is still explicitly display-only: totals are
+ * computed on the server at checkout.
  */
 export function CartDrawer() {
   const { isOpen, openCart, closeCart, lines, subtotal, hydrated, setQuantity, remove } = useCart();
@@ -110,111 +109,148 @@ export function CartDrawer() {
         <p className="text-sf-caption text-sf-ink-muted">در حال خواندن سبد خرید…</p>
       ) : lines.length === 0 ? (
         <div className="flex flex-col gap-4">
-          <p className="rounded-sf border border-dashed border-sf-edge-strong bg-sf-muted p-4 text-sf-caption leading-relaxed text-sf-ink-muted">
-            سبد خرید خالی است. از فهرست محصولات یک رنگ و اندازه انتخاب کنید.
-          </p>
-          <Link className={`${sfButton.primary} w-full`} href="/catalog" onClick={closeCart}>
+          <div className="flex flex-col items-center gap-2 border-y border-dashed border-sf-edge-strong/70 px-4 py-8 text-center">
+            <p className="font-display text-xl font-semibold text-sf-ink">سبد خرید خالی است</p>
+            <p className="max-w-xs text-sf-caption leading-relaxed text-sf-ink-muted">
+              از فهرست محصولات یک رنگ و اندازه انتخاب کنید.
+            </p>
+          </div>
+          <Link
+            className={cn(sfButton.primary, 'w-full')}
+            href="/catalog"
+            onClick={closeCart}
+          >
             رفتن به فهرست محصولات
           </Link>
         </div>
       ) : (
-        <div className="flex flex-col gap-4">
-          <ul className="flex max-h-80 flex-col gap-3 overflow-y-auto">
+        <div className="flex flex-col gap-5">
+          <div className="flex items-center justify-between gap-3 border-b border-sf-ink pb-2 text-[0.625rem] uppercase tracking-[0.14em] text-sf-ink-muted">
+            <span>شرح</span>
+            <span>مبلغ</span>
+          </div>
+
+          <ul className="sf-scroll flex max-h-[min(46vh,26rem)] flex-col gap-0 overflow-y-auto pe-1">
             {lines.map((line) => (
               <li
                 key={line.variantId}
-                className="flex gap-3 border-b border-sf-edge pb-3 last:border-b-0"
+                className="border-b border-dashed border-sf-edge-strong/70 py-4 first:pt-0 last:border-b-0"
               >
-                {line.imageUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element -- the media host is an open owner decision (D-172 G-5); next/image would need a remotePatterns entry for a host that does not exist yet. Same call as the admin uploader. */
-                  <img
-                    src={line.imageUrl}
-                    alt={line.productTitle}
-                    className="size-16 shrink-0 rounded-sf border border-sf-edge object-cover"
-                  />
-                ) : (
-                  <span className="flex size-16 shrink-0 items-center justify-center rounded-sf border border-sf-edge bg-sf-muted text-sf-caption text-sf-ink-muted">
-                    بدون تصویر
-                  </span>
-                )}
+                <div className="flex gap-3">
+                  {line.imageUrl ? (
+                    /* eslint-disable-next-line @next/next/no-img-element -- the media host is an open owner decision (D-172 G-5); next/image would need a remotePatterns entry for a host that does not exist yet. Same call as the admin uploader. */
+                    <img
+                      src={line.imageUrl}
+                      alt={line.productTitle}
+                      className="h-24 w-[4.5rem] shrink-0 border border-sf-edge object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-24 w-[4.5rem] shrink-0 items-center justify-center border border-sf-edge bg-sf-muted text-[0.625rem] text-sf-ink-muted">
+                      بدون تصویر
+                    </span>
+                  )}
 
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <Link
-                    href={`/products/${line.productSlug}`}
-                    className="break-words font-display text-base font-semibold leading-snug text-sf-ink"
-                    onClick={closeCart}
-                  >
-                    {line.productTitle}
-                  </Link>
-                  <p className="text-sf-caption text-sf-ink-muted">
-                    اندازه <span className="sf-code">{line.size}</span> · رنگ {line.colorName}
-                  </p>
-                  <p className="text-sf-caption text-sf-ink-muted">
-                    قیمت واحد: {formatToman(line.unitPrice)}
-                  </p>
-
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        className={sfButton.icon}
-                        aria-label={`کاهش تعداد ${line.productTitle}`}
-                        /* At one piece the control is honest: lowering the
-                           quantity is impossible, and deleting the line stays on
-                           the labelled «حذف» button rather than behind a
-                           decrement that silently removes the product. */
-                        disabled={!canDecrementLine(line.quantity)}
-                        onClick={() => setQuantity(line.variantId, line.quantity - 1)}
-                      >
-                        <Minus aria-hidden="true" size={16} />
-                      </button>
-                      <span
-                        className="min-w-8 text-center text-sf-caption font-medium text-sf-ink"
-                        aria-live="polite"
-                      >
-                        {formatCountFa(line.quantity)}
-                      </span>
-                      <button
-                        type="button"
-                        className={sfButton.icon}
-                        aria-label={`افزودن یک عدد به ${line.productTitle}`}
-                        disabled={line.quantity >= MAX_LINE_QUANTITY}
-                        onClick={() => setQuantity(line.variantId, line.quantity + 1)}
-                      >
-                        <Plus aria-hidden="true" size={16} />
-                      </button>
-                    </div>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <Link
+                      href={`/products/${line.productSlug}`}
+                      className="break-words font-display text-base font-semibold leading-snug text-sf-ink underline-offset-4 hover:underline"
+                      onClick={closeCart}
+                    >
+                      {line.productTitle}
+                    </Link>
+                    <p className="text-sf-caption text-sf-ink-muted">
+                      اندازه <span className="sf-code">{line.size}</span> · رنگ {line.colorName}
+                    </p>
+                    <p className="sf-code text-[0.75rem] text-sf-ink-muted">
+                      {formatToman(line.unitPrice)}
+                    </p>
                     <button
                       type="button"
-                      className={sfButton.compact}
+                      className="mt-auto inline-flex w-fit items-center gap-1 text-[0.75rem] text-sf-ink-muted underline-offset-4 transition-colors hover:text-sf-ink hover:underline"
                       aria-label={`حذف ${line.productTitle} از سبد خرید`}
                       onClick={() => remove(line.variantId)}
                     >
-                      <Trash2 aria-hidden="true" size={16} />
+                      <Trash2 aria-hidden="true" size={13} />
                       حذف
                     </button>
                   </div>
+
+                  <p className="shrink-0 text-[0.8125rem] font-medium text-sf-ink">
+                    {formatToman(line.unitPrice * line.quantity)}
+                  </p>
                 </div>
 
-                <p className="shrink-0 text-sf-caption font-semibold text-sf-ink">
-                  {formatToman(line.unitPrice * line.quantity)}
-                </p>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                  {/* In RTL the first control sits on the RIGHT, so the plus
+                      leads and the minus follows — «بیشتر» before «کمتر». */}
+                  <div className="sf-stepper">
+                    <button
+                      type="button"
+                      className="sf-stepper-button"
+                      aria-label={`افزودن یک عدد به ${line.productTitle}`}
+                      disabled={line.quantity >= MAX_LINE_QUANTITY}
+                      onClick={() => setQuantity(line.variantId, line.quantity + 1)}
+                    >
+                      <Plus aria-hidden="true" size={16} />
+                    </button>
+                    <span
+                      className="min-w-8 text-center text-sf-caption font-semibold tabular-nums text-sf-ink"
+                      aria-live="polite"
+                    >
+                      {formatCountFa(line.quantity)}
+                    </span>
+                    <button
+                      type="button"
+                      className="sf-stepper-button"
+                      aria-label={`کاهش تعداد ${line.productTitle}`}
+                      /* At one piece the control is honest: lowering the
+                         quantity is impossible, and deleting the line stays on
+                         the labelled «حذف» button above rather than behind a
+                         decrement that silently removes the product. */
+                      disabled={!canDecrementLine(line.quantity)}
+                      onClick={() => setQuantity(line.variantId, line.quantity - 1)}
+                    >
+                      <Minus aria-hidden="true" size={16} />
+                    </button>
+                  </div>
+
+                  <p className="text-[0.75rem] text-sf-ink-muted">
+                    {formatCountFa(line.quantity)} × {formatToman(line.unitPrice)}
+                  </p>
+                </div>
               </li>
             ))}
           </ul>
 
-          <dl className="flex items-center justify-between border-t border-sf-edge pt-3 text-sf-caption">
-            <dt className="text-sf-ink-muted">جمع کالاها (نمایشی)</dt>
-            <dd className="font-semibold text-sf-ink">{formatToman(subtotal)}</dd>
-          </dl>
-
-          <p className="rounded-sf border border-sf-edge bg-sf-muted p-2 text-sf-caption leading-relaxed text-sf-ink-muted">
-            هزینهٔ ارسال، تخفیف و مبلغ نهایی پس از بررسی سبد روی سرور محاسبه می‌شود.
-          </p>
-
-          <Link className={`${sfButton.primary} w-full`} href="/checkout" onClick={closeCart}>
-            ادامهٔ خرید و پرداخت
-          </Link>
+          <div className="sf-receipt mt-1 p-5 pt-6">
+            <p className="text-center text-[0.625rem] uppercase tracking-[0.2em] text-sf-ink-muted">
+              Boutique Receipt
+            </p>
+            <dl className="mt-4 flex items-baseline justify-between gap-4 text-sf-caption">
+              <dt className="text-sf-ink-muted">تعداد اقلام</dt>
+              <dd className="sf-code text-[0.75rem] text-sf-ink">
+                {formatCountFa(lines.length)}
+              </dd>
+            </dl>
+            <div className="sf-receipt-rule mt-3" />
+            <dl className="mt-3 flex items-baseline justify-between gap-4">
+              <dt className="text-sf-caption text-sf-ink-muted">جمع کالاها (نمایشی)</dt>
+              <dd className="font-display text-sf-title font-semibold text-sf-ink">
+                {formatToman(subtotal)}
+              </dd>
+            </dl>
+            <div className="mt-3 border-b-4 border-double border-sf-ink/25" />
+            <p className="mt-3 text-sf-caption leading-relaxed text-sf-ink-muted">
+              هزینهٔ ارسال، تخفیف و مبلغ نهایی پس از بررسی سبد روی سرور محاسبه می‌شود.
+            </p>
+            <Link
+              className={cn(sfButton.primary, 'mt-4 w-full')}
+              href="/checkout"
+              onClick={closeCart}
+            >
+              ادامهٔ خرید و پرداخت
+            </Link>
+          </div>
         </div>
       )}
     </Modal>

@@ -33,7 +33,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-[--radius-cp] border px-2 py-0.5 text-cp-caption font-medium',
+        'inline-flex items-center gap-1 rounded-[--radius-cp] border px-2 py-0.5 text-cp-caption font-medium transition-colors duration-150',
         TONE_CLASS[tone],
         className,
       )}
@@ -45,7 +45,15 @@ export function Badge({
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <section className={cn('rounded-[--radius-cp] border border-edge bg-surface p-4 sm:p-6', className)}>
+    <section
+      className={cn(
+        // `min-w-0` lets a card be a grid/flex child narrower than its table:
+        // without it the table's 48rem min-width stretched the whole admin page
+        // to 818px at 390 (measured) instead of scrolling inside its own box.
+        'min-w-0 rounded-[--radius-cp] border border-edge bg-surface p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6',
+        className,
+      )}
+    >
       {children}
     </section>
   );
@@ -61,10 +69,14 @@ export function CardHeader({
   action?: ReactNode;
 }) {
   return (
-    <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 className="text-cp-heading font-semibold text-ink">{title}</h2>
-        {description ? <p className="mt-1 text-cp-label text-ink-muted">{description}</p> : null}
+    <header className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-edge/60 pb-3">
+      <div className="min-w-0">
+        <h2 className="text-cp-heading font-semibold leading-snug text-ink">{title}</h2>
+        {description ? (
+          <p className="mt-1 max-w-2xl text-cp-label leading-relaxed text-ink-muted">
+            {description}
+          </p>
+        ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </header>
@@ -81,10 +93,14 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-cp-display font-bold text-ink">{title}</h1>
-        {description ? <p className="mt-1 text-cp-label text-ink-muted">{description}</p> : null}
+    <header className="mb-8 flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="text-cp-display font-bold leading-tight text-ink">{title}</h1>
+        {description ? (
+          <p className="mt-1.5 max-w-3xl text-cp-label leading-relaxed text-ink-muted">
+            {description}
+          </p>
+        ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </header>
@@ -161,28 +177,42 @@ export const inputClass =
 
 export const buttonClass = {
   primary:
-    'cp-target inline-flex items-center gap-2 rounded-[--radius-cp] border border-primary bg-primary px-4 py-2 text-cp-label font-medium text-on-primary disabled:opacity-60',
+    'cp-target inline-flex items-center gap-2 rounded-[--radius-cp] border border-primary bg-primary px-4 py-2 text-cp-label font-medium text-on-primary transition-[background-color,box-shadow] duration-150 hover:opacity-90 hover:shadow-sm disabled:opacity-60',
   neutral:
-    'cp-target inline-flex items-center gap-2 rounded-[--radius-cp] border border-edge-strong bg-surface px-3 py-2 text-cp-label text-ink disabled:opacity-60',
+    'cp-target inline-flex items-center gap-2 rounded-[--radius-cp] border border-edge-strong bg-surface px-3 py-2 text-cp-label text-ink transition-[background-color,border-color] duration-150 hover:border-primary hover:bg-surface-muted disabled:opacity-60',
   danger:
-    'cp-target inline-flex items-center gap-2 rounded-[--radius-cp] border border-danger bg-danger px-3 py-2 text-cp-label font-medium text-on-danger disabled:opacity-60',
+    'cp-target inline-flex items-center gap-2 rounded-[--radius-cp] border border-danger bg-danger px-3 py-2 text-cp-label font-medium text-on-danger transition-opacity duration-150 hover:opacity-90 disabled:opacity-60',
 } as const;
 
 export function Table({
   caption,
   head,
   children,
+  compact = false,
 }: {
   caption: string;
   head: ReactNode;
   children: ReactNode;
+  /**
+   * Two- and three-column tables (status counts, low stock, top sellers) fit
+   * their card at every width. The wide product table keeps the 48rem floor so
+   * its eight columns stay readable and scroll inside the wrapper instead.
+   */
+  compact?: boolean;
 }) {
   return (
-    <div className="w-full overflow-x-auto" style={{ contain: 'paint' }}>
-      <table className="w-full min-w-[48rem] border-collapse text-cp-label">
+    <div className="w-full min-w-0 overflow-x-auto" style={{ contain: 'paint' }}>
+      <table
+        className={cn(
+          'w-full border-collapse text-cp-label',
+          compact ? 'min-w-full' : 'min-w-[48rem]',
+        )}
+      >
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-surface-muted text-ink">{head}</thead>
-        <tbody>{children}</tbody>
+        <tbody className="[&>tr]:transition-colors [&>tr:hover]:bg-surface-muted/60">
+          {children}
+        </tbody>
       </table>
     </div>
   );
@@ -190,7 +220,10 @@ export function Table({
 
 export function Th({ children, scope = 'col' }: { children: ReactNode; scope?: 'col' | 'row' }) {
   return (
-    <th scope={scope} className="border-b border-edge px-3 py-2 text-start font-semibold">
+    <th
+      scope={scope}
+      className="whitespace-nowrap border-b border-edge px-3 py-2.5 text-start font-semibold"
+    >
       {children}
     </th>
   );
@@ -198,7 +231,7 @@ export function Th({ children, scope = 'col' }: { children: ReactNode; scope?: '
 
 export function Td({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <td className={cn('border-b border-edge px-3 py-2 align-middle', className)}>{children}</td>
+    <td className={cn('border-b border-edge px-3 py-2.5 align-middle', className)}>{children}</td>
   );
 }
 

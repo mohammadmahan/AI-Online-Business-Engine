@@ -46,7 +46,7 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="cp-no-print border-b border-edge bg-surface">
+      <header className="cp-no-print border-b border-edge bg-surface shadow-sm">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <p className="text-cp-label font-semibold text-ink">پنل مدیریت فروشگاه</p>
           <div className="flex flex-wrap items-center gap-2">
@@ -65,7 +65,10 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
                   کاربر: <span className="cp-code">{session.username}</span>
                 </span>
                 <form action={logoutAction}>
-                  <button type="submit" className="cp-target rounded-[--radius-cp] border border-edge-strong bg-surface px-3 py-1.5 text-cp-caption text-ink">
+                  <button
+                    type="submit"
+                    className="cp-target rounded-[--radius-cp] border border-edge-strong bg-surface px-3 py-1.5 text-cp-caption text-ink transition-colors duration-150 hover:border-danger hover:text-danger"
+                  >
                     خروج
                   </button>
                 </form>
@@ -80,7 +83,7 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    className="cp-target inline-flex items-center rounded-[--radius-cp] border border-edge-strong bg-surface px-3 py-2 text-cp-label text-ink"
+                    className="cp-target inline-flex items-center rounded-[--radius-cp] border border-edge-strong bg-surface px-3 py-2 text-cp-label text-ink transition-[background-color,border-color] duration-150 hover:border-primary hover:bg-surface-muted"
                   >
                     {item.label}
                   </Link>
@@ -90,7 +93,7 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
           </nav>
         )}
       </header>
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-8">
         {children}
       </main>
     </div>
