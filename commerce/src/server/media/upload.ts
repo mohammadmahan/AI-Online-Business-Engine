@@ -25,6 +25,7 @@ import {
   MediaValidationError,
   validateImageBytes,
 } from './formats';
+import { generateImageVariants, type ImageVariant } from './optimize';
 
 /** Multipart boundaries and headers need room; the file itself is capped at 5 MiB. */
 const MAX_REQUEST_BYTES = MAX_IMAGE_BYTES + 1024 * 1024;
@@ -33,6 +34,21 @@ export interface MediaUploadDeps {
   /** Injected in tests; `undefined` means resolve from `env`. */
   adapter?: MediaStoreAdapter | null;
   env?: MediaEnvironment;
+  /**
+   * D-198 A7 — the variant pipeline. Injected so a test can prove the handler
+   * stores what the pipeline produced without decoding real bytes.
+   */
+  variants?: (bytes: Uint8Array) => Promise<{ thumbnail: ImageVariant; optimized: ImageVariant }>;
+}
+
+/** What the browser receives for one stored variant. */
+export interface StoredVariant {
+  kind: ImageVariant['kind'];
+  storagePath: string;
+  publicUrl: string;
+  width: number;
+  height: number;
+  contentType: string;
 }
 
 function json(status: number, body: Record<string, unknown>): Response {
@@ -134,11 +150,45 @@ export async function handleMediaUploadRequest(
       { fileName: file.name, contentType: mime, byteLength: bytes.byteLength },
       bytes,
     );
+
+    // D-198 A7 — variants are written AFTER the original, and a pipeline or
+    // storage failure never loses the original: the response simply carries no
+    // variants and the storefront falls back to the full-size URL.
+    let variants: { thumbnail: StoredVariant; optimized: StoredVariant } | null = null;
+    try {
+      const generated = await (deps.variants ?? generateImageVariants)(bytes);
+      const storeVariant = async (variant: ImageVariant): Promise<StoredVariant> => {
+        const written = await adapter.put(
+          {
+            fileName: `${variant.kind}.${variant.extension}`,
+            contentType: variant.contentType,
+            byteLength: variant.bytes.byteLength,
+          },
+          variant.bytes,
+        );
+        return {
+          kind: variant.kind,
+          storagePath: written.storagePath,
+          publicUrl: written.publicUrl,
+          width: variant.width,
+          height: variant.height,
+          contentType: variant.contentType,
+        };
+      };
+      variants = {
+        thumbnail: await storeVariant(generated.thumbnail),
+        optimized: await storeVariant(generated.optimized),
+      };
+    } catch {
+      variants = null;
+    }
+
     return json(200, {
       ok: true,
       storagePath: stored.storagePath,
       publicUrl: stored.publicUrl,
       duplicate: stored.duplicate === true,
+      variants,
     });
   } catch (error) {
     if (error instanceof MediaValidationError) {

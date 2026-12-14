@@ -18,6 +18,18 @@
  *    batch is drained again immediately (bounded per tick).
  *  - NOTHING SECRET IS LOGGED: counts, mode and error CODES only.
  *
+ * D-198 B1 — the runner is now a deployable service, not only a laptop timer:
+ *  - `SOCIAL_JOBS_RUNNER_HEALTH_PORT` opens a HEALTH endpoint on 127.0.0.1
+ *    (`GET /healthz`) that reports whether the loop is alive, when it last ran
+ *    and how many failures it has seen. `/healthz` answers 200 while the loop
+ *    is working and 503 once it is stopping, so a container healthcheck and an
+ *    operator read the same fact. The port is closed unless it is set.
+ *  - SIGINT/SIGTERM stop the loop after the current step, close the health
+ *    port and exit 0, which is the graceful-shutdown contract a supervisor
+ *    needs; nothing is left claimed.
+ *  - `docker-compose.worker.yml` runs this file as a restart-on-failure service
+ *    with that healthcheck and a stop grace period.
+ *
  * Usage:
  *   npm run scheduler:social-jobs            # interval loop (default 60s)
  *   npm run scheduler:social-jobs -- --once  # one pass, for cron
@@ -25,12 +37,15 @@
  * Exit codes: 0 ok/stopped · 2 configuration refusal · 3 authentication or
  * endpoint-configuration refusal · 4 transient failures exhausted.
  */
+import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const TOKEN_ENV = 'SOCIAL_JOBS_DISPATCH_TOKEN';
 const URL_ENV = 'SOCIAL_JOBS_DISPATCH_URL';
 const INTERVAL_ENV = 'SOCIAL_JOBS_DISPATCH_INTERVAL_MS';
 const TIMEOUT_ENV = 'SOCIAL_JOBS_DISPATCH_HTTP_TIMEOUT_MS';
+const HEALTH_ENV = 'SOCIAL_JOBS_RUNNER_HEALTH_PORT';
+const HEALTH_HOST = '127.0.0.1';
 
 const DEFAULT_URL = 'http://127.0.0.1:3000/api/internal/social-jobs/dispatch';
 const DEFAULT_INTERVAL_MS = 60_000;
@@ -110,6 +125,7 @@ function integerFromEnv(name, fallback, min, max) {
 
 const intervalMs = integerFromEnv(INTERVAL_ENV, DEFAULT_INTERVAL_MS, MIN_INTERVAL_MS, MAX_INTERVAL_MS);
 const timeoutMs = integerFromEnv(TIMEOUT_ENV, DEFAULT_TIMEOUT_MS, MIN_TIMEOUT_MS, MAX_TIMEOUT_MS);
+const healthPort = integerFromEnv(HEALTH_ENV, 0, 0, 65535);
 
 const controller = new AbortController();
 let stopping = false;
@@ -145,9 +161,60 @@ function describe(report) {
     `completed=${value.completed ?? 0}`,
     `skipped=${value.skipped ?? 0}`,
     `failed=${value.failed ?? 0}`,
+    `retried=${value.retried ?? 0}`,
+    `dead_letter=${value.deadLettered ?? 0}`,
     `chained=${value.chained ?? 0}`,
     `unknown=${value.unknown ?? 0}`,
   ].join(' ');
+}
+
+/**
+ * D-198 B1 — the health snapshot.
+ *
+ * It reports facts the loop already knows: it never probes the database or the
+ * endpoint, because a healthcheck that performs work turns a transient outage
+ * into a restart loop.
+ */
+const health = {
+  startedAt: new Date().toISOString(),
+  lastRunAt: null,
+  lastRunOk: false,
+  lastReport: null,
+  consecutiveFailures: 0,
+};
+
+let healthServer = null;
+if (healthPort > 0) {
+  healthServer = createServer((request, response) => {
+    if (request.url !== '/healthz') {
+      response.writeHead(404, { 'content-type': 'text/plain' });
+      response.end('not found');
+      return;
+    }
+    const body = JSON.stringify({
+      status: stopping ? 'stopping' : health.lastRunOk ? 'ok' : 'starting',
+      pid: process.pid,
+      startedAt: health.startedAt,
+      lastRunAt: health.lastRunAt,
+      lastRunOk: health.lastRunOk,
+      consecutiveFailures: health.consecutiveFailures,
+      lastReport: health.lastReport,
+    });
+    response.writeHead(stopping ? 503 : 200, {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+    });
+    response.end(body);
+  });
+  healthServer.on('error', (error) => {
+    console.error(
+      `[commerce] social schedule runner: health endpoint failed (${error.code ?? error.name})`,
+    );
+    process.exit(EXIT_CONFIG);
+  });
+  healthServer.listen(healthPort, HEALTH_HOST, () => {
+    console.log(`[commerce] social schedule runner: health on http://${HEALTH_HOST}:${healthPort}/healthz`);
+  });
 }
 
 const endpoint = target.toString();
@@ -176,6 +243,8 @@ while (!stopping) {
     } catch (error) {
       const name = error instanceof Error ? error.name : 'Error';
       consecutiveFailures += 1;
+      health.consecutiveFailures = consecutiveFailures;
+      health.lastRunOk = false;
       console.error(
         `[commerce] social schedule runner: request failed (${name}) — attempt ${consecutiveFailures}/${MAX_CONSECUTIVE_FAILURES}`,
       );
@@ -198,6 +267,10 @@ while (!stopping) {
       lastAttemptSucceeded = true;
       const report = body.report ?? {};
       claimedThisTick += Number(report.claimed ?? 0);
+      health.consecutiveFailures = 0;
+      health.lastRunOk = true;
+      health.lastRunAt = new Date().toISOString();
+      health.lastReport = report;
       console.log(`[commerce] social schedule runner: run ok ${describe(report)}`);
       if (once) {
         console.log('[commerce] social schedule runner: --once complete');
@@ -224,6 +297,8 @@ while (!stopping) {
     }
 
     consecutiveFailures += 1;
+    health.consecutiveFailures = consecutiveFailures;
+    health.lastRunOk = false;
     console.error(
       `[commerce] social schedule runner: endpoint error (HTTP ${response.status}${code === null ? '' : `, ${code}`}) ` +
         `— attempt ${consecutiveFailures}/${MAX_CONSECUTIVE_FAILURES}`,
@@ -244,5 +319,8 @@ while (!stopping) {
   await sleep(intervalMs);
 }
 
+if (healthServer !== null) {
+  healthServer.close();
+}
 console.log('[commerce] social schedule runner: stopped');
 process.exit(EXIT_OK);

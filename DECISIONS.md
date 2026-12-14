@@ -8565,3 +8565,69 @@ the COD success panel (the page and copy are type-checked and their data path is
 tested headlessly, but nobody opened the page), and anything that needs live
 credentials, a production migration or a deploy. Phase 2–4 are planned, not
 started.
+
+### 7. Phase 2 — Operational Reliability (B1, B2/A10, A7) — implemented 2026-12-14
+
+**Amendment to the status above:** Phase 2 is implemented, locally and
+headlessly. No credential, live send, production migration or deploy is implied
+(D-045/D-139).
+
+**B1 — a deployable, observable worker.** `scripts/dispatch-social-jobs.mjs`
+keeps its fail-closed contract (token required, loopback endpoint only, auth
+refusal fatal) and gains the parts a service needs: `GET /healthz` on
+`127.0.0.1:$SOCIAL_JOBS_RUNNER_HEALTH_PORT` reports `status`, `lastRunAt`,
+`lastRunOk`, `consecutiveFailures` and the last report — 200 while the loop
+works, 503 while it stops; SIGINT/SIGTERM finish the current step, close the
+port and exit 0. `docker-compose.worker.yml` runs that one file as a
+`restart: unless-stopped` service with a healthcheck, `stop_grace_period`,
+`read_only`, `cap_drop: ALL` and `no-new-privileges`, using host networking
+because the runner refuses a non-loopback endpoint. Nothing is deployed by this
+record.
+
+**B2/A10 — retry, backoff and dead letters.** `social_publish_jobs` gains
+`attempts` and `last_error_stack`; the status enum gains `DEAD_LETTER`. A dispatch
+that reports or throws `FAILED` is retried with exponential backoff
+(`socialJobRetryDelayMs`: 60 s, 120 s, capped at 30 min) by returning the row to
+`PENDING` at the backoff instant, so the ordinary due-job claim picks it up and
+no new column decides scheduling. `MAX_SOCIAL_JOB_ATTEMPTS` is 3. The third
+failure finishes the row `DEAD_LETTER` with the reason `… (after 3 attempts)` and
+the sanitised stack. `UNKNOWN` is still never retried: it may already have been
+sent, so the lease rule classifies it. A lease-expired row stays `FAILED` for the
+same reason. Migration `0013_social_job_retry_and_media_variants.sql`; the
+generated file's duplicate `CREATE TYPE order_payment_method` was removed, the
+same manual correction 0012 needed.
+
+**Merchant recovery.** `requeueSocialPublishJob` (FAILED/DEAD_LETTER → PENDING at
+`now`, attempts reset to 0, error cleared) and `dismissSocialPublishJob`
+(FAILED/DEAD_LETTER → CANCELLED, row kept as history) are conditional in the
+repository, so a retry cannot overwrite a live send and a dismiss cannot cut one
+in half. The service (`retrySocialPublication`, `dismissSocialPublication`),
+the admin actions and the queue row (two buttons plus `تلاش N از ۳`) expose them.
+Requeueing does not bypass the worker: the approval and stock rules still run.
+
+**A7 — media variants.** `src/server/media/optimize.ts` uses `sharp` (now a
+direct dependency, resolved from the lockfile) to build a 400×400 `cover` WebP
+thumbnail and a WebP frame fitted inside 1600 px without upscaling, EXIF-rotated
+first. The upload edge (`POST /api/admin/media`) still stores the ORIGINAL
+unchanged, then stores both variants through the same content-addressed adapter
+and returns their paths, URLs and sizes; a pipeline or storage failure keeps the
+original and returns `variants: null`. `product_images` gains `thumbnail_path` /
+`thumbnail_url` (nullable), the gallery and create paths carry them through the
+same reference gate (a half reference or a foreign thumbnail URL is refused), and
+the PDP image refs expose `thumbnailUrl` for the storefront and social feeds.
+
+**Code debt.** The one lint error (`react-hooks/set-state-in-effect` in
+`social-publish-panel.tsx`) is gone: the initial queue read now lands in a
+deferred callback instead of the effect body. `npm run lint` reports no errors.
+
+**Evidence.** Offline suite 841 tests, 841 pass, 0 fail (`tsc --noEmit` exit 0;
+`npm run lint` clean; `drizzle-kit check` clean). New: `optimize.test.ts` (3),
+`social-job-retry.test.ts` (10), two upload-variant tests, two thumbnail
+persistence tests, one queue test; the worker and offline e2e suites were
+updated to the retry contract. The runner was exercised headlessly against a
+local stub: `/healthz` answered 200 with a report, and SIGTERM exited 0 after
+the current step.
+
+**Not verified by this record:** the new migration was not applied to any
+database, the worker container was not built or started, and the admin queue
+buttons and thumbnail fallback were not opened in a browser.

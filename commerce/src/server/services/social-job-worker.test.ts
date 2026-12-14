@@ -249,7 +249,7 @@ describe('runDueSocialJobs — recurrence chain', () => {
 });
 
 describe('runDueSocialJobs — failures and the lease', () => {
-  it('records a FAILED dispatch with its reason and chains nothing', async () => {
+  it('retries a failed dispatch with a backoff and chains nothing', async () => {
     const repository = createMemoryRepository();
     const productId = await seedProduct(repository);
     const job = await seedJob(repository, productId, { repeatCount: 3, intervalHours: 24 });
@@ -259,15 +259,46 @@ describe('runDueSocialJobs — failures and the lease', () => {
       dispatch: async () => ({ status: 'FAILED', error: 'telegram: 403' }),
     });
 
-    assert.equal(report.failed, 1);
+    assert.equal(report.retried, 1);
+    assert.equal(report.deadLettered, 0);
     assert.equal(report.chained, 0);
     const stored = await repository.getSocialPublishJob(job.id);
-    assert.equal(stored?.status, 'FAILED');
+    assert.equal(stored?.status, 'PENDING');
+    assert.equal(stored?.attempts, 1);
     assert.equal(stored?.lastError, 'telegram: 403');
+    // The first retry waits one minute; the row is not due before then.
+    assert.equal(stored?.scheduledAt.getTime(), NOW.getTime() + 60_000);
+  });
+
+  it('dead-letters the third failure and never chains it', async () => {
+    const repository = createMemoryRepository();
+    const productId = await seedProduct(repository);
+    const job = await seedJob(repository, productId, { repeatCount: 3, intervalHours: 24 });
+
+    let clock = NOW;
+    const failing = async () => ({ status: 'FAILED' as const, error: 'instagram: 400' });
+
+    const first = await runDueSocialJobs(repository, { now: clock, dispatch: failing });
+    assert.equal(first.retried, 1);
+
+    clock = new Date(clock.getTime() + 60_000);
+    const second = await runDueSocialJobs(repository, { now: clock, dispatch: failing });
+    assert.equal(second.retried, 1);
+    assert.equal((await repository.getSocialPublishJob(job.id))?.attempts, 2);
+
+    clock = new Date(clock.getTime() + 120_000);
+    const third = await runDueSocialJobs(repository, { now: clock, dispatch: failing });
+    assert.equal(third.retried, 0);
+    assert.equal(third.deadLettered, 1);
+    assert.equal(third.chained, 0);
+
+    const stored = await repository.getSocialPublishJob(job.id);
+    assert.equal(stored?.status, 'DEAD_LETTER');
+    assert.equal(stored?.lastError, 'instagram: 400 (after 3 attempts)');
     assert.deepEqual(await repository.listPendingSocialPublishJobs(productId), []);
   });
 
-  it('records a thrown dispatcher error as a short FAILED reason', async () => {
+  it('records a thrown dispatcher error as a short reason and its stack', async () => {
     const repository = createMemoryRepository();
     const productId = await seedProduct(repository);
     const job = await seedJob(repository, productId);
@@ -278,10 +309,13 @@ describe('runDueSocialJobs — failures and the lease', () => {
         throw new Error('  spawn   failed\n  unexpectedly  ');
       },
     });
-    assert.equal(report.failed, 1);
+    assert.equal(report.retried, 1);
     const stored = await repository.getSocialPublishJob(job.id);
-    assert.equal(stored?.status, 'FAILED');
+    assert.equal(stored?.status, 'PENDING');
     assert.equal(stored?.lastError, 'spawn failed unexpectedly');
+    assert.equal(stored?.lastErrorStack?.startsWith('Error: '), true);
+    assert.equal(stored?.lastErrorStack?.includes('spawn'), true);
+    assert.equal(stored?.lastErrorStack?.includes('unexpectedly'), true);
   });
 
   it('leaves an UNKNOWN result RUNNING and reclaims it after the lease', async () => {

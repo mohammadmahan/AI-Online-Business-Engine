@@ -122,9 +122,25 @@ export function ProductIngestionForm({
         };
       }
 
+      // D-198 A7 — the edge also stores a 400 px WebP variant. It is optional:
+      // a response without variants keeps the row on its full-size URL.
+      const variants =
+        typeof record.variants === 'object' && record.variants !== null
+          ? (record.variants as Record<string, unknown>)
+          : null;
+      const thumbnail =
+        typeof variants?.thumbnail === 'object' && variants.thumbnail !== null
+          ? (variants.thumbnail as Record<string, unknown>)
+          : null;
+      const thumbnailPath = thumbnail?.storagePath;
+      const thumbnailUrl = thumbnail?.publicUrl;
+
       merged.push({
         storagePath,
         publicUrl,
+        ...(typeof thumbnailPath === 'string' && typeof thumbnailUrl === 'string'
+          ? { thumbnailPath, thumbnailUrl }
+          : {}),
         displayOrder: merged.length,
         isPrimary: merged.length === 0,
       });

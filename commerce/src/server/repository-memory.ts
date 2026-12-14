@@ -20,6 +20,7 @@ import { RESTOCKING_STATUSES, normalizeOrderNumber } from '@/lib/order-rules';
 import type { SocialPostRecord, SocialPostStatus } from '@/lib/social-copy';
 import type {
   SocialJobFinish,
+  SocialJobRetry,
   SocialPublishJobRecord,
   SocialPublishJobStatus,
 } from '@/lib/social-schedule';
@@ -168,6 +169,9 @@ interface MemoryImageRow {
   productId: string;
   storagePath: string;
   publicUrl: string;
+  /** D-198 A7 — the generated thumbnail, when the upload produced one. */
+  thumbnailPath?: string | null;
+  thumbnailUrl?: string | null;
   displayOrder: number;
   isPrimary: boolean;
   variantId: string | null;
@@ -251,6 +255,8 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         productId,
         storagePath: image.storagePath,
         publicUrl: image.publicUrl,
+        thumbnailPath: image.thumbnailPath ?? null,
+        thumbnailUrl: image.thumbnailUrl ?? null,
         displayOrder: image.displayOrder ?? index,
         isPrimary: image.isPrimary,
         // The write path binds an image to a variant through `variantIndex`
@@ -465,6 +471,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       .map((image) => ({
         productId: image.productId,
         publicUrl: image.publicUrl,
+        thumbnailUrl: image.thumbnailUrl ?? null,
         displayOrder: image.displayOrder,
         isPrimary: image.isPrimary,
         variantId: image.variantId,
@@ -723,6 +730,8 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         intervalHours: input.intervalHours,
         idempotencyKey: input.idempotencyKey,
         lastError: null,
+        lastErrorStack: null,
+        attempts: 0,
         createdAt: at,
         updatedAt: at,
       };
@@ -810,6 +819,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       }
       row.status = finish.status;
       row.lastError = finish.error ?? null;
+      row.lastErrorStack = finish.stack ?? null;
       row.updatedAt = new Date();
       if (finish.status === 'COMPLETED' && finish.next != null) {
         const next = finish.next;
@@ -830,10 +840,50 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
           intervalHours: next.intervalHours,
           idempotencyKey: next.idempotencyKey,
           lastError: null,
+          lastErrorStack: null,
+          attempts: 0,
           createdAt: at,
           updatedAt: at,
         });
       }
+      return true;
+    },
+
+    async retrySocialPublishJob(jobId, retry: SocialJobRetry) {
+      const row = socialPublishJobsTable.find((entry) => entry.id === jobId);
+      if (row === undefined || row.status !== 'RUNNING') {
+        return false;
+      }
+      row.status = 'PENDING';
+      row.attempts = retry.attempts;
+      row.scheduledAt = new Date(retry.scheduledAt.getTime());
+      row.lastError = retry.error;
+      row.lastErrorStack = retry.stack;
+      row.updatedAt = new Date();
+      return true;
+    },
+
+    async requeueSocialPublishJob(jobId, now: Date) {
+      const row = socialPublishJobsTable.find((entry) => entry.id === jobId);
+      if (row === undefined || (row.status !== 'FAILED' && row.status !== 'DEAD_LETTER')) {
+        return false;
+      }
+      row.status = 'PENDING';
+      row.attempts = 0;
+      row.scheduledAt = new Date(now.getTime());
+      row.lastError = null;
+      row.lastErrorStack = null;
+      row.updatedAt = new Date(now.getTime());
+      return true;
+    },
+
+    async dismissSocialPublishJob(jobId) {
+      const row = socialPublishJobsTable.find((entry) => entry.id === jobId);
+      if (row === undefined || (row.status !== 'FAILED' && row.status !== 'DEAD_LETTER')) {
+        return false;
+      }
+      row.status = 'CANCELLED';
+      row.updatedAt = new Date();
       return true;
     },
 
@@ -893,6 +943,8 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
           productId,
           storagePath: entry.storagePath,
           publicUrl: entry.publicUrl,
+          thumbnailPath: entry.thumbnailPath ?? null,
+          thumbnailUrl: entry.thumbnailUrl ?? null,
           displayOrder: entry.displayOrder,
           isPrimary: entry.isPrimary,
           variantId: null,

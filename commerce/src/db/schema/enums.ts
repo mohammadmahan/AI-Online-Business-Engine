@@ -135,7 +135,10 @@ export const socialPostStatus = commerce.enum('social_post_status', [
  *   - `COMPLETED`            — the dispatch returned a durable receipt;
  *   - `FAILED`               — terminal, with `last_error` explaining why;
  *   - `CANCELLED`            — the merchant cancelled it before a claim;
- *   - `SKIPPED_OUT_OF_STOCK` — the inventory guard refused; nothing was sent.
+ *   - `SKIPPED_OUT_OF_STOCK` — the inventory guard refused; nothing was sent;
+ *   - `DEAD_LETTER`          — D-198 B2: every attempt failed. Terminal until the
+ *                              merchant retries or dismisses it, so a broken
+ *                              post cannot loop forever.
  */
 export const socialPublishJobStatus = commerce.enum('social_publish_job_status', [
   'PENDING',
@@ -144,6 +147,7 @@ export const socialPublishJobStatus = commerce.enum('social_publish_job_status',
   'FAILED',
   'CANCELLED',
   'SKIPPED_OUT_OF_STOCK',
+  'DEAD_LETTER',
 ]);
 
 export type ProductStatus = (typeof productStatus.enumValues)[number];

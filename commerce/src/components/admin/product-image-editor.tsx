@@ -45,7 +45,40 @@ interface EditorEntry {
   id?: string;
   storagePath: string;
   publicUrl: string;
+  /** D-198 A7 — the 400 px variant the upload edge returned, if any. */
+  thumbnailPath?: string | null;
+  thumbnailUrl?: string | null;
   isPrimary: boolean;
+}
+
+/**
+ * D-198 A7 — reads the generated thumbnail out of the upload response.
+ *
+ * A response without variants (an older upload, or a source `sharp` could not
+ * decode) is not an error: the row is stored without a thumbnail and the
+ * storefront uses the full-size URL.
+ */
+function uploadedThumbnail(record: Record<string, unknown> | null): {
+  thumbnailPath: string | null;
+  thumbnailUrl: string | null;
+} {
+  const variants = record?.variants;
+  const thumbnail =
+    typeof variants === 'object' && variants !== null
+      ? (variants as Record<string, unknown>).thumbnail
+      : null;
+  const path =
+    typeof thumbnail === 'object' && thumbnail !== null
+      ? (thumbnail as Record<string, unknown>).storagePath
+      : null;
+  const url =
+    typeof thumbnail === 'object' && thumbnail !== null
+      ? (thumbnail as Record<string, unknown>).publicUrl
+      : null;
+  return {
+    thumbnailPath: typeof path === 'string' ? path : null,
+    thumbnailUrl: typeof url === 'string' ? url : null,
+  };
 }
 
 type Result =
@@ -169,6 +202,7 @@ export function ProductImageEditor({
           key: `new:${storagePath}`,
           storagePath,
           publicUrl,
+          ...uploadedThumbnail(record),
           isPrimary: false,
         });
       }
@@ -196,7 +230,14 @@ export function ProductImageEditor({
 
     const payload: ProductImageSelectionEntry[] = images.map((image) =>
       image.id === undefined
-        ? { storagePath: image.storagePath, publicUrl: image.publicUrl, isPrimary: image.isPrimary }
+        ? {
+            storagePath: image.storagePath,
+            publicUrl: image.publicUrl,
+            ...(image.thumbnailPath != null && image.thumbnailUrl != null
+              ? { thumbnailPath: image.thumbnailPath, thumbnailUrl: image.thumbnailUrl }
+              : {}),
+            isPrimary: image.isPrimary,
+          }
         : { id: image.id, isPrimary: image.isPrimary },
     );
 

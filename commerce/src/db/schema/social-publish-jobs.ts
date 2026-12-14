@@ -63,6 +63,20 @@ export const socialPublishJobs = commerce.table(
     idempotencyKey: text('idempotency_key').notNull(),
     /** A short diagnostic for `FAILED`; never a token or a raw response body. */
     lastError: text('last_error'),
+    /**
+     * D-198 B2 — the stack of the last failure, capped by the writer.
+     *
+     * Kept apart from `last_error` so the merchant-facing queue can show one
+     * line while an operator still has the frames that produced it.
+     */
+    lastErrorStack: text('last_error_stack'),
+    /**
+     * D-198 B2 — failed attempts so far (0..3).
+     *
+     * The retry budget lives on the row, not in the worker, so a restarted
+     * worker resumes the same budget instead of retrying forever.
+     */
+    attempts: integer('attempts').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -95,5 +109,6 @@ export const socialPublishJobs = commerce.table(
       'social_publish_jobs_failure_has_reason',
       sql`${table.status} <> 'FAILED' or ${table.lastError} is not null`,
     ),
+    check('social_publish_jobs_attempts_non_negative', sql`${table.attempts} >= 0`),
   ],
 );

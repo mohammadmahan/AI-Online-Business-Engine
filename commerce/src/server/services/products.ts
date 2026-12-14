@@ -181,6 +181,8 @@ export async function createProduct(
       variantIndex: null,
       storagePath: image.storagePath,
       publicUrl: image.publicUrl,
+      thumbnailPath: image.thumbnailPath ?? null,
+      thumbnailUrl: image.thumbnailUrl ?? null,
       displayOrder: image.displayOrder ?? index,
       isPrimary: index === primaryIndex,
     })),

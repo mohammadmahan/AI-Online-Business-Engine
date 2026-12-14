@@ -31,6 +31,8 @@ const JOB: SocialPublishJobRecord = {
   intervalHours: null,
   idempotencyKey: '6c1f3a1e-1111-4222-a333-444444444444:1:2026-12-13T08:00:00Z',
   lastError: null,
+  lastErrorStack: null,
+  attempts: 0,
   createdAt: new Date('2026-12-12T09:00:00.000Z'),
   updatedAt: new Date('2026-12-13T08:00:00.000Z'),
 };

@@ -144,6 +144,15 @@ export const productImages = commerce.table(
     }),
     storagePath: text('storage_path').notNull(),
     publicUrl: text('public_url').notNull(),
+    /**
+     * D-198 A7 — the 400 px WebP variant written next to the original.
+     *
+     * Nullable on purpose: every row written before the pipeline existed (and
+     * every upload whose source could not be decoded) keeps `NULL`, and the
+     * storefront falls back to `public_url`. The original is never replaced.
+     */
+    thumbnailPath: text('thumbnail_path'),
+    thumbnailUrl: text('thumbnail_url'),
     displayOrder: integer('display_order').notNull().default(0),
     isPrimary: boolean('is_primary').notNull().default(false),
   },

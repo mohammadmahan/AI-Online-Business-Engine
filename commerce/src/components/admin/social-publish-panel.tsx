@@ -21,7 +21,9 @@ import {
 } from '@/server/actions/social-publish';
 import {
   cancelSocialPublishJobAction,
+  dismissSocialPublishJobAction,
   listSocialPublicationJobsAction,
+  retrySocialPublishJobAction,
   scheduleSocialPublicationAction,
 } from '@/server/actions/social-schedule';
 import {
@@ -126,8 +128,14 @@ export function SocialPublishPanel({
   }, [productId]);
 
   useEffect(() => {
-    void refreshStatus();
-    void refreshJobs();
+    // Deferred by one task: the first read is data loading, not a derivation of
+    // render state, so both updates land in a callback rather than in the
+    // effect body (react-hooks/set-state-in-effect).
+    const timer = setTimeout(() => {
+      void refreshStatus();
+      void refreshJobs();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [refreshStatus, refreshJobs]);
 
   function toggle(id: string) {
@@ -228,6 +236,36 @@ export function SocialPublishPanel({
     }
   }
 
+  async function retryJob(jobId: string) {
+    setQueueBusyId(jobId);
+    try {
+      const result = await retrySocialPublishJobAction(jobId);
+      if (!result.ok) {
+        setSchedule({ kind: 'error', message: result.message });
+      }
+      await refreshJobs();
+    } catch {
+      setSchedule({ kind: 'error', message: 'ارتباط با سرور برقرار نشد.' });
+    } finally {
+      setQueueBusyId(null);
+    }
+  }
+
+  async function dismissJob(jobId: string) {
+    setQueueBusyId(jobId);
+    try {
+      const result = await dismissSocialPublishJobAction(jobId);
+      if (!result.ok) {
+        setSchedule({ kind: 'error', message: result.message });
+      }
+      await refreshJobs();
+    } catch {
+      setSchedule({ kind: 'error', message: 'ارتباط با سرور برقرار نشد.' });
+    } finally {
+      setQueueBusyId(null);
+    }
+  }
+
   const preview = schedulePreview(scheduleFields);
 
   return (
@@ -259,6 +297,7 @@ export function SocialPublishPanel({
                     data-select-image={image.id}
                     aria-label={`انتخاب تصویر ${image.id}`}
                   />
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a 48px preview of an already-optimised stored image */}
                   <img src={image.publicUrl} alt="" className="h-12 w-12 rounded object-cover" />
                   {image.isPrimary ? <span className="text-ink-muted">اصلی</span> : null}
                 </label>
@@ -398,6 +437,8 @@ export function SocialPublishPanel({
         jobs={jobs}
         busyJobId={queueBusyId}
         onCancel={(jobId) => void cancelJob(jobId)}
+        onRetry={(jobId) => void retryJob(jobId)}
+        onDismiss={(jobId) => void dismissJob(jobId)}
       />
 
       {dispatch !== null ? (

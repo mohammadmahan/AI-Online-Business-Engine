@@ -20,6 +20,9 @@ import { validateStoredImageReference } from './reference';
 export interface ProductImageReferenceInput {
   storagePath: string;
   publicUrl: string;
+  /** D-198 A7 — an optional generated thumbnail, checked by the same rule. */
+  thumbnailPath?: string | null;
+  thumbnailUrl?: string | null;
   /** The gallery slot this reference occupies, used in the field-level error. */
   displayOrder?: number;
 }
@@ -49,10 +52,29 @@ export function validateImageReferences(
 
   const issues: ValidationIssue[] = [];
   images.forEach((image, index) => {
+    const slot = image.displayOrder ?? index;
     const verdict = validateStoredImageReference(image.storagePath, image.publicUrl, env);
     if (!verdict.ok) {
-      const slot = image.displayOrder ?? index;
       issues.push({ field: `images.${slot}.publicUrl`, message: verdict.message });
+      return;
+    }
+    // A thumbnail must be a stored object this provider publishes, exactly
+    // like the original: accepting a foreign URL here would reopen the gate.
+    const thumbPath = image.thumbnailPath ?? '';
+    const thumbUrl = image.thumbnailUrl ?? '';
+    if (thumbPath === '' && thumbUrl === '') {
+      return;
+    }
+    if (thumbPath === '' || thumbUrl === '') {
+      issues.push({
+        field: `images.${slot}.thumbnailUrl`,
+        message: 'تصویر بندانگشتی به هر دو مسیر ذخیره‌سازی و نشانی عمومی نیاز دارد.',
+      });
+      return;
+    }
+    const thumbVerdict = validateStoredImageReference(thumbPath, thumbUrl, env);
+    if (!thumbVerdict.ok) {
+      issues.push({ field: `images.${slot}.thumbnailUrl`, message: thumbVerdict.message });
     }
   });
 

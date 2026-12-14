@@ -13,10 +13,12 @@ Living task list for the AI-First Online Business Engine.
 > finding are retained as history. The latest isolated evidence is in
 > `docs/audits/remediation-2026-11-11.md`.
 >
-> **Active track (2026-12-14): D-198 Phase 1 — Order & Checkout Integrity.**
-> The D-198 roadmap is recorded in `DECISIONS.md`; the four milestones and the
-> Phase 1 evidence are at the end of this file. Everything stays local and
-> headless: no credential, no live payment or SMS call, no production migration.
+> **Active track (2026-12-14): D-198 Phase 2 — Operational Reliability.**
+> Phase 1 (order & checkout integrity) and Phase 2 (deployable worker, social
+> retry/dead-letter, media variants) are implemented; the D-198 roadmap is
+> recorded in `DECISIONS.md`, and the four milestones plus the Phase 1/2 evidence
+> are at the end of this file. Everything stays local and headless: no
+> credential, no live payment or SMS call, no production migration.
 
 - Conventions: `[ ]` open, `[x]` done. Completed items stay until the
   phase closes.
@@ -6852,7 +6854,11 @@ credential, a live payment/SMS call, a production migration or a deploy
       click-through of the COD receipt and tracking page is recorded).
 - [ ] **Milestone 2 — Operational Reliability**: deployable/observable
       schedulers, social publish retries, failure alerting, payment-verification
-      checks, stock history/restock ledger and a dead-letter path.
+      checks, stock history/restock ledger and a dead-letter path. **Partially
+      DONE, 2026-12-14** — B1 (deployable worker with health and graceful
+      shutdown), B2/A10 (retry, backoff, dead-letter, manual retry/dismiss) and
+      A7 (media variants) are implemented; failure alerting,
+      payment-verification checks and the stock/restock ledger stay open.
 - [ ] **Milestone 3 — Admin UX**: sales analytics, job/log view, paginated
       lists and gallery thumbnails in the merchant panel.
 - [ ] **Milestone 4 — Channel Expansion**: Bale and Eitaa channels,
@@ -6895,3 +6901,36 @@ credential, a live payment/SMS call, a production migration or a deploy
 - [ ] **Unverified:** a browser click-through of the COD checkout receipt and
       `/orders/track` (headless data path and copy are tested; the pages were
       not opened), and any behaviour needing live credentials or deployment.
+
+**Phase 2 deliverables — implemented, 2026-12-14**
+
+- [x] B1 — the social job runner is a service: `GET /healthz` on the runner's
+      loopback port (state, last run, failures; 503 while stopping), SIGINT/
+      SIGTERM finish the current step and exit 0, and
+      `commerce/docker-compose.worker.yml` runs it with `restart: unless-stopped`,
+      a healthcheck, a stop grace period and a read-only, capability-free
+      container.
+- [x] B2/A10 — retry with exponential backoff (60 s, 120 s, capped at 30 min,
+      `MAX_SOCIAL_JOB_ATTEMPTS = 3`), `attempts` + `last_error_stack` columns,
+      `DEAD_LETTER` status and the terminal reason `… (after 3 attempts)`.
+      `UNKNOWN` and a lease expiry still never resend.
+- [x] A10 — manual recovery: `retrySocialPublication` / `dismissSocialPublication`
+      (repository-conditional), the admin actions and the queue row's
+      «اجرای دوباره» / «کنار گذاشتن» buttons, with `تلاش N از ۳`.
+- [x] A7 — `sharp` pipeline (`server/media/optimize.ts`): 400×400 WebP thumbnail
+      and a WebP frame inside 1600 px, original preserved and still stored first;
+      `product_images.thumbnail_path/thumbnail_url`; the upload response returns
+      both variants; the PDP image refs expose `thumbnailUrl`.
+- [x] Lint debt: `social-publish-panel.tsx` no longer triggers
+      `react-hooks/set-state-in-effect`; `eslint .` reports no errors.
+- [x] Migration `commerce/drizzle/0013_social_job_retry_and_media_variants.sql`
+      (enum value, two job columns, two image columns, one check).
+- [x] Tests: `optimize.test.ts` (3), `social-job-retry.test.ts` (10), two upload
+      variant tests, two thumbnail persistence tests, one queue visibility test;
+      retry contract added to the worker and offline e2e suites.
+      841 tests pass, 0 fail; `tsc --noEmit` exit 0; `npm run lint` clean;
+      `drizzle-kit check` clean. The runner's `/healthz` and SIGTERM exit were
+      exercised against a local stub.
+- [ ] **Unverified:** the 0013 migration was not applied to a database, the
+      worker container was not built or started, and the admin queue buttons and
+      thumbnail rendering were not opened in a browser.

@@ -28,6 +28,9 @@ export interface NormalizedImageKeep {
 export interface NormalizedImageAdd {
   storagePath: string;
   publicUrl: string;
+  /** D-198 A7 — the generated thumbnail, present only when one was returned. */
+  thumbnailPath?: string;
+  thumbnailUrl?: string;
   displayOrder: number;
   isPrimary: boolean;
 }
@@ -79,6 +82,18 @@ export function normalizeImageSelection(
     const id = typeof object.id === 'string' ? object.id.trim() : '';
     const storagePath = typeof object.storagePath === 'string' ? object.storagePath.trim() : '';
     const publicUrl = typeof object.publicUrl === 'string' ? object.publicUrl.trim() : '';
+    // D-198 A7 — a thumbnail is optional, but a HALF reference is a mistake: a
+    // path without a URL (or the reverse) cannot be rendered or checked.
+    const thumbnailPath =
+      typeof object.thumbnailPath === 'string' ? object.thumbnailPath.trim() : '';
+    const thumbnailUrl =
+      typeof object.thumbnailUrl === 'string' ? object.thumbnailUrl.trim() : '';
+    if ((thumbnailPath === '') !== (thumbnailUrl === '')) {
+      return issue(
+        `images.${index}`,
+        'تصویر بندانگشتی به هر دو مسیر ذخیره‌سازی و نشانی عمومی نیاز دارد.',
+      );
+    }
 
     if (id !== '' && (storagePath !== '' || publicUrl !== '')) {
       return issue(
@@ -98,7 +113,13 @@ export function normalizeImageSelection(
         return issue(`images.${index}`, 'یک تصویر دو بار در گالری تکرار شده است.');
       }
       seenPaths.add(storagePath);
-      add.push({ storagePath, publicUrl, displayOrder: index, isPrimary: false });
+      add.push({
+        storagePath,
+        publicUrl,
+        ...(thumbnailPath === '' ? {} : { thumbnailPath, thumbnailUrl }),
+        displayOrder: index,
+        isPrimary: false,
+      });
       continue;
     }
 

@@ -24,7 +24,8 @@ import type { CommerceRepository } from '../repository';
 export type SocialScheduleFailureCode =
   | 'VALIDATION_ERROR'
   | 'NOT_FOUND'
-  | 'NOT_CANCELLABLE';
+  | 'NOT_CANCELLABLE'
+  | 'NOT_RETRYABLE';
 
 export interface SocialScheduleFailure {
   ok: false;
@@ -42,6 +43,8 @@ export type ListSocialPublicationsResult =
   | SocialScheduleFailure;
 
 export type CancelSocialPublicationResult = { ok: true; jobId: string } | SocialScheduleFailure;
+
+export type JobRecoveryResult = { ok: true; jobId: string } | SocialScheduleFailure;
 
 function refuse(
   code: SocialScheduleFailureCode,
@@ -148,6 +151,55 @@ export async function cancelSocialPublication(
     return refuse(
       'NOT_CANCELLABLE',
       'این زمان‌بندی دیگر قابل لغو نیست؛ یا لغو شده یا انتشار آن آغاز شده است.',
+    );
+  }
+  return { ok: true, jobId };
+}
+
+/**
+ * D-198 A10 — the merchant retries a failed job.
+ *
+ * Only `FAILED` and `DEAD_LETTER` rows are retryable: a completed row already
+ * reached the channel, and a pending or running row is still owned by the
+ * worker. The requeue is conditional in the repository, so a retry that races
+ * the worker loses cleanly instead of writing twice.
+ */
+export async function retrySocialPublication(
+  repository: CommerceRepository,
+  jobId: unknown,
+  now: Date = new Date(),
+): Promise<JobRecoveryResult> {
+  if (!isUuid(jobId)) {
+    return refuse('NOT_FOUND', 'زمان‌بندی مورد نظر پیدا نشد.');
+  }
+  const requeued = await repository.requeueSocialPublishJob(jobId, now);
+  if (!requeued) {
+    return refuse(
+      'NOT_RETRYABLE',
+      'فقط زمان‌بندی ناموفق یا پایان‌تلاش‌ها دوباره اجرا می‌شود؛ وضعیت این زمان‌بندی تغییر نکرد.',
+    );
+  }
+  return { ok: true, jobId };
+}
+
+/**
+ * D-198 A10 — the merchant dismisses a failed job.
+ *
+ * The row becomes `CANCELLED` and stays as history. A live send is refused, so
+ * a dismiss can never cut a dispatch in half.
+ */
+export async function dismissSocialPublication(
+  repository: CommerceRepository,
+  jobId: unknown,
+): Promise<JobRecoveryResult> {
+  if (!isUuid(jobId)) {
+    return refuse('NOT_FOUND', 'زمان‌بندی مورد نظر پیدا نشد.');
+  }
+  const dismissed = await repository.dismissSocialPublishJob(jobId);
+  if (!dismissed) {
+    return refuse(
+      'NOT_RETRYABLE',
+      'فقط زمان‌بندی ناموفق یا پایان‌تلاش‌ها کنار گذاشته می‌شود؛ وضعیت این زمان‌بندی تغییر نکرد.',
     );
   }
   return { ok: true, jobId };

@@ -2,8 +2,11 @@ import { randomUUID } from 'node:crypto';
 
 import {
   buildNextIterationJob,
+  MAX_SOCIAL_JOB_ATTEMPTS,
   sanitizeJobError,
+  sanitizeJobErrorStack,
   SOCIAL_PUBLISH_JOB_LEASE_MS,
+  socialJobRetryDelayMs,
   type SocialPublishJobRecord,
 } from '@/lib/social-schedule';
 
@@ -41,6 +44,11 @@ export interface SocialJobDispatchResult {
   status: SocialJobDispatchStatus;
   /** A short reason for `FAILED`; never a token or a raw response body. */
   error?: string;
+  /**
+   * D-198 B2 — the caught error behind `FAILED`, when the adapter has one. It
+   * is sanitised and capped before it reaches the row.
+   */
+  errorStack?: unknown;
 }
 
 /**
@@ -66,8 +74,13 @@ export interface SocialJobRunReport {
   reclaimed: number;
   claimed: number;
   completed: number;
+  /** Rows finished `FAILED` without a retry (the inventory read failed). */
   failed: number;
   skipped: number;
+  /** D-198 B2 — failed attempts put back in the queue with a backoff. */
+  retried: number;
+  /** D-198 B2 — rows that spent their attempt budget. */
+  deadLettered: number;
   /** Child rows inserted for the next iteration. */
   chained: number;
   /** Dispatches with no receipt; the row stays `RUNNING` for the lease rule. */
@@ -82,6 +95,8 @@ const EMPTY_REPORT: SocialJobRunReport = {
   completed: 0,
   failed: 0,
   skipped: 0,
+  retried: 0,
+  deadLettered: 0,
   chained: 0,
   unknown: 0,
   lost: 0,
@@ -102,6 +117,39 @@ export async function runDueSocialJobs(
 
   const claimed = await repository.claimDueSocialPublishJobs(limit, now);
   report.claimed = claimed.length;
+
+  /**
+   * D-198 B2 — one failed send, classified by the attempt budget.
+   *
+   * Retry and dead-letter are the same write family but different facts, so the
+   * report counts them apart: `retried` means the queue still owns the job,
+   * `deadLettered` means only the merchant can move it again. A retry keeps the
+   * error (the queue shows why it waits) and releases the lease by leaving
+   * `RUNNING`; the ordinary due-job claim picks it up after the backoff.
+   */
+  async function recordDispatchFailure(
+    job: SocialPublishJobRecord,
+    message: string,
+    stack: string | null,
+  ): Promise<void> {
+    const attempts = job.attempts + 1;
+    if (attempts >= MAX_SOCIAL_JOB_ATTEMPTS) {
+      const finished = await repository.finishSocialPublishJob(job.id, {
+        status: 'DEAD_LETTER',
+        error: `${message} (after ${attempts} attempts)`,
+        stack,
+      });
+      report[finished ? 'deadLettered' : 'lost'] += 1;
+      return;
+    }
+    const retried = await repository.retrySocialPublishJob(job.id, {
+      attempts,
+      error: message,
+      stack,
+      scheduledAt: new Date(now.getTime() + socialJobRetryDelayMs(attempts)),
+    });
+    report[retried ? 'retried' : 'lost'] += 1;
+  }
 
   for (const job of claimed) {
     // §2.1 — the inventory guard runs BEFORE anything is dispatched. A read
@@ -130,11 +178,7 @@ export async function runDueSocialJobs(
     try {
       outcome = await options.dispatch(job);
     } catch (error) {
-      const finished = await repository.finishSocialPublishJob(job.id, {
-        status: 'FAILED',
-        error: sanitizeJobError(error),
-      });
-      report[finished ? 'failed' : 'lost'] += 1;
+      await recordDispatchFailure(job, sanitizeJobError(error), sanitizeJobErrorStack(error));
       continue;
     }
 
@@ -146,11 +190,13 @@ export async function runDueSocialJobs(
     }
 
     if (outcome.status === 'FAILED') {
-      const finished = await repository.finishSocialPublishJob(job.id, {
-        status: 'FAILED',
-        error: sanitizeJobError(outcome.error ?? 'dispatch reported FAILED'),
-      });
-      report[finished ? 'failed' : 'lost'] += 1;
+      // A provider that answered FAILED has no receipt either, but unlike
+      // UNKNOWN it says nothing was sent, so a retry cannot duplicate a post.
+      await recordDispatchFailure(
+        job,
+        sanitizeJobError(outcome.error ?? 'dispatch reported FAILED'),
+        sanitizeJobErrorStack(outcome.errorStack),
+      );
       continue;
     }
 

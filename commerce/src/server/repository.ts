@@ -24,6 +24,7 @@ import type {
 import type {
   NewSocialPublishJob,
   SocialJobFinish,
+  SocialJobRetry,
   SocialPublishJobRecord,
   SocialPublishJobStatus,
 } from '@/lib/social-schedule';
@@ -120,7 +121,15 @@ export interface ProductImageEditor {
 /** The already-normalised write (`@/lib/product-images`), split keep/add. */
 export interface ProductImagesWriteInput {
   keep: Array<{ id: string; displayOrder: number; isPrimary: boolean }>;
-  add: Array<{ storagePath: string; publicUrl: string; displayOrder: number; isPrimary: boolean }>;
+  add: Array<{
+    storagePath: string;
+    publicUrl: string;
+    /** D-198 A7 — the generated thumbnail, when the upload produced one. */
+    thumbnailPath?: string | null;
+    thumbnailUrl?: string | null;
+    displayOrder: number;
+    isPrimary: boolean;
+  }>;
 }
 
 export type ProductImagesWriteResult =
@@ -270,6 +279,9 @@ export interface NewProductGraph {
     variantIndex: number | null;
     storagePath: string;
     publicUrl: string;
+    /** D-198 A7 — the generated 400 px WebP variant, when one was stored. */
+    thumbnailPath?: string | null;
+    thumbnailUrl?: string | null;
     displayOrder: number;
     isPrimary: boolean;
   }>;
@@ -308,6 +320,8 @@ export interface StorefrontHeadRow {
 export interface StorefrontImageRow {
   productId: string;
   publicUrl: string;
+  /** D-198 A7 — the small variant; `null`/absent means "use `publicUrl`". */
+  thumbnailUrl?: string | null;
   displayOrder: number;
   isPrimary: boolean;
   /** Set only when the photo is bound to a colour (see `StorefrontImageRef`). */
@@ -356,7 +370,11 @@ export function toImageRefs(rows: StorefrontImageRow[]): StorefrontImageRef[] {
       continue;
     }
     seen.add(row.publicUrl);
-    refs.push({ url: row.publicUrl, variantId: row.variantId });
+    refs.push({
+      url: row.publicUrl,
+      thumbnailUrl: row.thumbnailUrl ?? null,
+      variantId: row.variantId,
+    });
   }
   return refs;
 }
@@ -834,6 +852,34 @@ export interface CommerceRepository {
   finishSocialPublishJob(jobId: string, finish: SocialJobFinish): Promise<boolean>;
 
   /**
+   * D-198 B2 — move a claimed job back to `PENDING` for its next attempt.
+   *
+   * Conditional on `status = 'RUNNING'`, so a retry can never overwrite a row
+   * another caller already finished. `scheduled_at` is the backoff instant, so
+   * the ordinary due-job claim picks the row up again; `false` means the row
+   * was not RUNNING and nothing was written.
+   */
+  retrySocialPublishJob(jobId: string, retry: SocialJobRetry): Promise<boolean>;
+
+  /**
+   * D-198 A10 — the merchant retries a `FAILED`/`DEAD_LETTER` job by hand.
+   *
+   * The row becomes `PENDING` at `now` with a fresh attempt budget and no error,
+   * because a retry is a NEW try: keeping the old error would make a waiting job
+   * look broken. Terminal rows other than the two failure states are refused
+   * (`false`).
+   */
+  requeueSocialPublishJob(jobId: string, now: Date): Promise<boolean>;
+
+  /**
+   * D-198 A10 — the merchant dismisses a `FAILED`/`DEAD_LETTER` job.
+   *
+   * It becomes `CANCELLED`: the row stays as history, but nothing will send it.
+   * A job in any other state is refused, so a dismiss cannot cancel a live send.
+   */
+  dismissSocialPublishJob(jobId: string): Promise<boolean>;
+
+  /**
    * §2.1 — writes the product row and its gallery in ONE transaction.
    *
    * Used only when an update supplies `images`. The same ownership rule as
@@ -1187,6 +1233,8 @@ const SOCIAL_PUBLISH_JOB_COLUMNS = {
   intervalHours: socialPublishJobs.intervalHours,
   idempotencyKey: socialPublishJobs.idempotencyKey,
   lastError: socialPublishJobs.lastError,
+  lastErrorStack: socialPublishJobs.lastErrorStack,
+  attempts: socialPublishJobs.attempts,
   createdAt: socialPublishJobs.createdAt,
   updatedAt: socialPublishJobs.updatedAt,
 } as const;
@@ -1220,6 +1268,8 @@ function toSocialPublishJobRecord(row: {
   intervalHours: number | null;
   idempotencyKey: string;
   lastError: string | null;
+  lastErrorStack: string | null;
+  attempts: number;
   createdAt: Date;
   updatedAt: Date;
 }): SocialPublishJobRecord {
@@ -1235,6 +1285,8 @@ function toSocialPublishJobRecord(row: {
     intervalHours: row.intervalHours,
     idempotencyKey: row.idempotencyKey,
     lastError: row.lastError,
+    lastErrorStack: row.lastErrorStack,
+    attempts: row.attempts,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -1273,6 +1325,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
       .select({
         productId: productImages.productId,
         publicUrl: productImages.publicUrl,
+        thumbnailUrl: productImages.thumbnailUrl,
         displayOrder: productImages.displayOrder,
         isPrimary: productImages.isPrimary,
         variantId: productImages.variantId,
@@ -1408,6 +1461,8 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
             variantId,
             storagePath: image.storagePath,
             publicUrl: image.publicUrl,
+            thumbnailPath: image.thumbnailPath ?? null,
+            thumbnailUrl: image.thumbnailUrl ?? null,
             displayOrder: image.displayOrder,
             isPrimary: image.isPrimary,
           });
@@ -1678,6 +1733,59 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
       });
     },
 
+    async retrySocialPublishJob(jobId, retry) {
+      const rows = await db
+        .update(socialPublishJobs)
+        .set({
+          status: 'PENDING',
+          attempts: retry.attempts,
+          scheduledAt: retry.scheduledAt,
+          lastError: retry.error,
+          lastErrorStack: retry.stack,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(eq(socialPublishJobs.id, jobId), eq(socialPublishJobs.status, 'RUNNING')),
+        )
+        .returning({ id: socialPublishJobs.id });
+      return rows.length === 1;
+    },
+
+    async requeueSocialPublishJob(jobId, now) {
+      const rows = await db
+        .update(socialPublishJobs)
+        .set({
+          status: 'PENDING',
+          attempts: 0,
+          scheduledAt: now,
+          lastError: null,
+          lastErrorStack: null,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(socialPublishJobs.id, jobId),
+            inArray(socialPublishJobs.status, ['FAILED', 'DEAD_LETTER']),
+          ),
+        )
+        .returning({ id: socialPublishJobs.id });
+      return rows.length === 1;
+    },
+
+    async dismissSocialPublishJob(jobId) {
+      const rows = await db
+        .update(socialPublishJobs)
+        .set({ status: 'CANCELLED', updatedAt: new Date() })
+        .where(
+          and(
+            eq(socialPublishJobs.id, jobId),
+            inArray(socialPublishJobs.status, ['FAILED', 'DEAD_LETTER']),
+          ),
+        )
+        .returning({ id: socialPublishJobs.id });
+      return rows.length === 1;
+    },
+
     async updateProductDetails(productId, input) {
       try {
         const rows = await db
@@ -1771,6 +1879,8 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
                 variantId: null,
                 storagePath: entry.storagePath,
                 publicUrl: entry.publicUrl,
+                thumbnailPath: entry.thumbnailPath ?? null,
+                thumbnailUrl: entry.thumbnailUrl ?? null,
                 displayOrder: entry.displayOrder,
                 isPrimary: entry.isPrimary,
               })),
@@ -1846,6 +1956,8 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
               variantId: null,
               storagePath: entry.storagePath,
               publicUrl: entry.publicUrl,
+              thumbnailPath: entry.thumbnailPath ?? null,
+              thumbnailUrl: entry.thumbnailUrl ?? null,
               displayOrder: entry.displayOrder,
               isPrimary: entry.isPrimary,
             })),

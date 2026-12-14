@@ -5,8 +5,10 @@ import { withAdminRepository } from '../auth/with-admin';
 import type { CommerceActionFailure, CommerceActionResult } from '../db-context';
 import {
   cancelSocialPublication,
+  dismissSocialPublication,
   listPendingSocialPublications,
   listSocialPublications,
+  retrySocialPublication,
   scheduleSocialPublication,
 } from '../services/social-schedule';
 import type { SocialPublishJobView } from '@/lib/social-schedule';
@@ -34,12 +36,14 @@ function refuse(
 }
 
 function fromServiceFailure(failure: {
-  code: 'VALIDATION_ERROR' | 'NOT_FOUND' | 'NOT_CANCELLABLE';
+  code: 'VALIDATION_ERROR' | 'NOT_FOUND' | 'NOT_CANCELLABLE' | 'NOT_RETRYABLE';
   message: string;
   issues?: Array<{ field: string; message: string }>;
 }): CommerceActionFailure {
   const code: CommerceActionFailure['code'] =
-    failure.code === 'NOT_CANCELLABLE' ? 'ILLEGAL_STATE' : failure.code;
+    failure.code === 'NOT_CANCELLABLE' || failure.code === 'NOT_RETRYABLE'
+      ? 'ILLEGAL_STATE'
+      : failure.code;
   return refuse(code, failure.message, failure.issues);
 }
 
@@ -123,4 +127,43 @@ export async function cancelSocialPublishJobAction(
   jobId: unknown,
 ): Promise<CommerceActionResult<{ jobId: string }>> {
   return cancelSocialPublicationAction(jobId);
+}
+
+/**
+ * D-198 A10 — run a failed job again.
+ *
+ * The action only requeues the row; the worker still decides whether the send
+ * happens, so pressing retry can never bypass the approval or stock rules.
+ */
+export async function retrySocialPublishJobAction(
+  jobId: unknown,
+): Promise<CommerceActionResult<{ jobId: string }>> {
+  const session = await getAdminSession();
+  if (session === null) {
+    return refuse('UNAUTHORIZED', 'برای اجرای دوباره ابتدا وارد شوید.');
+  }
+  return withAdminRepository(async (repository) => {
+    const result = await retrySocialPublication(repository, jobId);
+    if (!result.ok) {
+      return fromServiceFailure(result);
+    }
+    return { ok: true, data: { jobId: result.jobId } };
+  });
+}
+
+/** D-198 A10 — dismiss a failed job; the row stays as cancelled history. */
+export async function dismissSocialPublishJobAction(
+  jobId: unknown,
+): Promise<CommerceActionResult<{ jobId: string }>> {
+  const session = await getAdminSession();
+  if (session === null) {
+    return refuse('UNAUTHORIZED', 'برای کنار گذاشتن ابتدا وارد شوید.');
+  }
+  return withAdminRepository(async (repository) => {
+    const result = await dismissSocialPublication(repository, jobId);
+    if (!result.ok) {
+      return fromServiceFailure(result);
+    }
+    return { ok: true, data: { jobId: result.jobId } };
+  });
 }

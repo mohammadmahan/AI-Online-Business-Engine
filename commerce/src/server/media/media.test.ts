@@ -399,6 +399,83 @@ describe('D-172 G-5 — upload edge', () => {
     assert.deepEqual(calls, [{ contentType: 'image/png', byteLength: PNG.byteLength }]);
   });
 
+  it('stores the generated variants beside the original and reports their urls', async () => {
+    const puts: Array<{ contentType: string; byteLength: number }> = [];
+    const response = await handleMediaUploadRequest(uploadRequest(PNG), {
+      env: LOOPBACK_ENV,
+      variants: async () => ({
+        thumbnail: {
+          kind: 'thumbnail',
+          bytes: Uint8Array.from([1, 1, 1, 1]),
+          width: 400,
+          height: 400,
+          contentType: 'image/webp',
+          extension: 'webp',
+        },
+        optimized: {
+          kind: 'optimized',
+          bytes: Uint8Array.from([2, 2, 2, 2]),
+          width: 1600,
+          height: 1200,
+          contentType: 'image/webp',
+          extension: 'webp',
+        },
+      }),
+      adapter: {
+        async put(request, bytes) {
+          puts.push({ contentType: request.contentType, byteLength: bytes.byteLength });
+          const suffix = request.contentType === 'image/webp' ? 'webp' : 'png';
+          return {
+            storagePath: `products/sha256/ab/${suffix}-${puts.length}.${suffix}`,
+            publicUrl: `/media/products/sha256/ab/${suffix}-${puts.length}.${suffix}`,
+            duplicate: false,
+          };
+        },
+      },
+    });
+
+    assert.equal(response.status, 200);
+    const body = (await response.json()) as {
+      variants: {
+        thumbnail: { publicUrl: string; width: number };
+        optimized: { publicUrl: string; height: number };
+      };
+    };
+    // The original is stored first and unchanged, then both variants.
+    assert.deepEqual(
+      puts.map((entry) => entry.contentType),
+      ['image/png', 'image/webp', 'image/webp'],
+    );
+    assert.equal(body.variants.thumbnail.width, 400);
+    assert.equal(body.variants.optimized.height, 1200);
+    assert.match(body.variants.thumbnail.publicUrl, /\.webp$/);
+  });
+
+  it('keeps the original and reports no variants when the pipeline fails', async () => {
+    const puts: string[] = [];
+    const response = await handleMediaUploadRequest(uploadRequest(PNG), {
+      env: LOOPBACK_ENV,
+      variants: async () => {
+        throw new Error('decode failed');
+      },
+      adapter: {
+        async put(request) {
+          puts.push(request.contentType);
+          return {
+            storagePath: 'products/sha256/ab/abcd.png',
+            publicUrl: '/media/products/sha256/ab/abcd.png',
+            duplicate: false,
+          };
+        },
+      },
+    });
+    assert.equal(response.status, 200);
+    const body = (await response.json()) as { ok: boolean; variants: unknown };
+    assert.equal(body.ok, true);
+    assert.equal(body.variants, null);
+    assert.deepEqual(puts, ['image/png']);
+  });
+
   it('refuses a missing file and a malformed multipart body with 400', async () => {
     const empty = new FormData();
     const noFile = await handleMediaUploadRequest(

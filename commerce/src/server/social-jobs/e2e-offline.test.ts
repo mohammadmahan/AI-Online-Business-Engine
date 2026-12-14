@@ -354,7 +354,7 @@ describe('D-197 end-to-end offline: resilience', () => {
     );
   });
 
-  it('edge 4 — a noisy failure is stored as one short sanitized reason', async () => {
+  it('edge 4 — a noisy failure is stored as one short sanitized reason and waits for its retry', async () => {
     const repository = createMemoryRepository();
     const productId = await seedProduct(repository);
 
@@ -374,17 +374,26 @@ describe('D-197 end-to-end offline: resilience', () => {
         throw new Error(noisy);
       },
     });
-    assert.equal(report.failed, 1);
+    // D-198 B2 — the failure is now the FIRST attempt of three, so the row is
+    // retried (never chained, never marked done) while the reason is sanitised.
+    assert.equal(report.retried, 1);
+    assert.equal(report.failed, 0);
+    assert.equal(report.deadLettered, 0);
     assert.equal(report.chained, 0);
 
     const stored = await repository.getSocialPublishJob(scheduled.job.id);
-    assert.equal(stored?.status, 'FAILED');
+    assert.equal(stored?.status, 'PENDING');
+    assert.equal(stored?.attempts, 1);
+    assert.equal(stored?.scheduledAt.getTime(), DUE.getTime() + 60_000);
     assert.equal(stored?.lastError?.includes('\n'), false);
     assert.equal(stored?.lastError?.includes('\t'), false);
     assert.equal(stored?.lastError?.startsWith('provider refused x'), true);
     assert.equal(stored?.lastError?.length, SOCIAL_JOB_ERROR_MAX_CHARS + 1);
     assert.equal(stored?.lastError?.endsWith('…'), true);
-    assert.deepEqual(await repository.listPendingSocialPublishJobs(productId), []);
+    assert.deepEqual(
+      (await repository.listPendingSocialPublishJobs(productId)).map((job) => job.id),
+      [scheduled.job.id],
+    );
   });
 
   it('sends nothing and makes no network call during a full offline run', async () => {

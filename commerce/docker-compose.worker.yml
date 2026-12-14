@@ -1,0 +1,59 @@
+# D-198 B1 — the social job worker as a resilient service.
+#
+# The worker is `scripts/dispatch-social-jobs.mjs`: a dependency-free Node
+# process that calls `POST /api/internal/social-jobs/dispatch` on a timer. It is
+# NOT a second application image, so this file mounts that one script into the
+# pinned Node base and gives it the guarantees a background job needs:
+#
+#  - `restart: unless-stopped` — a crash (exit 2/3/4) is retried by Docker;
+#  - `healthcheck` — `/healthz` on the runner's own loopback port answers 200
+#    while the loop runs and 503 while it stops, so `docker compose ps` shows
+#    the truth instead of "running";
+#  - `stop_grace_period` — SIGTERM finishes the current step before the process
+#    exits, so a deploy does not cut a batch in half;
+#  - `read_only`, `cap_drop: ALL`, `no-new-privileges` — the process writes
+#    nothing and needs no capability;
+#  - `network_mode: host` — the runner refuses any non-loopback endpoint, so the
+#    app it polls must be on the same host. This is a Linux-host file; on Docker
+#    Desktop (macOS/Windows) host networking is not available and the runner is
+#    started with `npm run scheduler:social-jobs` instead.
+#
+# Secrets stay in `.env` (gitignored, D-045): the compose file passes the
+# environment through and never contains a token. Nothing here is deployed or
+# started by this repository; running it is an owner decision (D-139).
+name: commerce-worker
+
+services:
+  social-jobs:
+    image: node:20-alpine
+    command: ['node', '/app/scripts/dispatch-social-jobs.mjs']
+    working_dir: /app
+    env_file:
+      - .env
+    environment:
+      SOCIAL_JOBS_DISPATCH_URL: http://127.0.0.1:3000/api/internal/social-jobs/dispatch
+      SOCIAL_JOBS_DISPATCH_INTERVAL_MS: '60000'
+      SOCIAL_JOBS_DISPATCH_HTTP_TIMEOUT_MS: '15000'
+      SOCIAL_JOBS_RUNNER_HEALTH_PORT: '3199'
+    volumes:
+      - ./scripts/dispatch-social-jobs.mjs:/app/scripts/dispatch-social-jobs.mjs:ro
+    network_mode: host
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3199/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

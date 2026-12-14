@@ -13,6 +13,8 @@
 
 import type { SocialPublishJobStatus } from '@/lib/social-schedule';
 
+import { isFinalJobStatus } from '@/lib/social-schedule';
+
 import {
   JOB_STATUS_TONES,
   SCHEDULE_CHANNEL_LABELS,
@@ -30,9 +32,13 @@ export interface SocialQueueJob {
   repeatCount: number;
   intervalHours: number | null;
   lastError: string | null;
+  /** D-198 B2 — failed attempts so far. */
+  attempts?: number;
 }
 
 export const QUEUE_CANCEL_CONFIRM = 'این زمان‌بندی لغو شود؟';
+export const QUEUE_RETRY_CONFIRM = 'این زمان‌بندی دوباره اجرا شود؟';
+export const QUEUE_DISMISS_CONFIRM = 'این زمان‌بندی ناموفق کنار گذاشته شود؟';
 
 /** Active first (soonest), then history (newest first). */
 export function sortQueueJobs(jobs: SocialQueueJob[]): SocialQueueJob[] {
@@ -53,14 +59,23 @@ export function isCancellableQueueJob(job: SocialQueueJob): boolean {
   return job.status === 'PENDING';
 }
 
+/** D-198 A10 — a failed job is the only kind the merchant can retry or dismiss. */
+export function isRecoverableQueueJob(job: SocialQueueJob): boolean {
+  return isFinalJobStatus(job.status);
+}
+
 export function SocialPublishQueue({
   jobs,
   busyJobId = null,
-  onCancel,
+  onCancel = () => {},
+  onRetry = () => {},
+  onDismiss = () => {},
 }: {
   jobs: SocialQueueJob[];
   busyJobId?: string | null;
-  onCancel: (jobId: string) => void;
+  onCancel?: (jobId: string) => void;
+  onRetry?: (jobId: string) => void;
+  onDismiss?: (jobId: string) => void;
 }) {
   const ordered = sortQueueJobs(jobs);
   return (
@@ -102,6 +117,7 @@ export function SocialPublishQueue({
               <span className="text-cp-caption text-ink-muted" data-job-iteration>
                 تکرار {job.currentIteration} از {job.repeatCount}
                 {job.intervalHours === null ? '' : ` · هر ${job.intervalHours} ساعت`}
+                {(job.attempts ?? 0) > 0 ? ` · تلاش ${job.attempts} از ۳` : ''}
               </span>
               {job.lastError !== null ? (
                 <span className="text-cp-caption text-danger" data-job-error>
@@ -123,6 +139,38 @@ export function SocialPublishQueue({
                 >
                   {busyJobId === job.id ? 'در حال لغو…' : 'لغو'}
                 </button>
+              ) : null}
+              {isRecoverableQueueJob(job) ? (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="w-fit rounded-[--radius-cp] border border-edge px-2 py-1 text-cp-caption text-ink disabled:opacity-50"
+                    disabled={busyJobId === job.id}
+                    onClick={() => {
+                      if (typeof window !== 'undefined' && !window.confirm(QUEUE_RETRY_CONFIRM)) {
+                        return;
+                      }
+                      onRetry(job.id);
+                    }}
+                    data-retry-job={job.id}
+                  >
+                    {busyJobId === job.id ? 'در حال اجرا…' : 'اجرای دوباره'}
+                  </button>
+                  <button
+                    type="button"
+                    className="w-fit rounded-[--radius-cp] border border-edge px-2 py-1 text-cp-caption text-ink-muted disabled:opacity-50"
+                    disabled={busyJobId === job.id}
+                    onClick={() => {
+                      if (typeof window !== 'undefined' && !window.confirm(QUEUE_DISMISS_CONFIRM)) {
+                        return;
+                      }
+                      onDismiss(job.id);
+                    }}
+                    data-dismiss-job={job.id}
+                  >
+                    کنار گذاشتن
+                  </button>
+                </div>
               ) : null}
             </li>
           ))}

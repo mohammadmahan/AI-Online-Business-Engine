@@ -23,6 +23,7 @@ export const SOCIAL_PUBLISH_JOB_STATUSES = [
   'FAILED',
   'CANCELLED',
   'SKIPPED_OUT_OF_STOCK',
+  'DEAD_LETTER',
 ] as const;
 export type SocialPublishJobStatus = (typeof SOCIAL_PUBLISH_JOB_STATUSES)[number];
 
@@ -40,7 +41,40 @@ export const SOCIAL_PUBLISH_JOB_STATUS_LABELS: Record<SocialPublishJobStatus, st
   FAILED: 'ناموفق',
   CANCELLED: 'لغو شد',
   SKIPPED_OUT_OF_STOCK: 'رد شد (ناموجود)',
+  DEAD_LETTER: 'پایان تلاش‌ها',
 };
+
+/**
+ * D-198 B2 — the attempt budget of one job.
+ *
+ * A dispatch that reports failure is retried at most this many times in total
+ * (the first attempt plus its retries); the last failure moves the row to
+ * `DEAD_LETTER`, which only the merchant can leave (retry or dismiss).
+ */
+export const MAX_SOCIAL_JOB_ATTEMPTS = 3;
+
+/** The first retry waits this long; every later retry doubles it. */
+export const SOCIAL_JOB_RETRY_BASE_MS = 60_000;
+
+/** A cap, so a long-lived budget cannot wait for days. */
+export const SOCIAL_JOB_RETRY_MAX_MS = 30 * 60_000;
+
+/** `last_error_stack` is a diagnostic, not a log sink. */
+export const SOCIAL_JOB_ERROR_STACK_MAX_CHARS = 4_000;
+
+/**
+ * Exponential backoff before the next attempt.
+ *
+ * `failures` is the number of failed attempts SO FAR (1 for the first failure),
+ * so the delays are 1, 2, 4 … minutes, capped by `SOCIAL_JOB_RETRY_MAX_MS`. A
+ * value that is not a positive whole number gets the base delay, never zero: a
+ * retry loop with no wait is a busy loop.
+ */
+export function socialJobRetryDelayMs(failures: number): number {
+  const step = Number.isInteger(failures) && failures > 0 ? failures : 1;
+  const exponent = Math.min(step - 1, 10);
+  return Math.min(SOCIAL_JOB_RETRY_BASE_MS * 2 ** exponent, SOCIAL_JOB_RETRY_MAX_MS);
+}
 
 /** One row of `commerce.social_publish_jobs`, as read back. */
 export interface SocialPublishJobRecord {
@@ -56,6 +90,10 @@ export interface SocialPublishJobRecord {
   intervalHours: number | null;
   idempotencyKey: string;
   lastError: string | null;
+  /** D-198 B2 — the stack that came with `lastError`, or `null`. */
+  lastErrorStack: string | null;
+  /** D-198 B2 — failed attempts so far; 0 on a fresh row. */
+  attempts: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -85,6 +123,8 @@ export interface SocialPublishJobView {
   currentIteration: number;
   intervalHours: number | null;
   lastError: string | null;
+  lastErrorStack: string | null;
+  attempts: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -222,14 +262,42 @@ export const SOCIAL_PUBLISH_JOB_LEASE_MS = 15 * 60_000;
 export const SOCIAL_JOB_ERROR_MAX_CHARS = 500;
 
 /** What the worker writes when one claimed job finishes. */
-export type SocialJobFinishStatus = 'COMPLETED' | 'FAILED' | 'SKIPPED_OUT_OF_STOCK';
+export type SocialJobFinishStatus =
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'SKIPPED_OUT_OF_STOCK'
+  | 'DEAD_LETTER';
 
 export interface SocialJobFinish {
   status: SocialJobFinishStatus;
-  /** Required by the database check when `status` is `FAILED`. */
+  /** Required by the database check when `status` is `FAILED` or `DEAD_LETTER`. */
   error?: string | null;
+  /** D-198 B2 — the stack that came with `error`, when there was one. */
+  stack?: string | null;
   /** Inserted in the SAME transaction as the completion (D-197 §2.2). */
   next?: NewSocialPublishJob | null;
+}
+
+/**
+ * D-198 B2 — a retry write: the row returns to `PENDING` at a later time.
+ *
+ * `attempts` is the count AFTER this failure, so the next claim knows how much
+ * budget is left. The row keeps its error so the queue can show why it is
+ * waiting, and the lease is released because the status leaves `RUNNING`.
+ */
+export interface SocialJobRetry {
+  attempts: number;
+  error: string;
+  stack: string | null;
+  scheduledAt: Date;
+}
+
+/** Statuses the MERCHANT may requeue or dismiss (D-198 A10). */
+export const SOCIAL_JOB_FINAL_STATUSES: SocialPublishJobStatus[] = ['FAILED', 'DEAD_LETTER'];
+
+/** True when a terminal failure can still be retried or dismissed by hand. */
+export function isFinalJobStatus(status: SocialPublishJobStatus): boolean {
+  return SOCIAL_JOB_FINAL_STATUSES.includes(status);
 }
 
 /**
@@ -294,6 +362,31 @@ export function isCancellableJob(job: Pick<SocialPublishJobRecord, 'status'>): b
   return job.status === 'PENDING';
 }
 
+/**
+ * D-198 B2 — a stack capped and stripped of the absolute paths Node adds.
+ *
+ * The value is shown to the merchant and stored in the row, so it is bounded
+ * and it never carries more than the frames that explain the failure.
+ */
+export function sanitizeJobErrorStack(error: unknown): string | null {
+  const raw =
+    error instanceof Error
+      ? error.stack
+      : typeof error === 'string'
+        ? error
+        : null;
+  if (typeof raw !== 'string') {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (trimmed === '') {
+    return null;
+  }
+  return trimmed.length > SOCIAL_JOB_ERROR_STACK_MAX_CHARS
+    ? `${trimmed.slice(0, SOCIAL_JOB_ERROR_STACK_MAX_CHARS)}…`
+    : trimmed;
+}
+
 /** JSON-safe view for the browser; the row itself stays inside the server. */
 export function toSocialPublishJobView(job: SocialPublishJobRecord): SocialPublishJobView {
   return {
@@ -307,6 +400,8 @@ export function toSocialPublishJobView(job: SocialPublishJobRecord): SocialPubli
     currentIteration: job.currentIteration,
     intervalHours: job.intervalHours,
     lastError: job.lastError,
+    lastErrorStack: job.lastErrorStack,
+    attempts: job.attempts,
     createdAt: isoInstant(job.createdAt),
     updatedAt: isoInstant(job.updatedAt),
   };

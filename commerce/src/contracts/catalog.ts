@@ -93,6 +93,9 @@ export interface ProductImagePayload {
   variantId?: string | null;
   storagePath: string;
   publicUrl: string;
+  /** D-198 A7 — the 400 px WebP variant the upload edge returned. */
+  thumbnailPath?: string | null;
+  thumbnailUrl?: string | null;
   displayOrder?: number;
   isPrimary?: boolean;
 }
@@ -120,6 +123,9 @@ export interface ProductImageSelectionEntry {
   id?: string;
   storagePath?: string;
   publicUrl?: string;
+  /** D-198 A7 — the generated thumbnail for a fresh image; optional. */
+  thumbnailPath?: string;
+  thumbnailUrl?: string;
   isPrimary?: boolean;
 }
 

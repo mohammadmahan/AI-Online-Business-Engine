@@ -111,6 +111,59 @@ describe('updateProductImages — the edit itself', () => {
     );
   });
 
+  it('stores the generated thumbnail with the image and exposes it on the PDP', async () => {
+    const { repository, productId, slug } = await harness();
+    const result = await updateProductImages(
+      repository,
+      productId,
+      [
+        {
+          storagePath: THIRD.storagePath,
+          publicUrl: THIRD.publicUrl,
+          thumbnailPath: SECOND.storagePath,
+          thumbnailUrl: SECOND.publicUrl,
+        },
+      ],
+      LOCAL_ENV,
+    );
+    assert.equal(result.ok, true, JSON.stringify(result));
+
+    const detail = await repository.getStorefrontProduct(slug);
+    assert.ok(detail);
+    assert.equal(detail.images.length, 1);
+    assert.equal(detail.images[0]?.url, THIRD.publicUrl);
+    assert.equal(detail.images[0]?.thumbnailUrl, SECOND.publicUrl);
+  });
+
+  it('refuses a half thumbnail reference and a foreign thumbnail url', async () => {
+    const { repository, productId } = await harness();
+    const before = await editorOf(repository, productId);
+
+    const half = await updateProductImages(
+      repository,
+      productId,
+      [{ storagePath: THIRD.storagePath, publicUrl: THIRD.publicUrl, thumbnailPath: SECOND.storagePath }],
+      LOCAL_ENV,
+    );
+    assert.equal(half.ok, false);
+
+    const foreign = await updateProductImages(
+      repository,
+      productId,
+      [
+        {
+          storagePath: THIRD.storagePath,
+          publicUrl: THIRD.publicUrl,
+          thumbnailPath: SECOND.storagePath,
+          thumbnailUrl: 'https://evil.example/thumb.jpg',
+        },
+      ],
+      LOCAL_ENV,
+    );
+    assert.equal(foreign.ok, false);
+    assert.deepEqual(await editorOf(repository, productId), before);
+  });
+
   it('keeps the storefront gallery in primary-first order after the edit', async () => {
     const { repository, productId, slug } = await harness();
     const before = await editorOf(repository, productId);

@@ -67,6 +67,11 @@ export interface StorefrontProductCard {
  */
 export interface StorefrontImageRef {
   url: string;
+  /**
+   * D-198 A7 — the 400 px variant for a grid, rail or feed; `null` on a row
+   * stored before the pipeline existed, where `url` is the only choice.
+   */
+  thumbnailUrl?: string | null;
   variantId: string | null;
 }
 

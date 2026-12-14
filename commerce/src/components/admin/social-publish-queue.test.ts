@@ -78,6 +78,7 @@ describe('SocialPublishQueue', () => {
       FAILED: 'ناموفق',
       CANCELLED: 'لغو شد',
       SKIPPED_OUT_OF_STOCK: 'رد شد (ناموجود)',
+      DEAD_LETTER: 'پایان تلاش‌ها',
     };
     for (const [status, label] of Object.entries(expected)) {
       const html = renderToStaticMarkup(
@@ -122,6 +123,31 @@ describe('SocialPublishQueue', () => {
 
   it('states the confirmation question before cancelling', () => {
     assert.match(QUEUE_CANCEL_CONFIRM, /لغو/);
+  });
+
+  it('offers retry and dismiss only for a failed or dead-letter job', () => {
+    for (const status of ['FAILED', 'DEAD_LETTER'] as const) {
+      const html = renderToStaticMarkup(
+        SocialPublishQueue({
+          jobs: [job({ status, lastError: 'telegram: 403', attempts: 3 })],
+          onRetry: () => undefined,
+          onDismiss: () => undefined,
+        }),
+      );
+      assert.match(html, /data-retry-job/, `${status} retry`);
+      assert.match(html, /data-dismiss-job/, `${status} dismiss`);
+      assert.equal(html.includes('اجرای دوباره'), true);
+      assert.equal(html.includes('کنار گذاشتن'), true);
+      assert.equal(html.includes('تلاش 3 از ۳'), true);
+    }
+
+    for (const status of ['PENDING', 'RUNNING', 'COMPLETED', 'CANCELLED'] as const) {
+      const html = renderToStaticMarkup(
+        SocialPublishQueue({ jobs: [job({ status })], onRetry: () => undefined }),
+      );
+      assert.equal(html.includes('data-retry-job'), false, `${status} retry`);
+      assert.equal(html.includes('data-dismiss-job'), false, `${status} dismiss`);
+    }
   });
 });
 

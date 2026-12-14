@@ -53,6 +53,7 @@ export const JOB_STATUS_TONES: Record<SocialPublishJobStatus, string> = {
   FAILED: 'text-danger',
   CANCELLED: 'text-ink-muted',
   SKIPPED_OUT_OF_STOCK: 'text-warning',
+  DEAD_LETTER: 'text-danger',
 };
 
 export function jobStatusLabel(status: SocialPublishJobStatus): string {
