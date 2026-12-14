@@ -3,7 +3,11 @@ import { redirect } from 'next/navigation';
 
 import { AdminLoginForm } from '@/components/admin/admin-login-form';
 import { Banner, Card, PageHeader } from '@/components/ui/primitives';
-import { adminAuthProblemMessage, readAdminAuthState } from '@/server/auth/admin-auth';
+import {
+  adminAuthProblemMessage,
+  isQuickLoginAvailable,
+  readAdminAuthState,
+} from '@/server/auth/admin-auth';
 import { getAdminSession } from '@/server/auth/admin-request';
 
 /**
@@ -40,7 +44,7 @@ export default async function AdminLoginPage({
 
       {state.configured ? (
         <Card>
-          <AdminLoginForm next={next} />
+          <AdminLoginForm next={next} quickLogin={isQuickLoginAvailable()} />
         </Card>
       ) : (
         <Banner tone="danger" title="ورود تنظیم نشده است">

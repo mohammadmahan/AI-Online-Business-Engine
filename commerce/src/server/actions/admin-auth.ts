@@ -12,6 +12,7 @@ import {
   adminAuthProblemMessage,
   createAdminSessionToken,
   createLoginThrottle,
+  isQuickLoginAvailable,
   readAdminAuthState,
   safeAdminRedirect,
   verifyAdminPassword,
@@ -82,6 +83,30 @@ export async function loginAction(input: AdminLoginInput): Promise<AdminLoginRes
   // Validated to be a same-site /admin path (see `safeAdminRedirect`); the cast
   // only satisfies Next's generated route union, which cannot know a runtime value.
   redirect(safeAdminRedirect(input.next) as Route);
+}
+
+const QUICK_LOGIN_DISABLED_MESSAGE = 'ورود سریع فقط در محیط توسعه فعال است.';
+
+/**
+ * LOCAL DEVELOPMENT ONLY — signs in the configured operator without a password.
+ *
+ * The page hides the button outside development, and this action refuses there
+ * too, so a direct call cannot bypass the guard in a production build. When it
+ * is allowed it creates the SAME signed session cookie `loginAction` creates;
+ * the credential path is untouched.
+ */
+export async function quickLoginAction(): Promise<AdminLoginResult> {
+  if (!isQuickLoginAvailable()) {
+    return { ok: false, message: QUICK_LOGIN_DISABLED_MESSAGE };
+  }
+  const state = readAdminAuthState();
+  if (!state.configured) {
+    return { ok: false, message: adminAuthProblemMessage(state.problem) };
+  }
+
+  const { token, expiresAt } = createAdminSessionToken(state.config);
+  await setAdminSessionCookie(token, expiresAt);
+  redirect('/admin');
 }
 
 export async function logoutAction(): Promise<void> {

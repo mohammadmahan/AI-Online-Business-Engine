@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 import { buttonClass, inputClass, Field, Banner } from '@/components/ui/primitives';
-import { loginAction } from '@/server/actions/admin-auth';
+import { loginAction, quickLoginAction } from '@/server/actions/admin-auth';
 
 /**
  * D-172 Phase 4 — the sign-in form.
@@ -13,7 +13,14 @@ import { loginAction } from '@/server/actions/admin-auth';
  * Success navigates from the server action's `redirect`, so this component has
  * no "next" logic of its own.
  */
-export function AdminLoginForm({ next }: { next?: string }) {
+export function AdminLoginForm({
+  next,
+  quickLogin = false,
+}: {
+  next?: string;
+  /** Local development only; the page decides (see `isQuickLoginAvailable`). */
+  quickLogin?: boolean;
+}) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +44,24 @@ export function AdminLoginForm({ next }: { next?: string }) {
       // runtimes; a real failure still has to be visible rather than silent.
       setError('ورود انجام نشد؛ دوباره تلاش کنید.');
       setPassword('');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function quickLoginSubmit() {
+    if (busy) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await quickLoginAction();
+      if (!result.ok) {
+        setError(result.message);
+      }
+    } catch {
+      setError('ورود انجام نشد؛ دوباره تلاش کنید.');
     } finally {
       setBusy(false);
     }
@@ -87,6 +112,17 @@ export function AdminLoginForm({ next }: { next?: string }) {
           نشست پس از ۸ ساعت منقضی می‌شود.
         </span>
       </div>
+
+      {quickLogin ? (
+        <button
+          type="button"
+          className={`${buttonClass.neutral} w-full justify-center border-dashed`}
+          disabled={busy}
+          onClick={() => void quickLoginSubmit()}
+        >
+          ورود سریع به عنوان مدیر (توسعه)
+        </button>
+      ) : null}
     </form>
   );
 }

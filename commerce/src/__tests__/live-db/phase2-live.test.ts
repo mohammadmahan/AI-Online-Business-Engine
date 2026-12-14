@@ -248,8 +248,9 @@ describe('D-172 Phase 2 — live PostgreSQL smoke suite (disposable harness)', {
           'product_images',
           'product_variants',
           'products',
+          'social_post_outbox',
         ],
-        'the seven roadmap tables (0000), the §2.4 coupons table (0001), the audit table (0002) and the §6.2 notification outbox (0004) must exist',
+        'the seven roadmap tables (0000), the §2.4 coupons table (0001), the audit table (0002), the §6.2 notification outbox (0004) and the B7 social outbox (0010) must exist',
       );
 
       // 0003 qualifies the payment columns: the adapter records WHAT it asked
@@ -283,6 +284,8 @@ describe('D-172 Phase 2 — live PostgreSQL smoke suite (disposable harness)', {
           'order_status',
           'order_status_source',
           'product_status',
+          'social_channel',
+          'social_post_status',
         ],
       );
 

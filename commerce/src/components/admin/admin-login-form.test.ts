@@ -31,4 +31,16 @@ describe('admin login form — pre-hydration submission', () => {
     assert.match(html, /type="password"/);
     assert.match(html, /type="submit"/);
   });
+
+  it('hides the development quick-login button unless it is enabled', () => {
+    assert.doesNotMatch(html, /ورود سریع به عنوان مدیر/);
+  });
+
+  it('renders the quick-login button below the credential controls when enabled', () => {
+    const devHtml = renderToStaticMarkup(
+      createElement(AdminLoginForm, { next: '/admin', quickLogin: true }),
+    );
+    assert.match(devHtml, /ورود سریع به عنوان مدیر \(توسعه\)/);
+    assert.match(devHtml, /type="button"/);
+  });
 });

@@ -11,6 +11,7 @@ import {
   createLoginThrottle,
   decideAdminAccess,
   hashAdminPassword,
+  isQuickLoginAvailable,
   readAdminAuthState,
   safeAdminRedirect,
   verifyAdminPassword,
@@ -251,6 +252,15 @@ describe('admin auth — post-login redirect is never open', () => {
     assert.equal(safeAdminRedirect('/catalog'), '/admin');
     assert.equal(safeAdminRedirect(undefined), '/admin');
     assert.equal(safeAdminRedirect(7), '/admin');
+  });
+});
+
+describe('admin auth — development quick login', () => {
+  it('is available only when NODE_ENV is exactly development', () => {
+    assert.equal(isQuickLoginAvailable(env({ NODE_ENV: 'development' })), true);
+    assert.equal(isQuickLoginAvailable(env({ NODE_ENV: 'production' })), false);
+    assert.equal(isQuickLoginAvailable(env({ NODE_ENV: 'test' })), false);
+    assert.equal(isQuickLoginAvailable(env({})), false);
   });
 });
 

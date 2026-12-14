@@ -259,6 +259,20 @@ export function verifyAdminSessionToken(
   );
 }
 
+/* ------------------------------------------------------------- dev bypass */
+
+/**
+ * LOCAL DEVELOPMENT ONLY — enables the "quick sign-in" button.
+ *
+ * It is deliberately a pure predicate of `NODE_ENV`, so the button and the
+ * action behind it agree and both disappear from a production build and from
+ * the test runner. It does not weaken the guard: the action still needs a fully
+ * configured identity and mints the SAME signed cookie a password login does.
+ */
+export function isQuickLoginAvailable(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.NODE_ENV === 'development';
+}
+
 /* ------------------------------------------------------------------ access */
 
 export type AdminAccessDecision =
