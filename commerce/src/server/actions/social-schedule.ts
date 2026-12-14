@@ -6,6 +6,7 @@ import type { CommerceActionFailure, CommerceActionResult } from '../db-context'
 import {
   cancelSocialPublication,
   listPendingSocialPublications,
+  listSocialPublications,
   scheduleSocialPublication,
 } from '../services/social-schedule';
 import type { SocialPublishJobView } from '@/lib/social-schedule';
@@ -77,6 +78,23 @@ export async function listPendingSocialPublicationsAction(
   });
 }
 
+/** The product's recent jobs (queue + history), newest first. */
+export async function listSocialPublicationJobsAction(
+  productId: unknown,
+): Promise<CommerceActionResult<SocialPublishJobView[]>> {
+  const session = await getAdminSession();
+  if (session === null) {
+    return refuse('UNAUTHORIZED', 'برای دیدن زمان‌بندی‌ها ابتدا وارد شوید.');
+  }
+  return withAdminRepository(async (repository) => {
+    const result = await listSocialPublications(repository, productId);
+    if (!result.ok) {
+      return fromServiceFailure(result);
+    }
+    return { ok: true, data: result.jobs.map(toSocialPublishJobView) };
+  });
+}
+
 /** Cancel one pending job; a claimed or finished job is refused. */
 export async function cancelSocialPublicationAction(
   jobId: unknown,
@@ -92,4 +110,17 @@ export async function cancelSocialPublicationAction(
     }
     return { ok: true, data: { jobId: result.jobId } };
   });
+}
+
+/**
+ * The name the queue component uses for the cancel action.
+ *
+ * Same server action, one spelling in the UI: a "job" is what the merchant
+ * cancels, so the exported name says job. The older name stays for the actions
+ * that already import it.
+ */
+export async function cancelSocialPublishJobAction(
+  jobId: unknown,
+): Promise<CommerceActionResult<{ jobId: string }>> {
+  return cancelSocialPublicationAction(jobId);
 }

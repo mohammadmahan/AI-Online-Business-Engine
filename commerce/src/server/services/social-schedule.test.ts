@@ -9,6 +9,7 @@ import { createProduct } from '@/server/services/products';
 import {
   cancelSocialPublication,
   listPendingSocialPublications,
+  listSocialPublications,
   scheduleSocialPublication,
 } from '@/server/services/social-schedule';
 
@@ -175,6 +176,50 @@ describe('listPendingSocialPublications', () => {
   it('refuses an unknown product', async () => {
     const repository = createMemoryRepository();
     const result = await listPendingSocialPublications(
+      repository,
+      '00000000-0000-4000-8000-000000000000',
+    );
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.code, 'NOT_FOUND');
+  });
+});
+
+describe('listSocialPublications', () => {
+  it('returns the queue and its history, newest first', async () => {
+    const repository = createMemoryRepository();
+    const productId = await seedProduct(repository);
+    const first = await scheduleSocialPublication(
+      repository,
+      productId,
+      { channel: 'TELEGRAM', scheduledAt: '2027-01-01T09:00:00Z' },
+      NOW,
+    );
+    const second = await scheduleSocialPublication(
+      repository,
+      productId,
+      { channel: 'INSTAGRAM', scheduledAt: '2027-02-01T09:00:00Z' },
+      NOW,
+    );
+    assert.equal(first.ok && second.ok, true);
+    if (!first.ok || !second.ok) return;
+    await cancelSocialPublication(repository, first.job.id);
+
+    const listed = await listSocialPublications(repository, productId);
+    assert.equal(listed.ok, true);
+    if (!listed.ok) return;
+    assert.deepEqual(
+      listed.jobs.map((job) => job.id),
+      [second.job.id, first.job.id],
+    );
+    assert.deepEqual(
+      listed.jobs.map((job) => job.status),
+      ['PENDING', 'CANCELLED'],
+    );
+  });
+
+  it('refuses an unknown product', async () => {
+    const repository = createMemoryRepository();
+    const result = await listSocialPublications(
       repository,
       '00000000-0000-4000-8000-000000000000',
     );

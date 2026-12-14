@@ -99,6 +99,21 @@ export async function scheduleSocialPublication(
   return { ok: true, job };
 }
 
+/** The product's recent jobs (queue + history), newest first. */
+export async function listSocialPublications(
+  repository: CommerceRepository,
+  productId: unknown,
+): Promise<ListSocialPublicationsResult> {
+  if (!isUuid(productId)) {
+    return refuse('NOT_FOUND', 'محصول مورد نظر پیدا نشد.');
+  }
+  const product = await repository.getProductForEdit(productId);
+  if (product === null) {
+    return refuse('NOT_FOUND', 'محصول مورد نظر پیدا نشد.');
+  }
+  return { ok: true, jobs: await repository.listSocialPublishJobs(productId, 50) };
+}
+
 /** The product's cancellable queue: `PENDING` rows only, earliest first. */
 export async function listPendingSocialPublications(
   repository: CommerceRepository,

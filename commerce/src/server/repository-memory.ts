@@ -733,6 +733,17 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       return socialPublishJobsTable.find((entry) => entry.id === id) ?? null;
     },
 
+    async listSocialPublishJobs(productId, limit) {
+      return socialPublishJobsTable
+        .filter((row) => row.productId === productId)
+        .sort(
+          (left, right) =>
+            right.createdAt.getTime() - left.createdAt.getTime() ||
+            right.scheduledAt.getTime() - left.scheduledAt.getTime(),
+        )
+        .slice(0, Math.max(0, limit));
+    },
+
     async cancelSocialPublishJob(id) {
       const row = socialPublishJobsTable.find((entry) => entry.id === id);
       if (row === undefined || row.status !== 'PENDING') {

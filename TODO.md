@@ -6744,22 +6744,35 @@ the canonical ledger; without one the job is `FAILED` and nothing is sent.
       wrong bearer, 503 without `DATABASE_URL`, counts-only response.
 - [x] Phase 2 gate: `tsc --noEmit` exit 0, full suite 772 pass, 0 fail.
 
-**Phase 3 — Admin UI**
-- [ ] Add the publish-mode control to the staged section: `اکنون` / `زمان‌بندی`.
-- [ ] Add the date and time inputs; convert to UTC; show the local rendering.
-- [ ] Add recurrence inputs: repeat count `1..30`, interval value, unit
+**Phase 3 — Admin UI** — **DONE, 2026-12-13**
+
+Delivered: `social-publish-schedule.tsx` (mode toggle, date/time, recurrence,
+preview, body builder), `social-publish-queue.tsx` (queue table, badges,
+PENDING-only cancel), the panel wiring, `listSocialPublications` +
+`listSocialPublicationJobsAction`, and `cancelSocialPublishJobAction`. 27 new
+tests (25 component + 2 service); full suite 799 pass. The UI was rendered in
+component tests, not clicked through in a browser.
+
+- [x] Add the publish-mode control: `ارسال اکنون` / `زمان‌بندی`.
+- [x] Add the date and time inputs; convert Tehran wall time to UTC with the
+      fixed +03:30 offset; show the Tehran rendering.
+- [x] Add recurrence inputs: repeat count `1..30`, interval value, unit
       (`ساعت` / `روز`) mapped to `interval_hours`.
-- [ ] Show the computed next occurrences before confirmation.
-- [ ] Keep the existing approval checkbox; label the button
+- [x] Show the computed next occurrences before confirmation (capped at four
+      later times).
+- [x] Keep the existing approval checkbox; label the button
       `تأیید و زمان‌بندی` in scheduled mode.
-- [ ] Add `social-publish-queue.tsx`: `scheduled_at`, iteration (`۲ از ۳`),
+- [x] Add `social-publish-queue.tsx`: channel, time, iteration, recurrence,
       status badge, `last_error` when set.
-- [ ] Add the `لغو` action for `PENDING` rows only.
-- [ ] Hide or disable cancel for `RUNNING`; keep `CANCELLED` visible as history.
-- [ ] Show a neutral notice that a schedule may send real messages (D-196).
-- [ ] Focused component tests: form validation, badge states, cancel
-      availability, and no cancel button on `RUNNING` or `COMPLETED`.
-- [ ] `npm run typecheck` exit 0.
+- [x] Add the `لغو` action with a confirmation question for `PENDING` rows only.
+- [x] No cancel button for `RUNNING`, `COMPLETED`, `FAILED`,
+      `SKIPPED_OUT_OF_STOCK`; `CANCELLED` stays visible as history.
+- [x] Show a neutral notice that a schedule may send real messages (D-196).
+- [x] Focused component tests: form validation, recurrence preview, badge
+      states, cancel availability and the disabled state while cancelling.
+- [x] `npm run typecheck` exit 0; full suite 799 pass, 0 fail.
+- [ ] **Unverified:** a live Admin UI click-through with a real product and the
+      scheduler running against a database.
 
 **Phase 4 — Offline integration, resilience and closeout**
 - [ ] End-to-end offline test: schedule → due → guard → dispatch → child row.

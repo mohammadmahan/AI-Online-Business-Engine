@@ -749,6 +749,14 @@ export interface CommerceRepository {
   getSocialPublishJob(id: string): Promise<SocialPublishJobRecord | null>;
 
   /**
+   * The product's recent jobs, newest first, for the queue view.
+   *
+   * Bounded by `limit` because history grows with every iteration; the admin
+   * panel shows the recent window, not an export of the whole table.
+   */
+  listSocialPublishJobs(productId: string, limit: number): Promise<SocialPublishJobRecord[]>;
+
+  /**
    * Cancels one job ONLY while it is still `PENDING`.
    *
    * A conditional update, so a cancel that races the dispatcher loses cleanly:
@@ -1493,6 +1501,16 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         .where(eq(socialPublishJobs.id, id))
         .limit(1);
       return row === undefined ? null : toSocialPublishJobRecord(row);
+    },
+
+    async listSocialPublishJobs(productId, limit) {
+      const rows = await db
+        .select(SOCIAL_PUBLISH_JOB_COLUMNS)
+        .from(socialPublishJobs)
+        .where(eq(socialPublishJobs.productId, productId))
+        .orderBy(desc(socialPublishJobs.createdAt), desc(socialPublishJobs.scheduledAt))
+        .limit(limit);
+      return rows.map(toSocialPublishJobRecord);
     },
 
     async cancelSocialPublishJob(id) {

@@ -19,6 +19,23 @@ import {
   socialPublicationStatusAction,
   stageSocialPublicationAction,
 } from '@/server/actions/social-publish';
+import {
+  cancelSocialPublishJobAction,
+  listSocialPublicationJobsAction,
+  scheduleSocialPublicationAction,
+} from '@/server/actions/social-schedule';
+import {
+  EMPTY_SCHEDULE_FIELDS,
+  SocialScheduleFields,
+  formatTehranInstant,
+  schedulePreview,
+  validateScheduleForm,
+  type ScheduleFieldValues,
+} from '@/components/admin/social-publish-schedule';
+import {
+  SocialPublishQueue,
+  type SocialQueueJob,
+} from '@/components/admin/social-publish-queue';
 // Type-only: `@/server/social-publish` starts a child process, so it must never
 // enter the client bundle. The ratio list is the D-069 closed set, repeated here.
 import type {
@@ -87,6 +104,12 @@ export function SocialPublishPanel({
   const [publish, setPublish] = useState<StepState>({ kind: 'idle' });
   const [dispatch, setDispatch] = useState<SocialDispatch | null>(null);
   const [report, setReport] = useState<SocialStatusReport | null>(null);
+  const [scheduleFields, setScheduleFields] =
+    useState<ScheduleFieldValues>(EMPTY_SCHEDULE_FIELDS);
+  const [schedule, setSchedule] = useState<StepState>({ kind: 'idle' });
+  const [scheduledFor, setScheduledFor] = useState<string | null>(null);
+  const [jobs, setJobs] = useState<SocialQueueJob[]>([]);
+  const [queueBusyId, setQueueBusyId] = useState<string | null>(null);
 
   const refreshStatus = useCallback(async () => {
     const result = await socialPublicationStatusAction({ productId });
@@ -95,9 +118,17 @@ export function SocialPublishPanel({
     }
   }, [productId]);
 
+  const refreshJobs = useCallback(async () => {
+    const result = await listSocialPublicationJobsAction(productId);
+    if (result.ok) {
+      setJobs(result.data);
+    }
+  }, [productId]);
+
   useEffect(() => {
     void refreshStatus();
-  }, [refreshStatus]);
+    void refreshJobs();
+  }, [refreshStatus, refreshJobs]);
 
   function toggle(id: string) {
     setStaged(null);
@@ -155,6 +186,49 @@ export function SocialPublishPanel({
       setPublish({ kind: 'error', message: 'ارتباط با سرور برقرار نشد.' });
     }
   }
+
+  async function runSchedule() {
+    const validated = validateScheduleForm(scheduleFields);
+    if (!validated.ok) {
+      setSchedule({ kind: 'error', message: validated.message });
+      setScheduledFor(null);
+      return;
+    }
+    setSchedule({ kind: 'busy' });
+    setScheduledFor(null);
+    try {
+      const result = await scheduleSocialPublicationAction(
+        productId,
+        validated.body,
+      );
+      if (!result.ok) {
+        setSchedule({ kind: 'error', message: result.message });
+        return;
+      }
+      setSchedule({ kind: 'idle' });
+      setScheduledFor(result.data.scheduledAt);
+      await refreshJobs();
+    } catch {
+      setSchedule({ kind: 'error', message: 'ارتباط با سرور برقرار نشد.' });
+    }
+  }
+
+  async function cancelJob(jobId: string) {
+    setQueueBusyId(jobId);
+    try {
+      const result = await cancelSocialPublishJobAction(jobId);
+      if (!result.ok) {
+        setSchedule({ kind: 'error', message: result.message });
+      }
+      await refreshJobs();
+    } catch {
+      setSchedule({ kind: 'error', message: 'ارتباط با سرور برقرار نشد.' });
+    } finally {
+      setQueueBusyId(null);
+    }
+  }
+
+  const preview = schedulePreview(scheduleFields);
 
   return (
     <section
@@ -273,6 +347,58 @@ export function SocialPublishPanel({
           {publish.message}
         </p>
       ) : null}
+
+      <div className="grid gap-3 border-t border-edge pt-3" data-schedule-section>
+        <div className="grid gap-1">
+          <h3 className="text-cp-label font-semibold text-ink">زمان‌بندی انتشار</h3>
+          <span className="text-cp-caption text-ink-muted">
+            انتشار زمان‌بندی‌شده به متن تأییدشدهٔ همین صفحه وابسته است.
+          </span>
+        </div>
+        <SocialScheduleFields
+          values={scheduleFields}
+          occurrences={preview?.occurrences ?? []}
+          onChange={(patch) => {
+            setScheduleFields((current) => ({ ...current, ...patch }));
+            setSchedule({ kind: 'idle' });
+            setScheduledFor(null);
+          }}
+        />
+        {scheduleFields.mode === 'scheduled' ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="rounded-[--radius-cp] bg-ink px-3 py-2 text-cp-label font-semibold text-surface disabled:opacity-50"
+              onClick={() => void runSchedule()}
+              disabled={preview === null || schedule.kind === 'busy'}
+              data-schedule-button
+            >
+              {schedule.kind === 'busy' ? 'در حال زمان‌بندی…' : 'تأیید و زمان‌بندی'}
+            </button>
+            {preview !== null ? (
+              <span className="text-cp-caption text-ink-muted" data-schedule-start>
+                آغاز: {formatTehranInstant(preview.start)}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        {schedule.kind === 'error' ? (
+          <p className="text-cp-caption text-danger" role="status" data-schedule-error>
+            {schedule.message}
+          </p>
+        ) : null}
+        {scheduledFor !== null ? (
+          <p className="text-cp-caption text-success" role="status" data-schedule-result>
+            زمان‌بندی ثبت شد: {formatTehranInstant(scheduledFor)}
+          </p>
+        ) : null}
+      </div>
+
+      <SocialPublishQueue
+        jobs={jobs}
+        busyJobId={queueBusyId}
+        onCancel={(jobId) => void cancelJob(jobId)}
+      />
 
       {dispatch !== null ? (
         <div className="grid gap-1" data-publish-status="done">
