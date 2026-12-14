@@ -16,8 +16,10 @@ import { useCallback, useEffect, useState } from 'react';
 
 import {
   publishSocialPostAction,
+  socialCaptionVariantsAction,
   socialPublicationStatusAction,
   stageSocialPublicationAction,
+  type SocialCaptionVariantView,
 } from '@/server/actions/social-publish';
 import {
   cancelSocialPublishJobAction,
@@ -112,6 +114,7 @@ export function SocialPublishPanel({
   const [scheduledFor, setScheduledFor] = useState<string | null>(null);
   const [jobs, setJobs] = useState<SocialQueueJob[]>([]);
   const [queueBusyId, setQueueBusyId] = useState<string | null>(null);
+  const [variants, setVariants] = useState<SocialCaptionVariantView[]>([]);
 
   const refreshStatus = useCallback(async () => {
     const result = await socialPublicationStatusAction({ productId });
@@ -127,6 +130,13 @@ export function SocialPublishPanel({
     }
   }, [productId]);
 
+  const refreshVariants = useCallback(async () => {
+    const result = await socialCaptionVariantsAction({ productId });
+    if (result.ok) {
+      setVariants(result.data);
+    }
+  }, [productId]);
+
   useEffect(() => {
     // Deferred by one task: the first read is data loading, not a derivation of
     // render state, so both updates land in a callback rather than in the
@@ -134,9 +144,10 @@ export function SocialPublishPanel({
     const timer = setTimeout(() => {
       void refreshStatus();
       void refreshJobs();
+      void refreshVariants();
     }, 0);
     return () => clearTimeout(timer);
-  }, [refreshStatus, refreshJobs]);
+  }, [refreshStatus, refreshJobs, refreshVariants]);
 
   function toggle(id: string) {
     setStaged(null);
@@ -267,6 +278,7 @@ export function SocialPublishPanel({
   }
 
   const preview = schedulePreview(scheduleFields);
+  const completedJobs = jobs.filter((job) => job.status === 'COMPLETED').length;
 
   return (
     <section
@@ -385,6 +397,39 @@ export function SocialPublishPanel({
         <p className="text-cp-caption text-danger" role="status" data-publish-error>
           {publish.message}
         </p>
+      ) : null}
+
+      {/*
+        D-198 C7 — the three approved angles the recurrence engine rotates. The
+        next cycle's angle is derived from the completed jobs above, so the
+        merchant sees what the NEXT post will say, not a generic sample.
+      */}
+      {variants.length > 0 ? (
+        <div className="grid gap-2 border-t border-edge pt-3" data-caption-variants>
+          <h3 className="text-cp-label font-semibold text-ink">تنوع متن (C7)</h3>
+          <p className="text-cp-caption text-ink-muted">
+            هر دور تکرار یک زاویهٔ متفاوت می‌فرستد؛ دور بعدی:{' '}
+            <span data-next-angle>
+              {variants[(completedJobs + 1) % variants.length]?.label ?? ''}
+            </span>
+          </p>
+          <ul className="grid gap-2">
+            {variants.map((variant, index) => (
+              <li
+                key={variant.angle}
+                className="grid gap-1 rounded-[--radius-cp] border border-edge bg-surface-muted p-2"
+                data-caption-variant={variant.angle}
+              >
+                <span className="text-cp-caption font-semibold text-ink">
+                  {index + 1}. {variant.label}
+                </span>
+                <p className="whitespace-pre-wrap text-cp-caption text-ink-muted">
+                  {variant.text}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
 
       <div className="grid gap-3 border-t border-edge pt-3" data-schedule-section>

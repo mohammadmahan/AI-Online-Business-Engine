@@ -179,7 +179,7 @@ export type SocialScheduleValidation =
  * Validate one scheduling request (D-197 §1 and §3).
  *
  * Refused, never normalised into something that looks fine:
- *  - a channel other than TELEGRAM / INSTAGRAM;
+ *  - a channel outside INSTAGRAM / TELEGRAM / BALE / EITAA (D-198 A6);
  *  - a `scheduledAt` that is missing, unparseable, or less than one minute away;
  *  - a repeat count outside 1..30;
  *  - a repeat count above 1 with no interval;
@@ -193,7 +193,9 @@ export function validateSocialSchedule(
   const issues: ValidationIssue[] = [];
 
   if (!isSocialChannel(body.channel)) {
-    issues.push(issue('channel', 'کانال انتشار باید تلگرام یا اینستاگرام باشد.'));
+    issues.push(
+      issue('channel', 'کانال انتشار باید اینستاگرام، تلگرام، بله یا ایتا باشد.'),
+    );
   }
 
   let scheduledAt: Date | null = null;

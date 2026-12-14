@@ -1,5 +1,12 @@
 import type { SocialPublishJobRecord } from '@/lib/social-schedule';
+import { captionForIteration } from '@/lib/caption-variants';
+import {
+  buildChannelRequest,
+  type BotApiChannel,
+  type SocialActionLink,
+} from '@/lib/social-channel-api';
 
+import type { CommerceRepository } from './repository';
 import {
   runSocialPublish,
   type SocialChannelName,
@@ -7,6 +14,7 @@ import {
   type SocialPublishResult,
   type SocialStatusReport,
 } from './social-publish';
+import { liveFlagFor, sendSandboxChannel, type SandboxSendResult } from './social-channel-sandbox';
 import type { SocialJobDispatcher, SocialJobDispatchResult } from './services/social-job-worker';
 
 /**
@@ -25,8 +33,18 @@ import type { SocialJobDispatcher, SocialJobDispatchResult } from './services/so
  * A missing or unapproved publication is a REFUSAL, not a mock send: the job is
  * marked `FAILED` with a short reason and nothing leaves the machine.
  *
- * `runPublish` is injected so the mapping is unit-tested with a fake ledger and
- * no child process, credential or network call.
+ * **D-198 A6/C7 — Bale and Eitaa do not go through that ledger.** The canonical
+ * tool knows Instagram and Telegram only, so routing BALE/EITAA into it would
+ * either refuse the job or (worse) send the Instagram text. These two channels
+ * instead build their OWN request from the product (`@/lib/social-channel-api`)
+ * and send through the sandbox executor, which answers a deterministic mock
+ * receipt and never opens a socket. The caption comes from the creative
+ * variation engine for the job's `currentIteration`, so a recurring chain posts
+ * a different angle each time.
+ *
+ * `runPublish`, the repository read and the sandbox are injected, so every
+ * mapping is unit-tested with a fake ledger and no child process, credential or
+ * network call.
  */
 
 export type SocialPublishRunner = (
@@ -35,20 +53,120 @@ export type SocialPublishRunner = (
 ) => Promise<SocialPublishResult>;
 
 export const NO_APPROVED_PUBLICATION = 'approved publication is not available';
+export const SANDBOX_CHANNEL_NEEDS_REPOSITORY = 'sandbox channel needs a product reader';
+export const SANDBOX_PRODUCT_NOT_FOUND = 'product not found for sandbox channel';
+export const SANDBOX_PRODUCT_NOT_PUBLISHED = 'product is not published';
 
-function channelKeyOf(channel: SocialPublishJobRecord['channel']): SocialChannelName {
-  return channel === 'TELEGRAM' ? 'telegram' : 'instagram';
+/** The two channels the canonical ledger can dispatch today. */
+const LEDGER_CHANNELS: Record<string, SocialChannelName | undefined> = {
+  TELEGRAM: 'telegram',
+  INSTAGRAM: 'instagram',
+};
+
+export function isSandboxChannel(channel: string): channel is 'BALE' | 'EITAA' {
+  return channel === 'BALE' || channel === 'EITAA';
+}
+
+/** What the dispatcher needs from the product catalog; a test passes a fake. */
+export type SandboxProductReader = Pick<
+  CommerceRepository,
+  'getProductForEdit' | 'getProductImageEditor'
+>;
+
+export interface SocialJobDispatcherDeps {
+  runPublish?: SocialPublishRunner;
+  repository?: SandboxProductReader | null;
+  /** Injected sandbox, so a test can observe the request without a receipt hash. */
+  sandbox?: (
+    request: ReturnType<typeof buildChannelRequest>,
+    options: { liveEnabled: boolean },
+  ) => SandboxSendResult;
+  env?: Record<string, string | undefined>;
+}
+
+function storeUrl(env: Record<string, string | undefined>, slug: string): string {
+  const base = (env.SOCIAL_STORE_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  return base === '' ? '' : `${base}/products/${slug}`;
 }
 
 export function createLedgerSocialJobDispatcher(
-  deps: { runPublish?: SocialPublishRunner } = {},
+  deps: SocialJobDispatcherDeps = {},
 ): SocialJobDispatcher {
   const publish: SocialPublishRunner =
     deps.runPublish ??
     ((request, options) => runSocialPublish(request as never, options));
+  const sandbox = deps.sandbox ?? sendSandboxChannel;
+
+  /**
+   * D-198 A6/C7 — one Bale/Eitaa send, built from the product and the job's
+   * iteration. The request is deterministic (same job → same caption → same
+   * mock receipt), so a retry cannot duplicate or reword a post.
+   */
+  async function dispatchSandboxChannel(
+    job: SocialPublishJobRecord,
+    channel: BotApiChannel,
+  ): Promise<SocialJobDispatchResult> {
+    const repository = deps.repository ?? null;
+    if (repository === null) {
+      return { status: 'FAILED', error: SANDBOX_CHANNEL_NEEDS_REPOSITORY };
+    }
+
+    const product = await repository.getProductForEdit(job.productId);
+    if (product === null) {
+      return { status: 'FAILED', error: SANDBOX_PRODUCT_NOT_FOUND };
+    }
+    if (product.status !== 'PUBLISHED') {
+      return { status: 'FAILED', error: SANDBOX_PRODUCT_NOT_PUBLISHED };
+    }
+
+    const env = deps.env ?? process.env;
+    const editor = await repository.getProductImageEditor(job.productId);
+    const images = editor?.images ?? [];
+    const primary = images.find((image) => image.isPrimary) ?? images[0];
+    const purchaseUrl = storeUrl(env, product.slug);
+    const caption = captionForIteration(
+      {
+        title: product.title,
+        fabricType: product.fabricType,
+        season: product.season,
+        careInstructions: product.careInstructions,
+        priceToman: product.discountPrice ?? product.basePrice,
+        inStock: true,
+        purchaseUrl,
+        hashtags: ['#فروشگاه_پوشاک', '#خرید_آنلاین'],
+      },
+      job.currentIteration,
+    );
+    const links: SocialActionLink[] =
+      purchaseUrl === '' ? [] : [{ text: 'مشاهده و خرید', url: purchaseUrl }];
+    const chatIdKey = channel === 'BALE' ? 'SOCIAL_BALE_CHAT_ID' : 'SOCIAL_EITAA_CHAT_ID';
+
+    const request = buildChannelRequest({
+      channel,
+      text: caption.text,
+      photo:
+        primary === undefined || primary.publicUrl.trim() === ''
+          ? null
+          : { kind: 'url', value: primary.publicUrl },
+      links,
+      chatId: (env[chatIdKey] ?? '').trim(),
+    });
+
+    const result = sandbox(request, { liveEnabled: liveFlagFor(channel, env) });
+    return result.status === 'PUBLISHED'
+      ? { status: 'PUBLISHED' }
+      : { status: 'FAILED', error: result.error ?? 'sandbox channel reported FAILED' };
+  }
 
   return async (job): Promise<SocialJobDispatchResult> => {
-    const key = channelKeyOf(job.channel);
+    if (isSandboxChannel(job.channel)) {
+      return dispatchSandboxChannel(job, job.channel);
+    }
+
+    const key = LEDGER_CHANNELS[job.channel];
+    if (key === undefined) {
+      return { status: 'FAILED', error: `channel ${job.channel} has no dispatcher` };
+    }
 
     const status = await publish(
       { action: 'status', product_id: job.productId },

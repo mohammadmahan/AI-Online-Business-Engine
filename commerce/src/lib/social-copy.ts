@@ -16,7 +16,13 @@
 
 import { sanitizeCopyText } from '@/lib/copy-text';
 
-export const SOCIAL_CHANNELS = ['INSTAGRAM', 'TELEGRAM'] as const;
+/**
+ * D-198 A6 — four channels: the two image formats and the two Iranian bot
+ * APIs. Bale is a Telegram-compatible bot API; Eitaa publishes through
+ * Eitaayar with a body token and no inline keyboard, so its link handling
+ * differs (`@/lib/social-channel-api`).
+ */
+export const SOCIAL_CHANNELS = ['INSTAGRAM', 'TELEGRAM', 'BALE', 'EITAA'] as const;
 export type SocialChannel = (typeof SOCIAL_CHANNELS)[number];
 
 export const SOCIAL_POST_STATUSES = ['DRAFT', 'QUEUED', 'SENT_MOCK'] as const;
@@ -25,17 +31,27 @@ export type SocialPostStatus = (typeof SOCIAL_POST_STATUSES)[number];
 export const SOCIAL_CHANNEL_LABELS: Record<SocialChannel, string> = {
   INSTAGRAM: 'اینستاگرام',
   TELEGRAM: 'تلگرام',
+  BALE: 'بله',
+  EITAA: 'ایتا',
 };
 
 export const INSTAGRAM_CAPTION_MAX_CHARS = 2_200;
 export const TELEGRAM_MESSAGE_MAX_CHARS = 4_096;
+/** Bale is Telegram-compatible, so it shares the bot API's message cap. */
+export const BALE_MESSAGE_MAX_CHARS = 4_096;
+/** A conservative local cap: Eitaayar's documented maximum is not published. */
+export const EITAA_MESSAGE_MAX_CHARS = 2_000;
 /** The widest cap, used by the storage constraint. */
 export const SOCIAL_CONTENT_MAX_CHARS = TELEGRAM_MESSAGE_MAX_CHARS;
 
 /** The same non-secret payload shape both channels store. */
 export interface SocialPostPayload {
   /** Which B7 draft the text came from (never a free-text guess). */
-  source: 'instagram_caption' | 'telegram_announcement';
+  source:
+    | 'instagram_caption'
+    | 'telegram_announcement'
+    | 'bale_announcement'
+    | 'eitaa_announcement';
   schemaId: string;
   templateId: string;
   altText: string | null;
@@ -176,6 +192,13 @@ export function composeTelegramMessage(
   return fitSocialContent(body, cap);
 }
 
+const PAYLOAD_SOURCES: Record<SocialChannel, SocialPostPayload['source']> = {
+  INSTAGRAM: 'instagram_caption',
+  TELEGRAM: 'telegram_announcement',
+  BALE: 'bale_announcement',
+  EITAA: 'eitaa_announcement',
+};
+
 function payloadFor(
   channel: SocialChannel,
   input: SocialCopyChannelInput,
@@ -184,7 +207,7 @@ function payloadFor(
 ): SocialPostPayload {
   const alt = text(input.draft.alt_text);
   return {
-    source: channel === 'INSTAGRAM' ? 'instagram_caption' : 'telegram_announcement',
+    source: PAYLOAD_SOURCES[channel],
     schemaId: input.schemaId ?? '',
     templateId: input.templateId ?? '',
     altText: alt === '' ? null : alt,

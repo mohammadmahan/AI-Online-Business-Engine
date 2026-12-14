@@ -8720,3 +8720,92 @@ screen was opened in a browser, so the layout of the new cards, the pager and th
 selects is type-checked and data-tested but not visually reviewed. Nothing was
 run against a live database, and no migration, deploy or live provider call is
 implied.
+
+### 9. Phase 4 — Channel Expansion & Creative Caption Variations (A6, C7) — implemented 2026-12-14
+
+**Amendment to the status above:** Phase 4 is implemented, locally and
+headlessly, and with it the D-198 track's four planned milestones. No credential,
+live provider call, production migration or deploy is implied (D-045/D-139).
+
+**A6 — Bale and Eitaa.** The channel set became four: `socialChannel` now holds
+`INSTAGRAM`, `TELEGRAM`, `BALE`, `EITAA`; `SOCIAL_CHANNELS`,
+`SOCIAL_CHANNEL_LABELS` and the schedule form follow. The two new channels have
+their own contract, because they are NOT one API:
+
+- `lib/social-channel-api.ts` holds the per-channel spec (`host`, method paths,
+  token placement, message/caption caps, inline-keyboard support, uploaded-file
+  field name) and `buildChannelRequest`, which returns a request DESCRIPTOR — no
+  socket. Bale is Telegram-compatible (`tapi.bale.ai`, token in the path,
+  `sendPhoto` with `photo`/`caption` and `reply_markup.inline_keyboard`). Eitaa
+  publishes through Eitaayar (`eitaayar.ir/api/app/sendMessage` / `sendFile`,
+  token in the BODY, file field `file`) and its documented body has no inline
+  keyboard, so an action button becomes a trailing `label: url` line instead of
+  being lost. Caps: Telegram/Bale 4 096 text and 1 024 caption (the bot API
+  limits); Eitaa 2 000/1 000, a deliberately conservative local cap because
+  Eitaayar does not publish a maximum. Over-long text is cut at a word boundary.
+  Only `https:` button targets survive; a `http:`, relative or `javascript:`
+  target is dropped rather than published broken.
+- `server/social-channel-sandbox.ts` is the only place that would hand the
+  descriptor to a provider, and it never opens a socket: it answers the bot API
+  success body with a `mock-<channel>-<hash>` receipt. The receipt is derived
+  from the channel, method and text, so a retried job gets the SAME id instead of
+  posting again. A live flag (`BALE_LIVE_ENABLED` / `EITAA_LIVE_ENABLED`) does not
+  send: it returns `FAILED` / `live send is not enabled for this channel`, because
+  a live call needs an owner-approved credential and a deploy step that this
+  phase does not add. The gate fails closed.
+- `server/social-job-dispatch.ts` routes by channel. Telegram and Instagram keep
+  the D-196 ledger path unchanged; Bale and Eitaa build their caption from the
+  product (title, fabric, season, care, price, primary image, store URL) and send
+  through the sandbox. A missing reader, a missing product or a non-`PUBLISHED`
+  product is a `FAILED` job with a short reason — never a mock send that pretends
+  it posted an unapproved product. The dispatch endpoint now passes its
+  repository to the dispatcher for that read; retry/backoff/dead-letter (D-198
+  B2) and the stock guard (D-197) apply to the new channels unchanged, because
+  they live in the worker, not in the adapter.
+
+**C7 — the creative variation engine.** `lib/caption-variants.ts` rotates three
+angles deterministically: `FEATURE` (fabric, care, price), `STYLING` (season,
+occasion), `SCARCITY` (new arrival / limited stock, or the back-in-stock wording
+when the product is out). The angle is a pure function of the job's 1-based
+`currentIteration` (`(iteration - 1) mod 3`), so iteration 1..3 walk the cycle,
+no two neighbouring iterations share an angle, and a retried send repeats the
+text it already had instead of inventing a new one. There is no randomness and
+no model call. The honest limit is recorded: a chain longer than three cycles
+returns to the first angle, and the stored iteration is what makes that visible.
+The admin publish panel shows the three variants with their labels and the angle
+the NEXT cycle will post (derived from the product's completed jobs), through a
+read-only `socialCaptionVariantsAction`; nothing in the browser can choose the
+text a scheduled job sends.
+
+**Schema.** `commerce/drizzle/0014_bale_eitaa_channels.sql` was generated with
+`drizzle-kit generate` and inspected: it contains exactly two statements
+(`ALTER TYPE "commerce"."social_channel" ADD VALUE 'BALE'` and `… 'EITAA'`), with
+no duplicated `CREATE TYPE`, the defect that had to be removed by hand from 0012
+and 0013. The file was renamed to a descriptive tag and the journal updated;
+`drizzle-kit check` reports the chain consistent. The migration was NOT applied
+to any database.
+
+**Evidence.** Offline suite 906 tests, 906 pass, 0 fail (879 before this phase);
+`tsc --noEmit` exit 0; `npm run lint` (eslint .) clean. New tests, 27:
+`lib/social-channel-api.test.ts` (11 — specs, Bale photo/message/multipart
+payloads, Eitaa body token and link line, caps, https-only buttons, label cap,
+response mapping, caption composition), `lib/caption-variants.test.ts` (9 —
+rotation and wrap, no neighbour repeat, three distinct texts, determinism,
+fabric/season/stock wording, missing price and link, hashtag filtering, negative
+index), `server/social-job-sandbox.test.ts` (7 — Bale keyboard, Eitaa link line
+and null keyboard, rotation across iterations 1..3, stable receipt on retry,
+live-flag refusal, missing reader/product/unpublished product refusals, and one
+worker run that claims, dispatches and completes a Bale row).
+
+**Not verified by this record:** nobody opened the admin panel, so the new
+variant cards and the extended channel list are type-checked and data-tested but
+not visually reviewed. No live Bale or Eitaa call was made (by design), the 0014
+migration was not applied, and the live adapters' real provider response shapes
+are taken from the published API docs, not from a sandbox response.
+
+**Track status.** D-198's four milestones are now implemented locally: Phase 1
+(order integrity), Phase 2 (operational reliability), Phase 3 (UX, data
+structuring, admin management) and Phase 4 (channel expansion and caption
+variations). The remaining unverified items are the browser reviews and live
+runs recorded in each phase's section; no milestone authorizes a credential, a
+production migration or a deploy.

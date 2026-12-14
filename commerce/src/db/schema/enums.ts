@@ -104,12 +104,20 @@ export const notificationStatus = commerce.enum('notification_status', [
 /**
  * B7 social publishing — the channel a queued post is formatted for.
  *
- * A closed set of two, on purpose: Instagram and Telegram are the two formats
- * the local copy engine already renders (`instagram_caption`,
- * `telegram_announcement`). A third channel is a migration, not a free-text
- * column that quietly accumulates values nothing can format.
+ * A closed set, on purpose: every value must have a formatter, so a new channel
+ * is a migration plus a contract, never a free-text column that quietly
+ * accumulates values nothing can format.
+ *
+ * D-198 A6 added the two Iranian bot APIs:
+ *  - `BALE`  — Telegram-compatible Bot API (`tapi.bale.ai`);
+ *  - `EITAA` — Eitaayar API (body token, no inline keyboard).
  */
-export const socialChannel = commerce.enum('social_channel', ['INSTAGRAM', 'TELEGRAM']);
+export const socialChannel = commerce.enum('social_channel', [
+  'INSTAGRAM',
+  'TELEGRAM',
+  'BALE',
+  'EITAA',
+]);
 
 /**
  * B7 social publishing — the local outbox lifecycle.

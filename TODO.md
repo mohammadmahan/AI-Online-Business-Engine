@@ -13,14 +13,16 @@ Living task list for the AI-First Online Business Engine.
 > finding are retained as history. The latest isolated evidence is in
 > `docs/audits/remediation-2026-11-11.md`.
 >
-> **Active track (2026-12-14): D-198 Phase 3 — UX, Data Structuring & Admin
-> Management.** Phase 1 (order & checkout integrity), Phase 2 (deployable worker,
-> social retry/dead-letter, media variants) and Phase 3 (structured address,
-> approved fashion vocabulary, admin analytics, server-side pagination) are
-> implemented; the D-198 roadmap is recorded in `DECISIONS.md`, and the four
-> milestones plus the Phase 1/2/3 evidence are at the end of this file.
-> Everything stays local and headless: no credential, no live payment or SMS
-> call, no production migration.
+> **Track (2026-12-14): D-198 — all four milestones implemented locally.**
+> Phase 1 (order and checkout integrity), Phase 2 (deployable worker, social
+> retry/dead-letter, media variants), Phase 3 (structured address, approved
+> fashion vocabulary, admin analytics, server-side pagination) and Phase 4
+> (Bale/Eitaa sandbox adapters, creative caption variations) are implemented.
+> The D-198 roadmap is recorded in `DECISIONS.md`; the milestone list and the
+> Phase 1–4 evidence are at the end of this file. Everything stayed local and
+> headless: no credential, no live payment/SMS/provider call, no production
+> migration, no deploy. No new track is open; the unverified items are browser
+> reviews and live runs, both owner-gated.
 
 - Conventions: `[ ]` open, `[x]` done. Completed items stay until the
   phase closes.
@@ -6870,7 +6872,11 @@ credential, a live payment/SMS call, a production migration or a deploy
       display stay open. The columns named by C1/C5/C6 needed no migration.
 - [ ] **Milestone 4 — Channel Expansion**: Bale and Eitaa channels,
       transactional email, then account/OTP checkout as separate owner-approved
-      steps.
+      steps. **Partially DONE, 2026-12-14** — A6 (Bale and Eitaa payload
+      builders, sandbox sender, queue routing) and C7 (deterministic caption
+      variation across recurrence cycles, with admin preview) are implemented;
+      transactional email and account/OTP checkout stay open as separate
+      owner-approved steps.
 
 **Phase 1 deliverables — DONE, 2026-12-14**
 
@@ -6975,3 +6981,43 @@ credential, a live payment/SMS call, a production migration or a deploy
       `drizzle-kit check` is unchanged and consistent.
 - [ ] **Unverified:** no browser review of the new admin cards, pager, checkout
       selects or the matrix generator; no live-database run for this phase.
+
+**Phase 4 deliverables — implemented, 2026-12-14**
+
+- [x] A6 — Bale and Eitaa channels. `commerce/src/lib/social-copy.ts` (four
+      channels + labels + caps), `commerce/src/db/schema/enums.ts`
+      (`social_channel` = INSTAGRAM, TELEGRAM, BALE, EITAA), and the schedule
+      form offers all four.
+- [x] A6 — `commerce/src/lib/social-channel-api.ts`: per-channel specs and
+      `buildChannelRequest` (pure request descriptor). Bale = Telegram-compatible
+      (`tapi.bale.ai`, path token, `sendPhoto` + `reply_markup.inline_keyboard`);
+      Eitaa = Eitaayar (`eitaayar.ir/api/app/...`, body token, `file` field, no
+      inline keyboard → action links become a trailing text line). Caps:
+      Telegram/Bale 4 096/1 024, Eitaa 2 000/1 000 (conservative, documented).
+      Only `https:` button targets survive.
+- [x] A6 — `commerce/src/server/social-channel-sandbox.ts`: deterministic
+      `mock-<channel>-<hash>` receipt, no socket; a live flag fails closed with
+      `live send is not enabled for this channel`.
+- [x] A6 — `commerce/src/server/social-job-dispatch.ts` routes BALE/EITAA to the
+      sandbox (product-based caption, primary image, buy link, chat id from
+      `SOCIAL_BALE_CHAT_ID` / `SOCIAL_EITAA_CHAT_ID`); TELEGRAM/INSTAGRAM keep
+      the D-196 ledger. Missing reader/product or a non-PUBLISHED product is a
+      FAILED job. The dispatch endpoint passes its repository for the read.
+      Retry, backoff, dead-letter and the stock guard apply unchanged.
+- [x] C7 — `commerce/src/lib/caption-variants.ts`: FEATURE / STYLING / SCARCITY
+      angles chosen by `(iteration - 1) mod 3`, deterministic, no randomness and
+      no model call; neighbouring iterations never share an angle; a retry
+      repeats its own text. `socialCaptionVariantsAction` plus the admin panel
+      section show the three variants and the angle the next cycle posts.
+- [x] Migration `commerce/drizzle/0014_bale_eitaa_channels.sql` — generated and
+      inspected: exactly two `ALTER TYPE … ADD VALUE` statements, no duplicate
+      `CREATE TYPE`; journal tag renamed; `drizzle-kit check` clean. NOT applied
+      to any database.
+- [x] Tests (27 new): `lib/social-channel-api.test.ts` (11),
+      `lib/caption-variants.test.ts` (9), `server/social-job-sandbox.test.ts`
+      (7, including a real worker run that completes a Bale job). Full suite 906
+      pass, 0 fail; `tsc --noEmit` exit 0; `npm run lint` clean.
+- [ ] **Unverified:** no browser review of the variant cards or the four-channel
+      schedule list; no live Bale/Eitaa call (by design); 0014 not applied. The
+      provider payloads follow the published API docs, not an observed live
+      response. Transactional email and account/OTP checkout remain open.

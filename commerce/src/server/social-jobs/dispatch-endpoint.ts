@@ -100,7 +100,9 @@ export async function handleSocialJobDispatchRequest(
 
   try {
     const report = await runDueSocialJobs(repository, {
-      dispatch: deps.dispatcher ?? createLedgerSocialJobDispatcher(),
+      // D-198 A6 — the dispatcher needs the catalog for the Bale/Eitaa sandbox
+      // channels; Instagram/Telegram still go through the canonical ledger.
+      dispatch: deps.dispatcher ?? createLedgerSocialJobDispatcher({ repository }),
       now: deps.now?.(),
       limit: deps.limit,
       leaseMs: deps.leaseMs,

@@ -27,12 +27,17 @@ export const MAX_PREVIEW_OCCURRENCES = 5;
 export type ScheduleMode = 'now' | 'scheduled';
 export type IntervalUnit = 'hours' | 'days';
 
-export const SCHEDULE_CHANNELS = ['TELEGRAM', 'INSTAGRAM'] as const;
+// D-198 A6 — the schedule offers the same four channels the copy contract
+// knows. Bale and Eitaa post through the sandbox adapters; Telegram and
+// Instagram keep the canonical ledger path.
+export const SCHEDULE_CHANNELS = ['TELEGRAM', 'INSTAGRAM', 'BALE', 'EITAA'] as const;
 export type ScheduleChannel = (typeof SCHEDULE_CHANNELS)[number];
 
 export const SCHEDULE_CHANNEL_LABELS: Record<ScheduleChannel, string> = {
   TELEGRAM: 'تلگرام',
   INSTAGRAM: 'اینستاگرام',
+  BALE: 'بله',
+  EITAA: 'ایتا',
 };
 
 export const SCHEDULE_MODE_LABELS: Record<ScheduleMode, string> = {

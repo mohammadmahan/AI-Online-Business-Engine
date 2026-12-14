@@ -1,6 +1,11 @@
 'use server';
 
 import { isUuid } from '@/lib/validation';
+import {
+  CAPTION_ANGLE_LABELS,
+  buildCaptionVariants,
+  type CaptionAngle,
+} from '@/lib/caption-variants';
 import type { CopyPreviewSuccess } from '@/components/admin/copy-preview-model';
 
 import { readCurrentCopyBrief } from '../ai/copy-brief-session';
@@ -310,6 +315,60 @@ export async function publishSocialPostAction(
       return refuse('VALIDATION_ERROR', dispatched.message);
     }
     return { ok: true, data: dispatched.document as unknown as SocialDispatch };
+  });
+}
+
+/**
+ * D-198 C7 — the three caption variants the variation engine can post.
+ *
+ * Read-only and deterministic: the same product yields the same three texts, so
+ * the merchant reviews exactly what a later iteration will send. The angle a
+ * chain posts is `iteration`-driven on the server; this action only exposes the
+ * cycle for approval.
+ */
+export interface SocialCaptionVariantView {
+  angle: CaptionAngle;
+  label: string;
+  text: string;
+  chars: number;
+}
+
+export async function socialCaptionVariantsAction(
+  input: unknown,
+): Promise<CommerceActionResult<SocialCaptionVariantView[]>> {
+  const session = await getAdminSession();
+  if (session === null) {
+    return refuse('UNAUTHORIZED', 'برای دیدن متن‌های پیشنهادی ابتدا وارد شوید.');
+  }
+  const body = typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
+  if (!isUuid(body.productId)) {
+    return refuse('NOT_FOUND', 'محصول مورد نظر پیدا نشد.');
+  }
+  return withAdminRepository(async (repository) => {
+    const product = await repository.getProductForEdit(body.productId as string);
+    if (product === null) {
+      return refuse('NOT_FOUND', 'محصول مورد نظر پیدا نشد.');
+    }
+    const storeBase = (process.env.SOCIAL_STORE_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const variants = buildCaptionVariants({
+      title: product.title,
+      fabricType: product.fabricType,
+      season: product.season,
+      careInstructions: product.careInstructions,
+      priceToman: product.discountPrice ?? product.basePrice,
+      inStock: true,
+      purchaseUrl: storeBase === '' ? '' : `${storeBase}/products/${product.slug}`,
+      hashtags: ['#فروشگاه_پوشاک', '#خرید_آنلاین'],
+    });
+    return {
+      ok: true,
+      data: variants.map((variant) => ({
+        angle: variant.angle,
+        label: CAPTION_ANGLE_LABELS[variant.angle],
+        text: variant.text,
+        chars: variant.chars,
+      })),
+    };
   });
 }
 
