@@ -788,3 +788,52 @@ from this model:
 - Concrete size-code mappings ~~(D-030)~~ — resolved via D-032
   (owner-approved); color/size aliases and any further vocabulary
   promotions remain open (D-029/D-031)
+
+## 14. Implemented physical tables — Commerce (D-197)
+
+The logical model above is unchanged. This section records the physical
+Commerce (PostgreSQL, D-172) table that D-197 added, so the implementation and
+the model cannot drift. The frozen Drizzle migration is
+`commerce/drizzle/0011_secret_komodo.sql`; it is generated, not applied by
+D-197.
+
+### 14.1 `social_publish_jobs` (D-197 — implemented)
+
+One row is one scheduled publish attempt for one product on one channel. The
+row points at the approved D-194/D-196 stage record; it stores **no** caption,
+media hash or payload text.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `id` | `uuid` | Primary key, `defaultRandom()`. |
+| `parent_job_id` | `uuid` | NULL, self-reference to `social_publish_jobs.id`, `onDelete: cascade`. NULL for iteration 1. |
+| `product_id` | `uuid` | NOT NULL, references `products.id`, `onDelete: cascade`. |
+| `channel` | `social_channel` enum | NOT NULL; `TELEGRAM` or `INSTAGRAM`. |
+| `scheduled_at` | `timestamptz` | NOT NULL; UTC trigger time. |
+| `status` | `social_publish_job_status` enum | NOT NULL, default `PENDING`; `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`, `CANCELLED`, `SKIPPED_OUT_OF_STOCK`. |
+| `repeat_count` | `integer` | NOT NULL, default `1`; total iterations, `1..30`. |
+| `current_iteration` | `integer` | NOT NULL, default `1`; this row's index, `1..repeat_count`. |
+| `interval_hours` | `integer` | NULL. NULL exactly when `repeat_count = 1`; else `1..720`. A day interval is `days * 24`. |
+| `idempotency_key` | `text` | NOT NULL, UNIQUE. `job_id + ':' + iteration + ':' + scheduled_at` (ISO-8601 UTC, seconds). |
+| `last_error` | `text` | NULL; short diagnostics, required when `status = 'FAILED'`. Never a token or a response body. |
+| `created_at` | `timestamptz` | NOT NULL, `defaultNow()`. |
+| `updated_at` | `timestamptz` | NOT NULL, `defaultNow()`; also the `RUNNING` lease stamp. |
+
+Indexes and constraints (enforced in the database):
+
+- UNIQUE index on `idempotency_key`.
+- Index on `(status, scheduled_at)` (the worker claim query).
+- Index on `(product_id, channel, scheduled_at)` (the queue view).
+- Index on `parent_job_id` (chain lookup).
+- Check `current_iteration between 1 and repeat_count`.
+- Check `(repeat_count = 1) = (interval_hours is null)`.
+- Check `interval_hours is null or interval_hours between 1 and 720`.
+- Check `repeat_count between 1 and 30`.
+- Check `status <> 'FAILED' or last_error is not null`.
+
+Lifecycle: `PENDING` → `RUNNING` (atomic claim) → `COMPLETED` / `FAILED` /
+`SKIPPED_OUT_OF_STOCK`; `PENDING` → `CANCELLED` by the merchant. A `RUNNING`
+row older than 15 minutes is classified `FAILED` with
+`lease expired; no receipt` and is never re-sent. A completed iteration with
+`current_iteration < repeat_count` inserts its child row in the same
+transaction; a failed or skipped iteration inserts nothing, so the chain stops.

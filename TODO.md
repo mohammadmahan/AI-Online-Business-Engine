@@ -6632,12 +6632,12 @@ Credentials remain owner-gated (D-045); no migration and no deploy in any phase.
       `test_phase5_telegram_keyboard`, `test_d196_instagram_live`), Commerce
       `npm run typecheck` and focused UI/server tests. All pass.
 
-### D-197 — Social Publication Scheduling, Recurrence, and Queue Engine — design accepted, 2026-12-13
+### D-197 — Social Publication Scheduling, Recurrence, and Queue Engine — implemented, 2026-12-14
 
-Status: **ACCEPTED (Design & Roadmap Phase)**. Decision record:
-`DECISIONS.md` D-197. No schema, migration, worker or UI exists yet; every
-item below is open. Nothing here runs a live send or a live migration.
-Depends on D-196 (approved stage, live/mock dispatch, `fcntl` lock).
+Status: **IMPLEMENTED (all four phases)**. Decision record: `DECISIONS.md`
+D-197. Schema, migration, worker, UI and the offline end-to-end suite exist.
+The migration is generated but not applied, and no live send was made or is
+authorized. Depends on D-196 (approved stage, live/mock dispatch, `fcntl` lock).
 
 **Phase 1 — Schema, migration and server actions** — **DONE, 2026-12-13**
 
@@ -6774,17 +6774,49 @@ component tests, not clicked through in a browser.
 - [ ] **Unverified:** a live Admin UI click-through with a real product and the
       scheduler running against a database.
 
-**Phase 4 — Offline integration, resilience and closeout**
-- [ ] End-to-end offline test: schedule → due → guard → dispatch → child row.
-- [ ] Mock timer suite that covers a multi-day chain without waiting.
-- [ ] Resilience checks.
-  - [ ] Worker crash mid-dispatch leaves `RUNNING` and later becomes `FAILED`.
-  - [ ] Cancel during `RUNNING` is refused and changes nothing.
-  - [ ] Sold-out after approval skips the iteration and stops the chain.
-  - [ ] Two workers on one due row produce one receipt.
-- [ ] Verify no test sends a live message and no test touches a live database.
-- [ ] Update `DATA_MODEL.md` with the table and its constraints.
-- [ ] Update `DECISIONS.md` D-197 from design-only to implemented, with
-      evidence and the unverified items named.
-- [ ] Re-run the focused suites and record the counts here.
+**Phase 4 — Offline integration, resilience and closeout** — **DONE, 2026-12-14**
+
+Delivered: `commerce/src/server/social-jobs/e2e-offline.test.ts` with 7 tests
+(2 end-to-end, 5 resilience), the `DATA_MODEL.md` §14 physical-table record,
+and the D-197 status update in `DECISIONS.md`. Full Commerce suite 806 pass,
+0 fail; `npm run typecheck` exit 0. No test sends a message or uses a network
+client: the dispatcher is injected and the repository is in-memory.
+
+- [x] End-to-end offline test: schedule → due → guard → dispatch → child row.
+  Evidence: `runs a three-iteration series from the scheduled row to the last
+  child` (7 assertions on the chain, 3 distinct dispatches).
+- [x] Mock timer suite that covers a multi-day chain without waiting.
+  Evidence: `chains a multi-day series with an injected clock and no real
+  waiting` — 5 iterations over 4 simulated days in under 5 s of real time.
+- [x] Resilience checks.
+  - [x] Worker crash mid-dispatch leaves `RUNNING` and later becomes `FAILED`.
+    Evidence: `edge 2 — a stale RUNNING row is classified, never re-sent, and
+    the queue continues`.
+  - [x] Cancel during `RUNNING` is refused and changes nothing.
+    Evidence: `edge 3 — a cancellation race never sends twice or overwrites a
+    claim` (both orderings).
+  - [x] Sold-out after approval skips the iteration and stops the chain.
+    Evidence: `edge 1 — a sold-out product skips the iteration and stops the
+    chain`.
+  - [x] Two workers on one due row produce one receipt.
+    Evidence: Phase 2 `two consecutive workers never claim the same row` and
+    Phase 4 edge 3 (a second worker sends nothing for a live claim).
+  - [x] Failure with a sanitized error.
+    Evidence: `edge 4 — a noisy failure is stored as one short sanitized
+    reason` (one line, capped at 500 characters plus `…`).
+- [x] Verify no test sends a live message and no test touches a live database.
+  Evidence: `sends nothing and makes no network call during a full offline
+  run` patches `fetch` and observes 0 calls while the injected dispatcher is
+  called once; every Phase 1–4 test uses `createMemoryRepository`.
+- [x] Update `DATA_MODEL.md` with the table and its constraints.
+  Evidence: new §14 and §14.1 `social_publish_jobs`.
+- [x] Update `DECISIONS.md` D-197 from design-only to implemented, with
+  evidence and the unverified items named. Evidence: D-197 header and closing
+  "Status of the phases" paragraph.
+- [x] Re-run the focused suites and record the counts here.
+  Evidence: focused e2e 7 pass, 0 fail; full suite 806 pass, 0 fail;
+  `tsc --noEmit` exit 0.
+- [ ] **Unverified:** a live Admin UI click-through and a real scheduled send
+      against a database (needs an approved D-196 publication).
+
 

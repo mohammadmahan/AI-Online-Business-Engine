@@ -8222,7 +8222,7 @@ Windows no-`fcntl` overlap case.
 
 ## D-197: Automated Social Publication Scheduling, Recurrence, and Queue Engine for Local Commerce
 
-**Date:** 2026-12-13 · **Status:** ACCEPTED (Design & Roadmap Phase)
+**Date:** 2026-12-13 · **Status:** ACCEPTED — IMPLEMENTED (all four phases, 2026-12-14); live UI click-through and live send remain unverified.
 
 **Situation.** D-196 publishes one approved publication at the moment the
 merchant clicks. The merchant must be at the screen for every post. Nothing in
@@ -8413,6 +8413,29 @@ verification that no message is sent by tests, and documentation wrap-up in
 - No credential, migration execution, deploy or live send is authorized by
   this record. Live sends stay owner-gated (D-045) and flag-gated (D-196).
 
-**Status of the phases:** design accepted only. No schema, code, migration or
-UI from this decision exists in the repository yet; the checklist lives in
-`TODO.md`.
+**Status of the phases:** implemented 2026-12-14. Phase 1 shipped the enum,
+`social_publish_jobs`, the frozen migration `0011_secret_komodo.sql`, the
+repository methods and the server actions; Phase 2 shipped the worker
+(`services/social-job-worker.ts`), the D-196 ledger dispatcher, the token-gated
+endpoint and the `scheduler:social-jobs` runner; Phase 3 shipped the schedule
+controls and the queue table; Phase 4 shipped the offline end-to-end and
+resilience suite (`src/server/social-jobs/e2e-offline.test.ts`, 7 tests) and
+the `DATA_MODEL.md` §14 record. The full Commerce suite passes with nothing
+sent: every test uses an injected dispatcher and the in-memory repository.
+
+Implementation notes that differ from the text above, all deliberate:
+
+- the schema lives in `commerce/src/db/schema/` (the repository's schema home);
+- failure codes reuse the existing set: `VALIDATION_ERROR` (with `issues`) and
+  `NOT_CANCELLABLE` instead of the earlier draft names;
+- `parent_job_id` is the child-job link described in §2.2;
+- limits are repeat `1..30`, interval `1..720` hours, 15-minute lease, and a
+  schedule at least one minute ahead;
+- Iran time is a fixed UTC+03:30 (no DST since 2022), so no date library was
+  added.
+
+Still unverified, and not claimed by this record: a live browser click-through
+of the Admin UI, and a real scheduled send. A real send also needs an APPROVED
+publication in the D-196 ledger; without one the job ends `FAILED` with
+`approved publication is not available`. No live send, credential, migration
+execution or deploy is authorized by this record.
