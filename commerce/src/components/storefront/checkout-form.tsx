@@ -19,6 +19,7 @@ import {
 import { MAX_LINE_QUANTITY, computeCheckoutTotals } from '@/lib/checkout-rules';
 import { fieldA11y } from '@/lib/field-a11y';
 import { formatCountFa, formatToman } from '@/lib/format';
+import { IRAN_PROVINCES, citiesOf } from '@/lib/iran-address';
 import {
   DEFAULT_SHIPPING_METHOD_ID,
   NO_ELIGIBLE_CARRIER_MESSAGE,
@@ -106,6 +107,13 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
 
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+  /**
+   * D-198 C1 — province and city are SEPARATE from the street line. The
+   * selectors make the address unambiguous, and the server composes the stored
+   * line from them (`province، city، street`).
+   */
+  const [province, setProvince] = useState('');
+  const [city, setCity] = useState('');
   const [address, setAddress] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [couponCode, setCouponCode] = useState('');
@@ -135,11 +143,13 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
    */
   const nameRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
+  const provinceRef = useRef<HTMLSelectElement>(null);
+  const cityRef = useRef<HTMLSelectElement>(null);
   const addressRef = useRef<HTMLTextAreaElement>(null);
   const postalRef = useRef<HTMLInputElement>(null);
 
   function focusFirstInvalid(next: CheckoutFieldErrors) {
-    const order = ['fullName', 'phoneNumber', 'address', 'postalCode'] as const;
+    const order = ['fullName', 'phoneNumber', 'province', 'city', 'address', 'postalCode'] as const;
     const field = order.find((name) => next[name] !== undefined);
     if (field === undefined) {
       return;
@@ -149,10 +159,15 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
     requestAnimationFrame(() => {
       if (field === 'fullName') nameRef.current?.focus();
       else if (field === 'phoneNumber') phoneRef.current?.focus();
+      else if (field === 'province') provinceRef.current?.focus();
+      else if (field === 'city') cityRef.current?.focus();
       else if (field === 'address') addressRef.current?.focus();
       else postalRef.current?.focus();
     });
   }
+
+  /** The cities of the chosen province, and nothing when none is chosen. */
+  const cityOptions = citiesOf(province);
 
   const totalQuantity = lines.reduce((total, line) => total + line.quantity, 0);
   const parcel = estimateParcel(shippingConfig.parcelPolicy, totalQuantity);
@@ -218,6 +233,8 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
     const validationErrors = checkoutCustomerErrors({
       fullName,
       phoneNumber,
+      province,
+      city,
       address,
       postalCode,
     });
@@ -236,7 +253,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
     const keyStorage = checkoutKeyStorage();
     const intent: CheckoutIntent = {
       lines: lines.map((line) => ({ variantId: line.variantId, quantity: line.quantity })),
-      customer: { fullName, phoneNumber, address, postalCode },
+      customer: { fullName, phoneNumber, province, city, address, postalCode },
       couponCode: couponCode.trim() === '' ? null : couponCode,
       shippingMethodId: selectedCarrierId,
     };
@@ -244,7 +261,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
     try {
       const outcome = await submitCheckout(
         {
-          customer: { fullName, phoneNumber, address, postalCode },
+          customer: { fullName, phoneNumber, province, city, address, postalCode },
           couponCode,
           shippingMethodId: selectedCarrierId,
           cartLines: lines,
@@ -290,6 +307,8 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
   // the message id, `aria-invalid` and `aria-describedby` cannot drift apart.
   const nameA11y = fieldA11y(errors.fullName, 'checkout-name-error');
   const phoneA11y = fieldA11y(errors.phoneNumber, 'checkout-phone-error');
+  const provinceA11y = fieldA11y(errors.province, 'checkout-province-error');
+  const cityA11y = fieldA11y(errors.city, 'checkout-city-error');
   const addressA11y = fieldA11y(errors.address, 'checkout-address-error');
   const postalA11y = fieldA11y(errors.postalCode, 'checkout-postal-error');
 
@@ -376,10 +395,65 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
           </CheckoutField>
 
           <CheckoutField
+            label="استان"
+            htmlFor="checkout-province"
+            required
+            hint="از فهرست استان‌های ایران انتخاب کنید"
+            error={errors.province}
+            errorId={provinceA11y.errorId}
+          >
+            <select
+              ref={provinceRef}
+              id="checkout-province"
+              className={sfField}
+              value={province}
+              {...provinceA11y.inputProps}
+              onChange={(event) => {
+                setProvince(event.target.value);
+                // A city belongs to one province, so the old choice is cleared.
+                setCity('');
+              }}
+            >
+              <option value="">استان را انتخاب کنید</option>
+              {IRAN_PROVINCES.map((entry) => (
+                <option key={entry.name} value={entry.name}>
+                  {entry.name}
+                </option>
+              ))}
+            </select>
+          </CheckoutField>
+
+          <CheckoutField
+            label="شهر"
+            htmlFor="checkout-city"
+            required
+            hint={province === '' ? 'ابتدا استان را انتخاب کنید' : 'شهرهای استان انتخاب‌شده'}
+            error={errors.city}
+            errorId={cityA11y.errorId}
+          >
+            <select
+              ref={cityRef}
+              id="checkout-city"
+              className={sfField}
+              value={city}
+              disabled={cityOptions.length === 0}
+              {...cityA11y.inputProps}
+              onChange={(event) => setCity(event.target.value)}
+            >
+              <option value="">شهر را انتخاب کنید</option>
+              {cityOptions.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </CheckoutField>
+
+          <CheckoutField
             label="نشانی"
             htmlFor="checkout-address"
             required
-            hint="استان، شهر، خیابان، پلاک و واحد"
+            hint="خیابان، کوچه، پلاک و واحد (بدون نام استان و شهر)"
             error={errors.address}
             errorId={addressA11y.errorId}
           >

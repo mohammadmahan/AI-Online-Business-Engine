@@ -52,7 +52,7 @@ function payload(overrides: Partial<ProductCreatePayload> = {}): ProductCreatePa
     season: 'پاییز و زمستان',
     status: 'PUBLISHED',
     variants: [
-      { sku: 'EDIT-BLK-FS', colorName: 'مشکی', colorHex: '#111111', size: 'FreeSize', stockQuantity: 5 },
+      { sku: 'EDIT-BLK-FS', colorName: 'مشکی', colorHex: '#111111', size: 'M', stockQuantity: 5 },
     ],
     images: [
       { ...FIRST, displayOrder: 0, isPrimary: true },
@@ -258,7 +258,7 @@ describe('updateProductImages — refusals', () => {
     const beta = await createProduct(
       repository,
       payload({ slug: 'shal-terme-other', title: 'شال دیگر', variants: [
-        { sku: 'OTHER-BLK-FS', colorName: 'مشکی', colorHex: '#111111', size: 'FreeSize', stockQuantity: 1 },
+        { sku: 'OTHER-BLK-FS', colorName: 'مشکی', colorHex: '#111111', size: 'M', stockQuantity: 1 },
       ] }),
       LOCAL_ENV,
     );

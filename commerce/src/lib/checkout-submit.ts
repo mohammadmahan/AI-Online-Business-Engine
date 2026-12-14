@@ -41,16 +41,25 @@ import { validateCheckoutCustomer } from '@/lib/validation';
  * makes every branch testable without a browser or a database.
  */
 
-/** The four fields the customer types; mirror of the form's own state. */
+/**
+ * What the customer chooses; mirror of the form's own state.
+ *
+ * D-198 C1 adds `province` and `city`. They are optional in the TYPE so the
+ * legacy callers (and their tests) keep working, and required in the FORM: the
+ * component always sends both, which is what makes the structured capture real
+ * for every new order.
+ */
 export interface CheckoutCustomerInput {
   fullName: string;
   phoneNumber: string;
   address: string;
   postalCode: string;
+  province?: string;
+  city?: string;
 }
 
 export type CheckoutFieldErrors = Partial<
-  Record<'fullName' | 'phoneNumber' | 'address' | 'postalCode', string>
+  Record<'fullName' | 'phoneNumber' | 'address' | 'postalCode' | 'province' | 'city', string>
 >;
 
 /** The shape both the pre-flight action and the draft's lines use. */
@@ -107,7 +116,9 @@ function fieldErrorsFrom(issues: Array<{ field: string; message: string }>): Che
       issue.field === 'fullName' ||
       issue.field === 'phoneNumber' ||
       issue.field === 'address' ||
-      issue.field === 'postalCode'
+      issue.field === 'postalCode' ||
+      issue.field === 'province' ||
+      issue.field === 'city'
     ) {
       errors[issue.field] = issue.message;
     }
@@ -127,6 +138,10 @@ export function checkoutCustomerErrors(
     phoneNumber: customer?.phoneNumber,
     address: customer?.address,
     postalCode: customer?.postalCode,
+    // Passing the keys through (even when `undefined`) keeps a legacy caller in
+    // its own mode: the server decides from the PRESENCE of the keys.
+    province: customer?.province,
+    city: customer?.city,
   });
   return validation.ok ? {} : fieldErrorsFrom(validation.issues);
 }
@@ -206,6 +221,8 @@ export async function submitCheckout(
         phoneNumber: input.customer.phoneNumber,
         address: input.customer.address,
         postalCode: input.customer.postalCode,
+        ...(input.customer.province === undefined ? {} : { province: input.customer.province }),
+        ...(input.customer.city === undefined ? {} : { city: input.customer.city }),
       },
       couponCode: normalizeCouponInput(input.couponCode),
       shippingMethodId: input.shippingMethodId,

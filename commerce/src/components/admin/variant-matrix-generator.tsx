@@ -7,12 +7,13 @@ import type { VariantPayload } from '@/contracts/catalog';
 import {
   DEFAULT_GARMENT_COLOR,
   GARMENT_COLOR_PRESETS,
+  garmentColorFor,
 } from '@/lib/color-palette';
+import { APPROVED_COLORS, SIZE_FAMILIES } from '@/lib/fashion-registry';
 import { formatCountFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { buildVariantMatrix, matrixOutOfDate } from '@/lib/variant-matrix';
 import { variantMatrixRequestSchema } from '@/lib/variant-matrix-schema';
-import { isHexColor } from '@/lib/validation';
 import { Badge, Field, buttonClass, inputClass } from '@/components/ui/primitives';
 
 /**
@@ -24,12 +25,12 @@ import { Badge, Field, buttonClass, inputClass } from '@/components/ui/primitive
  * proposes is a convenience, not a claim, and uniqueness is enforced again on
  * submit by `validateProduct` and by the database indexes.
  *
- * The size presets are the Iranian apparel range the roadmap's §1.3 examples use
- * (36…44, FreeSize); anything else can be typed in, because a boutique's size
- * range is its own.
+ * D-198 C5 — the palette and the sizes are the OWNER-APPROVED registries
+ * (D-031/D-032), not free text: a colour is chosen from the 25 approved terms
+ * and a size from the three approved families. The server refuses anything else
+ * (`validateVariant`), so offering a text box here would promise input the API
+ * rejects.
  */
-
-const SIZE_PRESETS = ['36', '38', '40', '42', '44', 'FreeSize'];
 
 // The palette is CATALOG DATA (garment colours), not design tokens, so it lives
 // in `@/lib/color-palette` — the one file the raw-hex lint rule exempts.
@@ -47,9 +48,7 @@ export function VariantMatrixGenerator({
 }) {
   const [colors, setColors] = useState<Array<{ name: string; hex: string }>>([]);
   const [sizes, setSizes] = useState<string[]>([]);
-  const [colorName, setColorName] = useState('');
-  const [colorHex, setColorHex] = useState(DEFAULT_GARMENT_COLOR.hex);
-  const [customSize, setCustomSize] = useState('');
+  const [colorName, setColorName] = useState(DEFAULT_GARMENT_COLOR.name);
   const [defaultStock, setDefaultStock] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -64,22 +63,20 @@ export function VariantMatrixGenerator({
     [colors.length, sizes.length, expectedRows],
   );
 
+  /** The chosen name's approved swatch; a name outside the registry has none. */
+  const chosenColor = garmentColorFor(colorName);
+
   function addColor() {
-    const name = colorName.trim();
-    if (name.length === 0) {
-      setNotice('نام رنگ را وارد کنید.');
+    const preset = garmentColorFor(colorName);
+    if (preset === null) {
+      setNotice('رنگ را از فهرست رنگ‌های تأییدشده انتخاب کنید.');
       return;
     }
-    if (!isHexColor(colorHex)) {
-      setNotice('کد رنگ باید در قالب #RRGGBB باشد.');
-      return;
-    }
-    if (colors.some((color) => color.name === name || color.hex.toUpperCase() === colorHex.toUpperCase())) {
+    if (colors.some((color) => color.name === preset.name)) {
       setNotice('این رنگ قبلاً به پالت اضافه شده است.');
       return;
     }
-    setColors([...colors, { name, hex: colorHex.toUpperCase() }]);
-    setColorName('');
+    setColors([...colors, { name: preset.name, hex: preset.hex.toUpperCase() }]);
     setNotice(null);
   }
 
@@ -92,18 +89,13 @@ export function VariantMatrixGenerator({
     setNotice(null);
   }
 
-  function addSize(size: string) {
-    const value = size.trim();
-    if (value.length === 0) {
+  function addSize(size: string, selected: boolean) {
+    if (!selected) {
+      setSizes([...sizes, size]);
+      setNotice(null);
       return;
     }
-    if (sizes.includes(value)) {
-      setNotice('این سایز قبلاً انتخاب شده است.');
-      return;
-    }
-    setSizes([...sizes, value]);
-    setCustomSize('');
-    setNotice(null);
+    setSizes(sizes.filter((value) => value !== size));
   }
 
   function generate() {
@@ -159,26 +151,36 @@ export function VariantMatrixGenerator({
           </div>
 
           <div className="mt-3 flex flex-wrap items-end gap-2">
-            <Field label="نام رنگ" htmlFor="color-name">
-              <input
+            <Field label="رنگ تأییدشده" htmlFor="color-name">
+              <select
                 id="color-name"
                 className={inputClass}
                 value={colorName}
                 onChange={(event) => setColorName(event.target.value)}
-                placeholder="مثال: زیتونی"
-              />
+              >
+                {APPROVED_COLORS.map((entry) => (
+                  <option key={entry.name} value={entry.name}>
+                    {entry.name} ({entry.code})
+                  </option>
+                ))}
+              </select>
             </Field>
-            <Field label="کد رنگ" htmlFor="color-hex">
-              <input
-                id="color-hex"
-                className={inputClass}
-                value={colorHex}
-                onChange={(event) => setColorHex(event.target.value.toUpperCase())}
-                dir="ltr"
-                placeholder={DEFAULT_GARMENT_COLOR.hex}
-              />
+            <Field label="کد رنگ" htmlFor="color-hex" hint="از پالت تأییدشده">
+              <span id="color-hex" className="cp-code inline-flex items-center gap-2 px-1 py-2">
+                <span
+                  aria-hidden="true"
+                  className="inline-block size-3 rounded-full border border-edge-strong"
+                  style={{ backgroundColor: chosenColor?.hex ?? 'transparent' }}
+                />
+                {chosenColor?.hex ?? '—'}
+              </span>
             </Field>
-            <button type="button" className={buttonClass.neutral} onClick={addColor}>
+            <button
+              type="button"
+              className={buttonClass.neutral}
+              onClick={addColor}
+              disabled={chosenColor === null || colors.some((color) => color.name === colorName)}
+            >
               <Plus aria-hidden="true" size={16} /> افزودن رنگ
             </button>
           </div>
@@ -209,42 +211,33 @@ export function VariantMatrixGenerator({
 
         <section className="rounded-[--radius-cp] border border-edge p-3">
           <h3 className="text-cp-label font-semibold text-ink">۲) محدودهٔ سایز</h3>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {SIZE_PRESETS.map((preset) => {
-              const selected = sizes.includes(preset);
-              return (
-                <button
-                  key={preset}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() =>
-                    setSizes(
-                      selected ? sizes.filter((size) => size !== preset) : [...sizes, preset],
-                    )
-                  }
-                  className={cn(
-                    buttonClass.neutral,
-                    selected && 'border-primary font-semibold',
-                  )}
-                >
-                  <span className="cp-code">{preset}</span>
-                </button>
-              );
-            })}
+          <div className="mt-2 grid gap-3">
+            {SIZE_FAMILIES.map((family) => (
+              <div key={family.key} className="grid gap-1">
+                <span className="text-cp-caption text-ink-muted">{family.label}</span>
+                <div className="flex flex-wrap gap-2">
+                  {family.sizes.map((preset) => {
+                    const selected = sizes.includes(preset);
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => addSize(preset, selected)}
+                        className={cn(buttonClass.neutral, selected && 'border-primary font-semibold')}
+                      >
+                        <span className="cp-code">{preset}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
-          <div className="mt-3 flex flex-wrap items-end gap-2">
-            <Field label="سایز دیگر" htmlFor="custom-size" hint="مثال: 46 یا فری‌سایز">
-              <input
-                id="custom-size"
-                className={inputClass}
-                value={customSize}
-                onChange={(event) => setCustomSize(event.target.value)}
-              />
-            </Field>
-            <button type="button" className={buttonClass.neutral} onClick={() => addSize(customSize)}>
-              <Plus aria-hidden="true" size={16} /> افزودن سایز
-            </button>
-          </div>
+          <p className="mt-2 text-cp-caption text-ink-muted">
+            فقط اندازه‌های تأییدشدهٔ فروشگاه ساخته می‌شوند؛ اندازهٔ تازه باید ابتدا به فهرست
+            تأییدشده اضافه شود.
+          </p>
 
           <div className="mt-3 flex flex-wrap items-end gap-2">
             <Field label="موجودی پیش‌فرض هر ترکیب" htmlFor="default-stock">

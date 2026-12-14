@@ -19,6 +19,9 @@ export interface CheckoutIntent {
     phoneNumber: string;
     address: string;
     postalCode: string;
+    /** D-198 C1 — part of the address, so a change rotates the key. */
+    province?: string | null;
+    city?: string | null;
   };
   couponCode: string | null;
   shippingMethodId: string;
@@ -58,6 +61,8 @@ export function checkoutIntentFingerprint(intent: CheckoutIntent): string {
       phoneNumber: intent.customer.phoneNumber.trim(),
       address: intent.customer.address.trim(),
       postalCode: intent.customer.postalCode.trim(),
+      province: intent.customer.province?.trim() ?? '',
+      city: intent.customer.city?.trim() ?? '',
     },
     couponCode: intent.couponCode?.trim().toUpperCase() ?? null,
     shippingMethodId: intent.shippingMethodId,

@@ -6,6 +6,7 @@ import type {
   PlaceOrderResult,
 } from '@/contracts/storefront';
 import { quantityProblem } from '@/lib/checkout-rules';
+import { composeShippingAddress } from '@/lib/iran-address';
 import { estimateParcel, quoteShipping, type ShippingConfig } from '@/lib/shipping';
 import {
   isUuid,
@@ -126,6 +127,10 @@ export async function placeCheckoutOrder(
     phoneNumber: draft.customer?.phoneNumber,
     address: draft.customer?.address,
     postalCode: draft.customer?.postalCode,
+    // D-198 C1 — the keys are forwarded as given: absent means a legacy
+    // free-text address, present (even empty) means structured and checked.
+    province: draft.customer?.province,
+    city: draft.customer?.city,
   });
   if (!customerValidation.ok) {
     const [first] = customerValidation.issues;
@@ -148,8 +153,16 @@ export async function placeCheckoutOrder(
       field: 'shippingMethodId',
     };
   }
-  const shippingQuote = quoteShipping(shippingConfig, shippingMethodId, {
+  // D-198 C1 — ONE stored line: `province، city، street`, or the street alone for
+  // a legacy submission. Coverage and persistence read the same value, so a
+  // carrier rule that names a province sees what is stored.
+  const shippingAddress = composeShippingAddress({
+    province: draft.customer.province,
+    city: draft.customer.city,
     address: draft.customer.address,
+  });
+  const shippingQuote = quoteShipping(shippingConfig, shippingMethodId, {
+    address: shippingAddress,
     parcel,
   });
   if (!shippingQuote.ok) {
@@ -187,7 +200,7 @@ export async function placeCheckoutOrder(
       },
       // The delivery address is the address the customer typed for this order;
       // the stored customer profile is never overwritten by it.
-      shippingAddress: draft.customer.address,
+      shippingAddress,
       shippingMethodId,
       shippingConfig,
       items: normalized.items,

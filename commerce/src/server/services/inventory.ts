@@ -4,7 +4,9 @@ import {
   validatePriceOverride,
   validateStockValue,
 } from '@/lib/validation';
-import type { CommerceRepository } from '../repository';
+import { buildPage, type Page, type PageRequest } from '@/lib/pagination';
+
+import type { CommerceRepository, InventoryRow } from '../repository';
 
 /**
  * D-172 §2.2 — inventory service (server half).
@@ -13,6 +15,18 @@ import type { CommerceRepository } from '../repository';
  * `@/lib/inventory-rules` because the browser renders them; this module owns
  * only the two WRITES, each validated before it reaches the database.
  */
+
+/** D-198 C6 — one page of the inventory grid, with its unsliced total. */
+export async function listInventoryPage(
+  repo: CommerceRepository,
+  request: PageRequest,
+): Promise<Page<InventoryRow>> {
+  const [rows, total] = await Promise.all([
+    repo.listInventory({ limit: request.pageSize, offset: request.offset }),
+    repo.countInventory(),
+  ]);
+  return buildPage(rows, total, request);
+}
 
 export type InventoryMutationResult =
   | { ok: true; variantId: string }

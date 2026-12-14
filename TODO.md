@@ -13,12 +13,14 @@ Living task list for the AI-First Online Business Engine.
 > finding are retained as history. The latest isolated evidence is in
 > `docs/audits/remediation-2026-11-11.md`.
 >
-> **Active track (2026-12-14): D-198 Phase 2 — Operational Reliability.**
-> Phase 1 (order & checkout integrity) and Phase 2 (deployable worker, social
-> retry/dead-letter, media variants) are implemented; the D-198 roadmap is
-> recorded in `DECISIONS.md`, and the four milestones plus the Phase 1/2 evidence
-> are at the end of this file. Everything stays local and headless: no
-> credential, no live payment or SMS call, no production migration.
+> **Active track (2026-12-14): D-198 Phase 3 — UX, Data Structuring & Admin
+> Management.** Phase 1 (order & checkout integrity), Phase 2 (deployable worker,
+> social retry/dead-letter, media variants) and Phase 3 (structured address,
+> approved fashion vocabulary, admin analytics, server-side pagination) are
+> implemented; the D-198 roadmap is recorded in `DECISIONS.md`, and the four
+> milestones plus the Phase 1/2/3 evidence are at the end of this file.
+> Everything stays local and headless: no credential, no live payment or SMS
+> call, no production migration.
 
 - Conventions: `[ ]` open, `[x]` done. Completed items stay until the
   phase closes.
@@ -6860,7 +6862,12 @@ credential, a live payment/SMS call, a production migration or a deploy
       A7 (media variants) are implemented; failure alerting,
       payment-verification checks and the stock/restock ledger stay open.
 - [ ] **Milestone 3 — Admin UX**: sales analytics, job/log view, paginated
-      lists and gallery thumbnails in the merchant panel.
+      lists and gallery thumbnails in the merchant panel. **Partially DONE,
+      2026-12-14** — A9 (revenue/status/low-stock/top-seller overview), C6
+      (server-side pagination for orders, products and inventory), C1
+      (structured province/city address) and C5 (approved size/colour
+      enforcement) are implemented; the job/log view and the gallery-thumbnail
+      display stay open. The columns named by C1/C5/C6 needed no migration.
 - [ ] **Milestone 4 — Channel Expansion**: Bale and Eitaa channels,
       transactional email, then account/OTP checkout as separate owner-approved
       steps.
@@ -6934,3 +6941,37 @@ credential, a live payment/SMS call, a production migration or a deploy
 - [ ] **Unverified:** the 0013 migration was not applied to a database, the
       worker container was not built or started, and the admin queue buttons and
       thumbnail rendering were not opened in a browser.
+
+**Phase 3 deliverables — implemented, 2026-12-14**
+
+- [x] C1 — structured address. `commerce/src/lib/iran-address.ts` (31 provinces,
+      curated cities, `composeShippingAddress`); optional `province`/`city` in
+      `contracts/storefront.ts` (either key = both required and validated); the
+      checkout form uses province/city selects; the idempotency fingerprint
+      includes them; the stored `shipping_address` is composed
+      `province، city، street`, so no schema change. Postal code is
+      `/^[1-9]\d{9}$/` after Persian-digit normalisation.
+- [x] C5 — approved fashion vocabulary. `commerce/src/lib/fashion-registry.ts`
+      (25 D-031 colours + D-032 codes, three size families, case folding);
+      enforced in `validateVariant` and in the matrix Zod contract (request and
+      rows); existing rows are never re-validated. The admin matrix generator
+      selects colours and sizes only from the registries, and
+      `lib/color-palette.ts` derives its names from the registry.
+- [x] A9 — admin analytics. `lib/analytics-rules.ts` + `server/services/analytics.ts`:
+      revenue split ONLINE/COD over `PAID|PROCESSING|SHIPPED|DELIVERED`, total
+      revenue, order count per lifecycle state, low-stock alerts on the
+      inventory grid's own threshold, and the top five movers (SQL aggregate
+      `listTopSellingProducts`). Rendered on `/admin`.
+- [x] C6 — server-side pagination. `lib/pagination.ts` (digit-only parsing,
+      10/20/50 allow-list, clamping, `pageHref`); repository windows
+      (`limit`/`offset`) + `countProducts`/`countInventory`/`countOrders`;
+      `listProductsPage`/`listOrdersPage`/`listInventoryPage`;
+      `components/ui/pagination.tsx`; wired into `/admin`, `/admin/orders` and
+      `/admin/inventory`.
+- [x] Tests (38 new): `lib/iran-address.test.ts` (9), `lib/fashion-registry.test.ts`
+      (6), `lib/pagination.test.ts` (9), `lib/analytics-rules.test.ts` (7),
+      `server/services/admin-analytics.test.ts` (7). Full suite 879 pass, 0 fail;
+      `tsc --noEmit` exit 0; `npm run lint` clean; no migration was added, so
+      `drizzle-kit check` is unchanged and consistent.
+- [ ] **Unverified:** no browser review of the new admin cards, pager, checkout
+      selects or the matrix generator; no live-database run for this phase.

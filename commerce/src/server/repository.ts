@@ -14,7 +14,7 @@ import type { CommerceDb } from '@/db';
 import { sortSizes } from '@/lib/catalog-filters';
 import { computeCheckoutTotals, evaluateCoupon } from '@/lib/checkout-rules';
 import { stockLevelFor } from '@/lib/inventory-rules';
-import { RESTOCKING_STATUSES, normalizeOrderNumber } from '@/lib/order-rules';
+import { RESTOCKING_STATUSES, REVENUE_STATUSES, normalizeOrderNumber } from '@/lib/order-rules';
 import type {
   SocialChannel,
   SocialPostDraft,
@@ -156,6 +156,8 @@ export interface OrderListItem {
   customerName: string;
   customerPhone: string;
   status: OrderStatus;
+  /** D-198 A9 — the payment route, so revenue can be split without a detail read. */
+  paymentMethod: OrderPaymentMethod;
   totalAmount: number;
   discountAmount: number;
   shippingAmount: number;
@@ -165,6 +167,25 @@ export interface OrderListItem {
   trackingCode: string | null;
   itemCount: number;
   createdAt: Date;
+}
+
+/** D-198 A9 — one row of the "top movers" table. */
+export interface TopSellingProduct {
+  /** `null` on a legacy line whose variant row no longer exists. */
+  productId: string | null;
+  productTitle: string;
+  quantity: number;
+}
+
+/**
+ * D-198 C6 — the slice an admin table asks for.
+ *
+ * Both keys are optional so every caller written before pagination keeps its
+ * existing "read the whole table" behaviour through the same method.
+ */
+export interface ListWindow {
+  limit?: number;
+  offset?: number;
 }
 
 export interface OrderItemView {
@@ -921,11 +942,17 @@ export interface CommerceRepository {
     input: ProductImagesWriteInput,
   ): Promise<ProductImagesWriteResult>;
 
-  listProducts(): Promise<ProductListItem[]>;
-  listInventory(): Promise<InventoryRow[]>;
+  /** D-198 C6 — `window` is optional; omitted means the whole table. */
+  listProducts(window?: ListWindow): Promise<ProductListItem[]>;
+  listInventory(window?: ListWindow): Promise<InventoryRow[]>;
+  countProducts(): Promise<number>;
+  countInventory(): Promise<number>;
+  countOrders(): Promise<number>;
+  /** D-198 A9 — quantities sold, from the revenue-bearing orders only. */
+  listTopSellingProducts(limit: number): Promise<TopSellingProduct[]>;
   updateVariantStock(variantId: string, stockQuantity: number): Promise<boolean>;
   updateVariantPrice(variantId: string, priceOverride: number | null): Promise<boolean>;
-  listOrders(): Promise<OrderListItem[]>;
+  listOrders(window?: ListWindow): Promise<OrderListItem[]>;
   getOrderDetail(orderId: string): Promise<OrderDetail | null>;
 
   /**
@@ -1973,7 +2000,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
       });
     },
 
-    async listProducts() {
+    async listProducts(window: ListWindow = {}) {
       /**
        * Counts arrive as `count(distinct …)` over LEFT JOINs, not as correlated
        * subqueries written in raw `sql`.
@@ -1986,7 +2013,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
        * images while the rows sat in the table. `distinct` is what keeps the two
        * one-to-many joins from multiplying each other's rows.
        */
-      const rows = await db
+      const query = db
         .select({
           id: products.id,
           title: products.title,
@@ -2002,6 +2029,11 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         .leftJoin(productImages, eq(productImages.productId, products.id))
         .groupBy(products.id)
         .orderBy(desc(products.createdAt));
+      // D-198 C6 — a page, not a dump. `undefined` keeps the old full read.
+      const rows =
+        window.limit === undefined
+          ? await query
+          : await query.limit(window.limit).offset(window.offset ?? 0);
       return rows.map((row) => ({
         ...row,
         variantCount: Number(row.variantCount),
@@ -2009,7 +2041,45 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
       }));
     },
 
-    async listInventory() {
+    async countProducts() {
+      const [row] = await db.select({ count: sql<number>`count(*)` }).from(products);
+      return Number(row?.count ?? 0);
+    },
+
+    async countInventory() {
+      const [row] = await db.select({ count: sql<number>`count(*)` }).from(productVariants);
+      return Number(row?.count ?? 0);
+    },
+
+    async countOrders() {
+      const [row] = await db.select({ count: sql<number>`count(*)` }).from(orders);
+      return Number(row?.count ?? 0);
+    },
+
+    async listTopSellingProducts(limit) {
+      const quantity = sql<number>`sum(${orderItems.quantity})`;
+      const rows = await db
+        .select({
+          productId: productVariants.productId,
+          productTitle: products.title,
+          quantity,
+        })
+        .from(orderItems)
+        .innerJoin(orders, eq(orderItems.orderId, orders.id))
+        .innerJoin(productVariants, eq(orderItems.variantId, productVariants.id))
+        .innerJoin(products, eq(productVariants.productId, products.id))
+        .where(inArray(orders.status, REVENUE_STATUSES))
+        .groupBy(productVariants.productId, products.title)
+        .orderBy(desc(quantity), asc(products.title))
+        .limit(limit);
+      return rows.map((row) => ({
+        productId: row.productId,
+        productTitle: row.productTitle,
+        quantity: Number(row.quantity),
+      }));
+    },
+
+    async listInventory(window: ListWindow = {}) {
       const rows = await db
         .select({
           variantId: productVariants.id,
@@ -2027,7 +2097,9 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         })
         .from(productVariants)
         .innerJoin(products, eq(productVariants.productId, products.id))
-        .orderBy(products.title, productVariants.size);
+        .orderBy(products.title, productVariants.size)
+        .limit(window.limit ?? -1)
+        .offset(window.offset ?? 0);
       return rows;
     },
 
@@ -2049,7 +2121,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
       return rows.length === 1;
     },
 
-    async listOrders() {
+    async listOrders(window: ListWindow = {}) {
       // Same measured trap as `listProducts`: a raw `sql` subquery rendered
       // `where "order_id" = "id"` with BOTH names bound to `order_items`, so
       // every order reported a line count of 0 (vacuously, because the join
@@ -2062,6 +2134,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
           customerName: customers.fullName,
           customerPhone: customers.phoneNumber,
           status: orders.status,
+          paymentMethod: orders.paymentMethod,
           totalAmount: orders.totalAmount,
           discountAmount: orders.discountAmount,
           shippingAmount: orders.shippingAmount,
@@ -2075,7 +2148,10 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         .innerJoin(customers, eq(orders.customerId, customers.id))
         .leftJoin(orderItems, eq(orderItems.orderId, orders.id))
         .groupBy(orders.id, customers.id)
-        .orderBy(desc(orders.createdAt));
+        .orderBy(desc(orders.createdAt))
+        // D-198 C6 — `-1` means "no LIMIT" in PostgreSQL, which is the old read.
+        .limit(window.limit ?? -1)
+        .offset(window.offset ?? 0);
       return rows.map((row) => ({ ...row, itemCount: Number(row.itemCount) }));
     },
 

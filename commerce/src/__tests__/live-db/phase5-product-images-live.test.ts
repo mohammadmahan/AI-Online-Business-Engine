@@ -133,7 +133,7 @@ describe('D-172 §2.1 — live PostgreSQL gallery edit (disposable harness)', { 
       season: 'پاییز و زمستان',
       status: 'PUBLISHED',
       variants: [
-        { sku, colorName: 'مشکی', colorHex: '#111111', size: 'FreeSize', stockQuantity: 7 },
+        { sku, colorName: 'مشکی', colorHex: '#111111', size: 'M', stockQuantity: 7 },
       ],
       images: images.map((image, index) => ({
         ...image,

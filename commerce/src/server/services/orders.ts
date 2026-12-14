@@ -1,5 +1,6 @@
 import type { OrderStatus } from '@/db/schema';
 import { ORDER_SHIPPED_KIND, SMS_CHANNEL } from '@/lib/notification-rules';
+import { buildPage, type Page, type PageRequest } from '@/lib/pagination';
 import {
   ABANDONED_ORDER_TIMEOUT_MINUTES,
   TRACKING_ALLOWED_STATUSES,
@@ -10,6 +11,7 @@ import { issuesToMessage, validateTrackingCode } from '@/lib/validation';
 import type {
   CommerceRepository,
   OrderDetail,
+  OrderListItem,
   OrderNotificationIntent,
   OrderStatusHistoryEntry,
   OrderTransitionTrigger,
@@ -45,6 +47,23 @@ export type OrderMutationResult =
 
 export async function listOrders(repo: CommerceRepository) {
   return repo.listOrders();
+}
+
+/**
+ * D-198 C6 — one page of the orders table.
+ *
+ * The full list stays available for the analytics run (revenue and status
+ * counts need every order), while the table itself reads only its page.
+ */
+export async function listOrdersPage(
+  repo: CommerceRepository,
+  request: PageRequest,
+): Promise<Page<OrderListItem>> {
+  const [rows, total] = await Promise.all([
+    repo.listOrders({ limit: request.pageSize, offset: request.offset }),
+    repo.countOrders(),
+  ]);
+  return buildPage(rows, total, request);
 }
 
 /**

@@ -2,6 +2,12 @@ import { z } from 'zod';
 
 import type { VariantMatrixPayload } from '@/contracts/catalog';
 
+import {
+  APPROVED_COLOR_MESSAGE,
+  APPROVED_SIZE_MESSAGE,
+  isApprovedColorName,
+  isApprovedSize,
+} from './fashion-registry';
 import { MAX_MONEY_TOMAN } from './validation';
 
 /**
@@ -43,11 +49,17 @@ const HEX_MESSAGE = 'کد رنگ باید در قالب #RRGGBB باشد.';
 
 /** One colour in the palette: display name + swatch. */
 export const garmentColorSchema = z.object({
+  /**
+   * D-198 C5 — the name must be one of the owner-approved colours (D-031).
+   * A free-text colour is refused at the boundary, so two products cannot
+   * disagree about the same colour while the filters read one vocabulary.
+   */
   name: z
     .string()
     .trim()
     .min(1, 'نام رنگ الزامی است.')
-    .max(120, 'نام رنگ بیش از ۱۲۰ نویسه است.'),
+    .max(120, 'نام رنگ بیش از ۱۲۰ نویسه است.')
+    .refine(isApprovedColorName, APPROVED_COLOR_MESSAGE),
   hex: z
     .string()
     .trim()
@@ -77,7 +89,8 @@ export const variantMatrixRequestSchema = z
           .string()
           .trim()
           .min(1, 'اندازه (سایز) الزامی است.')
-          .max(64, 'اندازه بیش از ۶۴ نویسه است.'),
+          .max(64, 'اندازه بیش از ۶۴ نویسه است.')
+          .refine(isApprovedSize, APPROVED_SIZE_MESSAGE),
       )
       .min(1, 'حداقل یک سایز انتخاب کنید.'),
     defaultStock: z
@@ -133,6 +146,9 @@ export type MatrixContractParity = VariantMatrixRequest extends VariantMatrixPay
   : never;
 export const MATRIX_CONTRACT_PARITY: MatrixContractParity = true;
 
+/** The selector data the admin form renders, straight from the registry. */
+export { APPROVED_COLORS, SIZE_FAMILIES } from './fashion-registry';
+
 /**
  * One generated cell, validated against the columns it will be written to.
  * `stockQuantity`, `priceOverride` and `isActive` are optional because the DB
@@ -147,13 +163,16 @@ export const variantRowSchema = z.object({
     .string()
     .trim()
     .min(1, 'نام رنگ الزامی است.')
-    .max(120, 'نام رنگ بیش از ۱۲۰ نویسه است.'),
+    .max(120, 'نام رنگ بیش از ۱۲۰ نویسه است.')
+    // D-198 C5 — approved vocabulary only; see `fashion-registry.ts`.
+    .refine(isApprovedColorName, APPROVED_COLOR_MESSAGE),
   colorHex: z.string().trim().regex(MATRIX_HEX_RE, HEX_MESSAGE),
   size: z
     .string()
     .trim()
     .min(1, 'اندازه (سایز) الزامی است.')
-    .max(64, 'اندازه بیش از ۶۴ نویسه است.'),
+    .max(64, 'اندازه بیش از ۶۴ نویسه است.')
+    .refine(isApprovedSize, APPROVED_SIZE_MESSAGE),
   stockQuantity: z.number().int('موجودی باید عدد صحیح باشد.').min(0, 'موجودی نمی‌تواند منفی باشد.').max(MATRIX_MAX_STOCK).optional(),
   priceOverride: z
     .number()

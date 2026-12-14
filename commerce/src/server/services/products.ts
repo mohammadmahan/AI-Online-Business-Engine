@@ -5,6 +5,7 @@ import type {
   ProductUpdatePayload,
 } from '@/contracts/catalog';
 import { normalizeMetaDescription } from '@/lib/copy-text';
+import { buildPage, type Page, type PageRequest } from '@/lib/pagination';
 import { normalizeImageSelection } from '@/lib/product-images';
 import { toDescriptionHtml } from '@/lib/variant-matrix';
 import {
@@ -362,4 +363,21 @@ export async function updateProduct(
 
 export async function listProducts(repo: CommerceRepository): Promise<ProductListItem[]> {
   return repo.listProducts();
+}
+
+/**
+ * D-198 C6 — one page of the products table.
+ *
+ * The rows and the count are read together, so the pager's "page 2 of 3" and
+ * the rows it shows come from the same moment in time.
+ */
+export async function listProductsPage(
+  repo: CommerceRepository,
+  request: PageRequest,
+): Promise<Page<ProductListItem>> {
+  const [rows, total] = await Promise.all([
+    repo.listProducts({ limit: request.pageSize, offset: request.offset }),
+    repo.countProducts(),
+  ]);
+  return buildPage(rows, total, request);
 }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { APPROVED_COLORS, APPROVED_SIZES } from '@/lib/fashion-registry';
 import { buildVariantMatrix } from '@/lib/variant-matrix';
 import {
   MATRIX_MAX_ROWS,
@@ -72,9 +73,11 @@ describe('variant matrix schema (§2.1)', () => {
   });
 
   it('refuses a matrix above the row ceiling and accepts one exactly at it', () => {
+    // D-198 C5 — the palette and sizes must be approved vocabulary now, so the
+    // ceiling test draws from the registry rather than inventing labels.
     const colors = (count: number) =>
-      Array.from({ length: count }, (_, index) => ({ name: `رنگ ${index}`, hex: '#111111' }));
-    const sizes = (count: number) => Array.from({ length: count }, (_, index) => `${index}`);
+      APPROVED_COLORS.slice(0, count).map((color) => ({ name: color.name, hex: '#111111' }));
+    const sizes = (count: number) => APPROVED_SIZES.slice(0, count);
 
     const over = variantMatrixRequestSchema.safeParse({
       ...valid,

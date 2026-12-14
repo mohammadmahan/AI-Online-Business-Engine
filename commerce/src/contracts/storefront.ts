@@ -149,8 +149,16 @@ export interface CheckoutDraft {
   customer: {
     fullName: string;
     phoneNumber: string;
+    /** D-198 C1 — the street line only; province and city are separate. */
     address: string;
     postalCode: string;
+    /**
+     * D-198 C1 — the structured address. Optional so a caller written before
+     * the selectors existed still works; when present, both are validated
+     * against the province/city registry and composed into the stored address.
+     */
+    province?: string;
+    city?: string;
   };
   /** Optional coupon code; eligibility is re-checked against the SSOT. */
   couponCode: string | null;

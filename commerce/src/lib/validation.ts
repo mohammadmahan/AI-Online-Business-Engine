@@ -6,6 +6,13 @@ import type {
 } from '@/contracts/catalog';
 import type { CouponCreatePayload } from '@/contracts/promotions';
 import { MAX_META_DESCRIPTION_CHARS, sanitizeCopyText } from '@/lib/copy-text';
+import {
+  APPROVED_COLOR_MESSAGE,
+  APPROVED_SIZE_MESSAGE,
+  isApprovedColorName,
+  isApprovedSize,
+} from '@/lib/fashion-registry';
+import { CITY_MESSAGE, PROVINCE_MESSAGE, isApprovedCity, isApprovedProvince } from '@/lib/iran-address';
 import { PRODUCT_STATUSES, isProductStatus } from '@/lib/product-status';
 
 /**
@@ -120,12 +127,18 @@ export function validateVariant(variant: VariantPayload, index: number): Validat
   }
   if (!isNonEmptyString(variant.colorName)) {
     issues.push(issue(`${at}.colorName`, 'نام رنگ الزامی است.'));
+  } else if (!isApprovedColorName(variant.colorName)) {
+    // D-198 C5 — the owner-approved vocabulary (D-031), not free text. A row
+    // stored before this rule is never re-checked: an edit does not resubmit it.
+    issues.push(issue(`${at}.colorName`, APPROVED_COLOR_MESSAGE));
   }
   if (!isHexColor(variant.colorHex)) {
     issues.push(issue(`${at}.colorHex`, 'کد رنگ باید در قالب #RRGGBB باشد.'));
   }
   if (!isNonEmptyString(variant.size)) {
     issues.push(issue(`${at}.size`, 'اندازه (سایز) الزامی است.'));
+  } else if (!isApprovedSize(variant.size)) {
+    issues.push(issue(`${at}.size`, APPROVED_SIZE_MESSAGE));
   }
   if (variant.stockQuantity !== undefined && !isStock(variant.stockQuantity)) {
     issues.push(issue(`${at}.stockQuantity`, 'موجودی باید عدد صحیح و نامنفی باشد.'));
@@ -439,7 +452,12 @@ export function normalizeDigits(value: string): string {
 }
 
 const MOBILE_RE = /^09\d{9}$/;
-const POSTAL_RE = /^\d{10}$/;
+/**
+ * D-198 C1 — an Iranian postal code is ten digits and its first digit is never
+ * zero (the 10-digit code is a route code, and every real code starts 1–9).
+ * `0000000000` and `0123456789` are therefore refused instead of stored.
+ */
+const POSTAL_RE = /^[1-9]\d{9}$/;
 
 /** Iranian mobile number (`09xxxxxxxxx`) after digit and separator normalisation. */
 export function normalizePhoneNumber(value: string): string {
@@ -470,9 +488,37 @@ export function validatePostalCode(value: unknown): Validation {
     return { ok: false, issues: [issue('postalCode', 'کد پستی الزامی است.')] };
   }
   if (!POSTAL_RE.test(normalizePostalCode(value))) {
-    return { ok: false, issues: [issue('postalCode', 'کد پستی باید ۱۰ رقم باشد.')] };
+    return {
+      ok: false,
+      issues: [issue('postalCode', 'کد پستی باید ۱۰ رقم باشد و رقم اول آن صفر نباشد.')],
+    };
   }
   return { ok: true };
+}
+
+/**
+ * D-198 C1 — the province half of the structured address.
+ *
+ * The value must be one of the 31 provinces in `@/lib/iran-address`; a typo or a
+ * neighbourhood name is not a province, and it is refused rather than stored.
+ */
+export function validateProvince(value: unknown): Validation {
+  return isApprovedProvince(value)
+    ? { ok: true }
+    : { ok: false, issues: [issue('province', PROVINCE_MESSAGE)] };
+}
+
+/**
+ * The city half. A missing or unknown province already reports itself, so this
+ * check is skipped in that case instead of blaming the city too.
+ */
+export function validateCity(province: unknown, city: unknown): Validation {
+  if (!isApprovedProvince(province)) {
+    return { ok: true };
+  }
+  return isApprovedCity(province, city)
+    ? { ok: true }
+    : { ok: false, issues: [issue('city', CITY_MESSAGE)] };
 }
 
 function lengthIssue(field: string, label: string, value: unknown, min: number, max: number): ValidationIssue[] {
@@ -508,6 +554,15 @@ export function validateCheckoutCustomer(input: {
   phoneNumber: unknown;
   address: unknown;
   postalCode: unknown;
+  /**
+   * D-198 C1 — the structured address. When EITHER key is present the
+   * submission is in structured mode and both are required; when neither key is
+   * present the legacy free-text address is accepted unchanged, so a caller
+   * written before the selectors existed (and every stored order) keeps working.
+   * A key present with an empty value is NOT legacy — it is a refused answer.
+   */
+  province?: unknown;
+  city?: unknown;
 }): Validation {
   const results = [
     validateCustomerName(input.fullName),
@@ -515,6 +570,9 @@ export function validateCheckoutCustomer(input: {
     validateAddress(input.address),
     validatePostalCode(input.postalCode),
   ];
+  if (input.province !== undefined || input.city !== undefined) {
+    results.push(validateProvince(input.province), validateCity(input.province, input.city));
+  }
   return fromIssues(results.flatMap((result) => (result.ok ? [] : result.issues)));
 }
 

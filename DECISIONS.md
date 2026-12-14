@@ -8631,3 +8631,92 @@ the current step.
 **Not verified by this record:** the new migration was not applied to any
 database, the worker container was not built or started, and the admin queue
 buttons and thumbnail fallback were not opened in a browser.
+
+### 8. Phase 3 — UX, Data Structuring & Admin Management (C1, C5, A9, C6) — implemented 2026-12-14
+
+**Amendment to the status above:** Phase 3 is implemented, locally and
+headlessly. No credential, live payment/SMS/carrier call, production migration
+or deploy is implied (D-045/D-139). No schema change was needed: every new
+column-free rule lives in a pure module, so the migration chain stays at 0013.
+
+**C1 — structured address, without a migration.** `lib/iran-address.ts` holds the
+31 provinces with a curated city list each, plus `composeShippingAddress`. The
+checkout contract (`contracts/storefront.ts`) gains OPTIONAL `province`/`city`:
+sending either key switches the submission to structured mode, where BOTH are
+required and checked against the registry — a city must belong to the chosen
+province. Sending neither keeps the old free-text path valid, which is why the
+legacy callers and the ~40 existing fixtures still pass. The stored address
+remains the single `shipping_address` string, composed as
+`province، city، street`, so `orders` keeps its columns and every historical
+order stays readable. The postal rule is tightened to `/^[1-9]\d{9}$/` (ten
+digits, no leading zero) after Persian-digit normalisation and separator
+stripping. The idempotency fingerprint includes province/city, so two drafts
+that differ only in the province can never collapse into one order. The checkout
+form switches the free-text province/city guesswork for two selects (cities
+follow the province), keeps the same focus order and error wiring, and keeps the
+street line free text.
+
+**C5 — the approved fashion vocabulary.** `lib/fashion-registry.ts` is the
+executable form of D-031/D-032: 25 approved colour names with their D-032 codes,
+three size families (Alpha, numeric, pants) with their codes, and the
+case-folding helpers (`canonicalSize('m') → 'M'`, `L → LG`, `XL → XG`). Both
+write boundaries consult it: `validateVariant` (the canonical product payload)
+and the matrix contract (`variant-matrix-schema.ts` refines every colour name and
+size, request and row). An unapproved size or colour is refused with a
+field-level message (`variants.0.size`, `variants.0.colorName`). Backwards
+compatibility is deliberate: an EXISTING variant row is never re-validated
+because a product edit does not resubmit the matrix, so an old `FreeSize` row
+remains sellable and editable in its other fields. The admin matrix generator no
+longer offers free text — the colour row is a select over the 25 names (with the
+one swatch per name, now derived in `lib/color-palette.ts` from the registry so
+the panel and the server cannot drift) and the sizes are the family buttons only.
+`FreeSize` was removed from test fixtures in favour of approved sizes.
+
+**A9 — the overview dashboard.** `lib/order-rules.ts` exports
+`REVENUE_STATUSES` (`PAID`, `PROCESSING`, `SHIPPED`, `DELIVERED`) and
+`lib/analytics-rules.ts` turns raw reads into the overview: revenue split by
+`ONLINE` vs `CASH_ON_DELIVERY` (a COD order counts when it has been paid through
+delivery, not while it is `PENDING`), total revenue, revenue order count, an
+order count per lifecycle state (every state present, zeros included), the
+low-stock alert using the inventory grid's own `LOW_STOCK_THRESHOLD`/`isLowStock`
+so the two screens can never disagree (with an `out` count), and the top five
+moving products. The repository aggregates top sellers in SQL
+(`listTopSellingProducts`, quantity summed over revenue-bearing orders only);
+the analytics read itself is deliberately NOT paginated because an aggregate over
+one page would be a wrong number. `/admin` renders the cards, the status table,
+the low-stock list and the top sellers above the product table.
+
+**C6 — server-side pagination.** `lib/pagination.ts` owns the rule:
+`parsePageRequest` accepts digits only (`1e9` is not a page), falls back to page
+1 and to the default size 20, and accepts a page size only from the allow-list
+10/20/50, so a URL cannot ask for the whole table; `buildPage` reports
+`total/page/pageCount/from/to/hasPrevious/hasNext` and clamps a page past the end
+for the navigation; `pageHref` rebuilds a link keeping every other query value
+and dropping only `page`. The repository list methods gained an optional
+`{limit, offset}` window (omitted = the old full read, so existing callers are
+untouched) plus `countProducts`/`countInventory`/`countOrders`; Postgres applies
+`.limit()`/`.offset()`, the memory double slices the same way. Services
+`listProductsPage`, `listOrdersPage` and `listInventoryPage` combine a window with
+its count, and `components/ui/pagination.tsx` renders the server-side pager
+(«قبلی/بعدی», page numbers, range text). The three admin tables
+(`/admin` products, `/admin/orders`, `/admin/inventory`) read one page at a time.
+
+**Evidence.** Offline suite 879 tests, 879 pass, 0 fail (841 before this phase);
+`tsc --noEmit` exit 0; `npm run lint` (eslint .) clean; no migration added, so
+`drizzle-kit check` is unchanged and still consistent. New tests, 38:
+`lib/iran-address.test.ts` (9 — registry shape, province/city membership, postal
+formats in Latin and Persian digits, structured vs legacy customer, field errors,
+address composition), `lib/fashion-registry.test.ts` (6 — 25 colours, three
+families, codes, case folding, refusals at both `validateProduct` and the matrix
+contract), `lib/pagination.test.ts` (9 — defaults, digit-only parsing, allow-list,
+empty/exact/last/out-of-range pages, link building), `lib/analytics-rules.test.ts`
+(7 — split, excluded statuses, empty shop, zero-value order, low-stock ranking and
+cap, top-five cap) and `server/services/admin-analytics.test.ts` (7 — the real
+reads: revenue split, top sellers from revenue orders only, low stock, empty shop,
+orders/products/inventory pagination and a page past the end).
+
+**Not verified by this record:** no admin page, checkout step or matrix generator
+screen was opened in a browser, so the layout of the new cards, the pager and the
+selects is type-checked and data-tested but not visually reviewed. Nothing was
+run against a live database, and no migration, deploy or live provider call is
+implied.

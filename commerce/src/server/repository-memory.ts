@@ -16,7 +16,7 @@ import {
   orderReference,
 } from '@/lib/notification-rules';
 import { stockLevelFor } from '@/lib/inventory-rules';
-import { RESTOCKING_STATUSES, normalizeOrderNumber } from '@/lib/order-rules';
+import { RESTOCKING_STATUSES, REVENUE_STATUSES, normalizeOrderNumber } from '@/lib/order-rules';
 import type { SocialPostRecord, SocialPostStatus } from '@/lib/social-copy';
 import type {
   SocialJobFinish,
@@ -75,6 +75,23 @@ import {
  * never disagree with the real read path about a card's price, stock level or
  * image order.
  */
+/**
+ * D-198 C6 — the same slice the SQL `LIMIT`/`OFFSET` produces.
+ *
+ * `undefined` keeps the historical "read the whole table" behaviour; the double
+ * must not invent a default page size the database does not have.
+ */
+function sliceWindow<T>(
+  rows: readonly T[],
+  window: { limit?: number; offset?: number },
+): T[] {
+  const offset = Math.max(0, window.offset ?? 0);
+  if (window.limit === undefined) {
+    return rows.slice(offset);
+  }
+  return rows.slice(offset, offset + Math.max(0, window.limit));
+}
+
 export interface MemoryCategorySeed {
   id: string;
   name: string;
@@ -960,21 +977,68 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       };
     },
 
-    async listProducts(): Promise<ProductListItem[]> {
-      return productsTable.map((product) => ({
-        id: product.id,
-        title: product.title,
-        slug: product.slug,
-        status: product.status,
-        basePrice: product.basePrice,
-        discountPrice: product.discountPrice,
-        variantCount: variantsTable.filter((row) => row.productId === product.id).length,
-        imageCount: imagesTable.filter((row) => row.productId === product.id).length,
-      }));
+    async listProducts(window = {}): Promise<ProductListItem[]> {
+      return sliceWindow(
+        productsTable.map((product) => ({
+          id: product.id,
+          title: product.title,
+          slug: product.slug,
+          status: product.status,
+          basePrice: product.basePrice,
+          discountPrice: product.discountPrice,
+          variantCount: variantsTable.filter((row) => row.productId === product.id).length,
+          imageCount: imagesTable.filter((row) => row.productId === product.id).length,
+        })),
+        window,
+      );
     },
 
-    async listInventory() {
-      return variantsTable;
+    async countProducts() {
+      return productsTable.length;
+    },
+
+    async countInventory() {
+      return variantsTable.length;
+    },
+
+    async countOrders() {
+      return ordersTable.length;
+    },
+
+    async listTopSellingProducts(limit) {
+      // Same rule as the SQL aggregate: revenue-bearing orders only, quantity
+      // summed per product. A line whose variant row is gone groups by title so
+      // the double never invents a product id the database would not return.
+      const totals = new Map<string, { productId: string | null; productTitle: string; quantity: number }>();
+      for (const order of ordersTable) {
+        if (!REVENUE_STATUSES.includes(order.status)) {
+          continue;
+        }
+        for (const item of order.items) {
+          const productId =
+            item.variantId === null
+              ? null
+              : (variantsTable.find((row) => row.variantId === item.variantId)?.productId ?? null);
+          const key = productId ?? `title:${item.productTitle}`;
+          const entry = totals.get(key) ?? {
+            productId,
+            productTitle: item.productTitle,
+            quantity: 0,
+          };
+          entry.quantity += item.quantity;
+          totals.set(key, entry);
+        }
+      }
+      return [...totals.values()]
+        .sort(
+          (left, right) =>
+            right.quantity - left.quantity || left.productTitle.localeCompare(right.productTitle),
+        )
+        .slice(0, Math.max(0, limit));
+    },
+
+    async listInventory(window = {}) {
+      return sliceWindow(variantsTable, window);
     },
 
     async updateVariantStock(variantId, stockQuantity) {
@@ -995,14 +1059,16 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       return true;
     },
 
-    async listOrders(): Promise<OrderListItem[]> {
+    async listOrders(window = {}): Promise<OrderListItem[]> {
       // The list view carries the head fields only — the address, postal code,
       // payment reference and line items belong to the detail read.
-      return ordersTable.map((order) => ({
+      return sliceWindow(
+        ordersTable.map((order) => ({
         id: order.id,
         customerName: order.customerName,
         customerPhone: order.customerPhone,
         status: order.status,
+        paymentMethod: order.paymentMethod,
         totalAmount: order.totalAmount,
         discountAmount: order.discountAmount,
         shippingAmount: order.shippingAmount,
@@ -1011,7 +1077,9 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         trackingCode: order.trackingCode,
         itemCount: order.itemCount,
         createdAt: order.createdAt,
-      }));
+        })),
+        window,
+      );
     },
 
     async getOrderDetail(orderId) {

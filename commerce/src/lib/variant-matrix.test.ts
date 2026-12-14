@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { APPROVED_COLORS, APPROVED_SIZES } from '@/lib/fashion-registry';
 import {
   MATRIX_MAX_ROWS,
   buildVariantMatrix,
@@ -40,10 +41,12 @@ describe('variant matrix (§2.1)', () => {
   });
 
   it('carries the defaults into every row and normalises the colour hex', () => {
-    const rows = buildVariantMatrix({ ...request, sizes: ['FreeSize'] });
+    // D-198 C5 — `M` is an approved Alpha size; a free-text size is refused by
+    // the schema now (`variant-matrix-schema.test.ts` pins that).
+    const rows = buildVariantMatrix({ ...request, sizes: ['M'] });
     assert.equal(rows[0]?.stockQuantity, 4);
     assert.equal(rows[0]?.priceOverride, 1_200_000);
-    assert.equal(rows[0]?.sku, 'MANTO-KETI-FREESIZE-1');
+    assert.equal(rows[0]?.sku, 'MANTO-KETI-M-1');
   });
 
   it('defaults to zero stock and no price override', () => {
@@ -61,13 +64,12 @@ describe('variant matrix (§2.1)', () => {
     assert.equal(validateMatrixRequest({ ...request, sizes: [] }).length, 1);
     assert.equal(validateMatrixRequest({ ...request, skuPrefix: '  ' }).length, 1);
 
+    // D-198 C5 — the labels come from the approved registries; inventing terms
+    // would now fail for a different reason (unapproved vocabulary).
     const oversized = {
       ...request,
-      colors: Array.from({ length: 16 }, (_, index) => ({
-        name: `رنگ ${index}`,
-        hex: '#111111',
-      })),
-      sizes: Array.from({ length: 16 }, (_, index) => `${index}`),
+      colors: APPROVED_COLORS.slice(0, 16).map((color) => ({ name: color.name, hex: '#111111' })),
+      sizes: APPROVED_SIZES.slice(0, 16),
     };
     const issues = validateMatrixRequest(oversized);
     assert.equal(issues.length, 1);
@@ -78,8 +80,8 @@ describe('variant matrix (§2.1)', () => {
   it('accepts a matrix exactly at the row ceiling', () => {
     const atCeiling = {
       ...request,
-      colors: Array.from({ length: 16 }, (_, index) => ({ name: `رنگ ${index}`, hex: '#111111' })),
-      sizes: Array.from({ length: 15 }, (_, index) => `${index}`),
+      colors: APPROVED_COLORS.slice(0, 16).map((color) => ({ name: color.name, hex: '#111111' })),
+      sizes: APPROVED_SIZES.slice(0, 15),
     };
     assert.deepEqual(validateMatrixRequest(atCeiling), []);
   });

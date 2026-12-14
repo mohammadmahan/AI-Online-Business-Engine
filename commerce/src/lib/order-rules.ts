@@ -40,6 +40,16 @@ export const TRACKING_ALLOWED_STATUSES: OrderStatus[] = [
  */
 export const RESTOCKING_STATUSES: OrderStatus[] = ['CANCELLED', 'RETURNED'];
 
+/**
+ * D-198 A9 — the statuses whose money the shop may keep.
+ *
+ * Money is counted after it is paid and before the goods came back, so the
+ * dashboard's revenue and its "top movers" read the same set. It lives here
+ * (next to the lifecycle) because the repository's aggregate query needs the
+ * constant and must not import the analytics module that imports the repository.
+ */
+export const REVENUE_STATUSES: OrderStatus[] = ['PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED'];
+
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   PENDING: 'در انتظار پرداخت',
   PAID: 'پرداخت‌شده',
