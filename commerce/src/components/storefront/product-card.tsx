@@ -2,6 +2,8 @@ import Link from 'next/link';
 
 import type { StorefrontProductCard } from '@/contracts/storefront';
 import { formatCountFa, formatToman } from '@/lib/format';
+import { STOCK_LEVEL_LABELS } from '@/lib/storefront-display';
+import { cn } from '@/lib/utils';
 
 import { ProductCardActions } from './product-card-actions';
 
@@ -15,14 +17,16 @@ import { ProductCardActions } from './product-card-actions';
  *
  * Luxury treatment: a 3:4 crop inside a hairline frame, a slow image zoom on
  * hover, floating wishlist and quick-view controls, colour dots and a caption
- * set in the display face. Availability still carries BOTH a Persian label and
- * its Latin code, so state never depends on colour alone (D-171 §3.5). The
- * discount tag repeats what the price row already says, so it is decorative.
+ * set in the display face. Availability is a Persian status badge with a tone
+ * dot; no raw inventory code reaches the customer. The colour strip stays
+ * visible on touch devices where hover does not exist.
  *
  * `article > h3` remains the structure the storefront E2E script asserts, and
  * the card keeps exactly one primary link to the product.
  */
 export function ProductCard({ card }: { card: StorefrontProductCard }) {
+  const available = card.availability === 'IN';
+
   return (
     <article className="sf-piece group">
       <div className="sf-piece-media">
@@ -37,8 +41,10 @@ export function ProductCard({ card }: { card: StorefrontProductCard }) {
             <img
               src={card.primaryImageUrl}
               alt=""
+              width={600}
+              height={800}
               loading="lazy"
-              className="sf-zoom aspect-[3/4] w-full object-cover"
+              className="aspect-[3/4] w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 group-focus-within:scale-105 motion-reduce:transform-none"
             />
           ) : (
             <span className="relative flex aspect-[3/4] w-full flex-col items-center justify-center gap-3 overflow-hidden bg-sf-muted">
@@ -56,8 +62,9 @@ export function ProductCard({ card }: { card: StorefrontProductCard }) {
         {card.hasDiscount ? (
           <span
             aria-hidden="true"
-            className="absolute top-3 start-3 border border-sf-ink-inverse/25 bg-sf-inverse/85 px-2 py-1 text-[0.625rem] font-medium tracking-[0.08em] text-sf-ink-inverse backdrop-blur-sm"
+            className="absolute top-3 start-3 inline-flex items-center gap-1.5 rounded-sf-pill border border-sf-accent-light/50 bg-sf-inverse/90 px-2.5 py-1 text-[0.625rem] font-semibold text-sf-accent-light shadow-sf-soft backdrop-blur-md"
           >
+            <span className="size-1 rounded-full bg-sf-accent-light" />
             تخفیف
           </span>
         ) : null}
@@ -65,7 +72,7 @@ export function ProductCard({ card }: { card: StorefrontProductCard }) {
         <ProductCardActions card={card} />
 
         {card.colors.length > 0 ? (
-          <span className="pointer-events-none absolute inset-x-3 bottom-3 flex items-center gap-1.5 rounded-sf-pill border border-sf-edge/60 bg-sf-surface/80 px-2 py-1.5 opacity-0 backdrop-blur-md transition-opacity duration-300 group-hover:opacity-100 group-focus-within:opacity-100">
+          <span className="sf-color-strip pointer-events-none absolute inset-x-3 bottom-3 flex items-center gap-1.5 rounded-sf-pill border border-sf-edge bg-sf-surface/90 px-2.5 py-1.5 opacity-0 shadow-sf-soft backdrop-blur-md transition-opacity duration-300 group-hover:opacity-100 group-focus-within:opacity-100">
             {card.colors.slice(0, 5).map((color) => (
               <span
                 key={color.hex + color.name}
@@ -80,41 +87,52 @@ export function ProductCard({ card }: { card: StorefrontProductCard }) {
         ) : null}
       </div>
 
-      <div className="flex flex-1 flex-col gap-1 px-0.5 pb-1 pt-4">
-        <p className="sf-eyebrow">{card.categoryName}</p>
-        <h3 className="break-words font-display text-lg font-semibold leading-snug text-sf-ink">
-          <Link href={`/products/${card.slug}`} className="sf-link -my-2.5 inline-block py-2.5">
+      <div className="flex flex-1 flex-col gap-2 px-4 pb-4 pt-4">
+        <p className="self-start inline-flex items-center gap-1.5 rounded-sf-pill border border-sf-accent/25 bg-sf-accent/10 px-2.5 py-0.5 text-[0.6875rem] font-medium text-sf-accent">
+          <span aria-hidden="true" className="size-1 rounded-full bg-sf-accent" />
+          {card.categoryName}
+        </p>
+        <h3 className="break-words font-display text-lg font-bold leading-snug text-sf-ink sm:text-xl">
+          <Link href={`/products/${card.slug}`} className="sf-link -my-3 inline-block py-3">
             {card.title}
           </Link>
         </h3>
 
-        <p className="mt-1.5 flex flex-wrap items-baseline gap-2">
-          <span className="text-sf-caption font-medium text-sf-ink">
+        <p className="mt-0.5 flex flex-wrap items-baseline gap-2">
+          <span className="font-display text-base font-bold leading-none text-sf-ink sm:text-xl">
             {formatToman(card.effectivePrice)}
           </span>
           {card.hasDiscount ? (
-            <s className="text-[0.75rem] text-sf-ink-muted">{formatToman(card.basePrice)}</s>
+            <s className="text-[0.75rem] text-sf-ink-muted decoration-sf-edge-strong">
+              {formatToman(card.basePrice)}
+            </s>
           ) : null}
         </p>
 
-        <p className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-3 text-[0.75rem] text-sf-ink-muted">
-          <span className="inline-flex items-center gap-1.5">
+        <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-sf-edge/70 pt-3 text-[0.75rem] text-sf-ink-muted">
+          <span
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-sf-pill border px-2.5 py-0.5 text-[0.6875rem] font-medium',
+              available
+                ? 'border-sf-accent/40 bg-sf-accent/10 text-sf-ink'
+                : 'border-sf-edge-strong/70 bg-sf-surface text-sf-ink-muted',
+            )}
+          >
             <span
               aria-hidden="true"
-              className={`size-1.5 rounded-full ${
-                card.availability === 'IN' ? 'bg-sf-accent' : 'bg-sf-edge-strong'
-              }`}
+              className={cn('size-1.5 rounded-full', available ? 'bg-sf-accent' : 'bg-sf-edge-strong')}
             />
-            {card.availability === 'IN' ? 'موجود' : 'ناموجود'}{' '}
-            <span className="cp-code">{card.availability}</span>
+            {STOCK_LEVEL_LABELS[card.availability]}
           </span>
-          {card.sizes.length > 0 ? <span aria-hidden="true">·</span> : null}
           {card.sizes.map((size) => (
-            <span key={size} className="cp-code">
+            <span
+              key={size}
+              className="sf-code inline-flex min-h-5 items-center rounded-sf border border-sf-edge bg-sf-canvas px-1.5 text-[0.6875rem] text-sf-ink-muted"
+            >
               {size}
             </span>
           ))}
-        </p>
+        </div>
       </div>
     </article>
   );

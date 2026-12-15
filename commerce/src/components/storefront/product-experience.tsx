@@ -13,6 +13,7 @@ import {
   SIZE_CHART_UNKNOWN_NOTE,
   sizeChartRow,
 } from '@/lib/size-chart';
+import { normalizeFrames } from '@/lib/spin-frames';
 import { STOCK_LEVEL_LABELS } from '@/lib/storefront-display';
 import {
   canAddVariant,
@@ -59,8 +60,8 @@ import { ProductGallery } from './product-gallery';
  * oversell; the write path re-reads the real quantity inside its transaction.
  *
  * Phase 2C (D-177): editorial treatment only. The gallery is 3:4, the buy box
- * speaks in ink/hairline chips, the level indicator is a dot + Persian label +
- * Latin code (never colour alone), and the CTA is the ink storefront button. The
+ * speaks in ink/hairline chips, the level indicator is a Persian status badge
+ * with a tone dot (never colour alone), and the CTA is the ink storefront button. The
  * size-chart modal is the ONLY modal on this page switched to the storefront
  * chrome, and it restores focus to its trigger on close; the shared panel default
  * is untouched.
@@ -78,6 +79,10 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
   const [cartNotice, setCartNotice] = useState<string | null>(null);
   /** D-177 Step 2 — the stage shows either the photo gallery or the 360° turn. */
   const [imageView, setImageView] = useState<'gallery' | 'spin'>('gallery');
+  /** Only real product-specific frames enable the 360° tab. */
+  const spinFrames = useMemo(() => normalizeFrames(product.spinFrames), [product.spinFrames]);
+  const hasSpin = spinFrames.length > 1;
+  const activeView = hasSpin ? imageView : 'gallery';
   const sizeGuideRef = useRef<HTMLButtonElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   /** Phone-only purchase bar: shown when the inline CTA scrolls out of view. */
@@ -101,32 +106,36 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
 
   useEffect(() => {
     const button = addButtonRef.current;
-    if (button === null || typeof IntersectionObserver === 'undefined') {
+    if (button === null) {
       return undefined;
     }
-    // The bar exists only below the desktop split. On desktop it is never shown,
-    // so the inline CTA stays the single control with this name.
+    // The bar exists only below the desktop split. It appears only after the
+    // primary in-page CTA has been scrolled fully past the top of the viewport,
+    // never on first paint while that CTA is still visible.
     const phone = window.matchMedia('(max-width: 1023px)');
-    let inlineVisible = true;
-    const sync = () => setShowStickyBar(phone.matches && !inlineVisible);
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (entry) {
-          inlineVisible = entry.isIntersecting;
-          sync();
-        }
-      },
-      // Shrink the top of the viewport by the height of the sticky masthead:
-      // the inline CTA can stop UNDER the masthead at the end of the phone
-      // scroll, and the observer must count that as out of sight too.
-      { threshold: 0, rootMargin: '-160px 0px 0px 0px' },
-    );
-    observer.observe(button);
-    phone.addEventListener('change', sync);
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const rect = button.getBoundingClientRect();
+      setShowStickyBar(phone.matches && rect.bottom <= 0);
+    };
+    const onScrollOrResize = () => {
+      if (frame !== 0) {
+        return;
+      }
+      frame = window.requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener('scroll', onScrollOrResize, { passive: true });
+    window.addEventListener('resize', onScrollOrResize);
+    phone.addEventListener('change', onScrollOrResize);
     return () => {
-      observer.disconnect();
-      phone.removeEventListener('change', sync);
+      if (frame !== 0) {
+        window.cancelAnimationFrame(frame);
+      }
+      window.removeEventListener('scroll', onScrollOrResize);
+      window.removeEventListener('resize', onScrollOrResize);
+      phone.removeEventListener('change', onScrollOrResize);
     };
   }, []);
 
@@ -150,35 +159,38 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
   return (
     <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-14">
       <div className="flex flex-col gap-4">
-        {/* Two views, one stage. The purchase controls below never move: the
-            toggle only swaps which image viewer fills the same 3:4 column. */}
-        <div
-          role="group"
-          aria-label="نمای تصویر محصول"
-          className="flex flex-wrap items-center gap-2"
-        >
-          <button
-            type="button"
-            aria-pressed={imageView === 'gallery'}
-            className={cn(
-              sfChip.base,
-              imageView === 'gallery' ? sfChip.active : sfChip.rest,
-            )}
-            onClick={() => setImageView('gallery')}
+        {/* The 360° view is offered only when real turntable frames exist for
+            this product. Without them the stage shows the gallery alone, and
+            the purchase controls below never move. */}
+        {hasSpin ? (
+          <div
+            role="group"
+            aria-label="نمای تصویر محصول"
+            className="flex flex-wrap items-center gap-2"
           >
-            گالری تصاویر
-          </button>
-          <button
-            type="button"
-            aria-pressed={imageView === 'spin'}
-            className={cn(sfChip.base, imageView === 'spin' ? sfChip.active : sfChip.rest)}
-            onClick={() => setImageView('spin')}
-          >
-            نمای ۳۶۰ درجه
-          </button>
-        </div>
+            <button
+              type="button"
+              aria-pressed={activeView === 'gallery'}
+              className={cn(
+                sfChip.base,
+                activeView === 'gallery' ? sfChip.active : sfChip.rest,
+              )}
+              onClick={() => setImageView('gallery')}
+            >
+              گالری تصاویر
+            </button>
+            <button
+              type="button"
+              aria-pressed={activeView === 'spin'}
+              className={cn(sfChip.base, activeView === 'spin' ? sfChip.active : sfChip.rest)}
+              onClick={() => setImageView('spin')}
+            >
+              نمای ۳۶۰ درجه
+            </button>
+          </div>
+        ) : null}
 
-        {imageView === 'gallery' ? (
+        {activeView === 'gallery' ? (
           /* The colour is part of the key: switching colour resets the viewer, so
              a stale index can never point past the new photo list. */
           <ProductGallery
@@ -192,6 +204,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
             key={`spin-${selectedColor ?? 'all'}`}
             title={product.title}
             colorLabel={selectedColor}
+            frames={spinFrames}
           />
         )}
       </div>
@@ -208,7 +221,16 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
           </p>
 
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sf-caption text-sf-ink">
-            <span className="inline-flex items-center gap-2">
+            <span
+              className={cn(
+                'inline-flex items-center gap-2 rounded-sf-pill border px-2.5 py-1 text-[0.75rem] font-medium',
+                level === 'IN'
+                  ? 'border-sf-accent/40 bg-sf-accent/10 text-sf-ink'
+                  : level === 'LOW'
+                    ? 'border-sf-edge-strong bg-sf-muted text-sf-ink'
+                    : 'border-sf-edge-strong/70 bg-sf-surface text-sf-ink-muted',
+              )}
+            >
               <span
                 aria-hidden="true"
                 className={cn(
@@ -220,8 +242,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
                       : 'bg-sf-ink-muted',
                 )}
               />
-              <span className="font-medium">{STOCK_LEVEL_LABELS[level]}</span>
-              <span className="sf-code text-sf-ink-muted">{level}</span>
+              {STOCK_LEVEL_LABELS[level]}
             </span>
             {selectedVariant === null ? (
               <span className="text-sf-ink-muted">یک اندازه انتخاب کنید.</span>
@@ -280,7 +301,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
             <button
               ref={sizeGuideRef}
               type="button"
-              className="sf-link inline-flex min-h-11 items-center gap-1.5 text-sf-caption"
+              className="sf-link inline-flex min-h-12 items-center gap-1.5 text-sf-caption"
               onClick={() => setSizeChartOpen(true)}
             >
               <Ruler aria-hidden="true" size={14} />
@@ -327,8 +348,10 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
             </label>
             <select
               id="pdp-quantity"
+              name="quantity"
               className={cn(sfField, 'w-24')}
               value={Math.min(quantity, cap)}
+              autoComplete="off"
               onChange={(event) => setQuantity(Number(event.target.value))}
             >
               {Array.from({ length: cap }, (_, index) => index + 1).map((value) => (
@@ -451,7 +474,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
             </div>
             <button
               type="button"
-              className={cn(sfButton.primary, 'shrink-0 disabled:opacity-40')}
+              className={cn(sfButton.primary, 'min-h-12 shrink-0 disabled:opacity-40')}
               disabled={!canAdd}
               aria-label={`افزودن ${product.title} به سبد خرید`}
               onClick={addToCart}

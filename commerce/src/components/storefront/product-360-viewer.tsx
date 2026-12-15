@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Maximize2, Minimize2, Pause, Play, Rotate3d 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
-import { SPIN_FRAME_COUNT, demoSpinFrames, normalizeFrames } from '@/lib/spin-frames';
+import { normalizeFrames } from '@/lib/spin-frames';
 import { cn } from '@/lib/utils';
 
 import { sfButton } from './storefront-primitives';
@@ -22,9 +22,9 @@ import { sfButton } from './storefront-primitives';
  * page (CLS stays 0).
  *
  * Frames: pass `frames` (16–36 URLs is the intended range, up to 36 are used).
- * With no usable sequence the viewer draws generated demo frames, so the PDP
- * works before turntable photography exists, and says «نمونه» so the demo is
- * never mistaken for a real product spin.
+ * Only real product-specific frames are accepted. Without at least two usable
+ * frames the viewer renders nothing; the parent hides the 360° tab instead of
+ * showing generated or unrelated fallback frames.
  */
 
 const AUTOPLAY_MS = 110;
@@ -38,13 +38,9 @@ export function Product360Viewer({
 }: {
   title: string;
   colorLabel: string | null;
-  frames?: readonly string[];
+  frames: readonly string[];
 }) {
-  const sequence = useMemo(() => {
-    const given = normalizeFrames(frames);
-    return given.length > 1 ? given : demoSpinFrames(SPIN_FRAME_COUNT);
-  }, [frames]);
-  const isDemo = useMemo(() => normalizeFrames(frames).length <= 1, [frames]);
+  const sequence = useMemo(() => normalizeFrames(frames), [frames]);
   const total = sequence.length;
 
   const [index, setIndex] = useState(0);
@@ -254,6 +250,12 @@ export function Product360Viewer({
 
   const label = colorLabel ? `${title} — رنگ ${colorLabel}` : title;
 
+  // All hooks above run unconditionally; a product with fewer than two real
+  // frames has no 360° view to render.
+  if (sequence.length < 2) {
+    return null;
+  }
+
   return (
     <div className={cn('flex flex-col gap-4', expanded && 'sf-viewer-expanded')}>
       <div className="sf-studio">
@@ -266,7 +268,7 @@ export function Product360Viewer({
         tabIndex={0}
         data-spin-stage
         className={cn(
-          'relative aspect-[3/4] w-full touch-pan-y select-none overflow-hidden rounded-sf bg-sf-surface outline-none',
+          'relative aspect-[3/4] w-full touch-pan-y select-none overflow-hidden rounded-sf bg-sf-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-ink',
           dragging ? 'cursor-grabbing' : 'cursor-grab',
         )}
         onPointerDown={onPointerDown}
@@ -296,21 +298,17 @@ export function Product360Viewer({
         <img
           src={sequence[index]}
           alt=""
+          width={600}
+          height={800}
           draggable={false}
           decoding="async"
           className="pointer-events-none absolute inset-0 size-full object-contain"
           onDragStart={(event) => event.preventDefault()}
         />
 
-        {isDemo ? (
-          <span className="absolute top-3 start-3 rounded-sf-pill border border-sf-edge-strong/40 bg-sf-surface/85 px-2.5 py-1 text-[0.6875rem] font-medium text-sf-ink backdrop-blur-sm">
-            نمونه
-          </span>
-        ) : null}
-
         {/* The number keeps the Latin machine face, but the POSITION stays on
             the wrapper: `.sf-code` sets `direction: ltr`, which would turn
-            `end-3` into the right edge and overlap the demo tag. */}
+            `end-3` into the right edge. */}
         <span className="absolute top-3 end-3 rounded-sf-pill bg-sf-ink/80 px-2 py-1 text-[0.625rem] text-sf-ink-inverse">
           <span className="sf-code">
             {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
@@ -345,6 +343,8 @@ export function Product360Viewer({
           </span>
           <input
             type="range"
+            name="spinFrame"
+            autoComplete="off"
             className="sf-scrub"
             min={0}
             max={total - 1}
@@ -432,12 +432,6 @@ export function Product360Viewer({
             : 'بکشید یا از کلیدهای جهت‌دار استفاده کنید.'}
         </p>
       </div>
-
-      {isDemo ? (
-        <p className="text-sf-caption leading-relaxed text-sf-ink-muted">
-          این چرخش نمونه است؛ برای این محصول هنوز عکس‌های ۳۶۰ درجه ثبت نشده است.
-        </p>
-      ) : null}
 
       <p className="sr-only">
         برای چرخش، انگشت یا نشانگر را روی تصویر بکشید. کلیدهای چپ و راست یک قاب جابه‌جا می‌شوند.

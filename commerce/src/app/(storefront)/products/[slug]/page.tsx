@@ -105,11 +105,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   return (
     <article>
       <nav aria-label="مسیر صفحه" className="text-sf-caption text-sf-ink-muted">
-        <Link href="/" className="sf-link inline-flex min-h-11 min-w-11 items-center justify-center">
+        <Link href="/" className="sf-link inline-flex min-h-12 min-w-12 items-center justify-center">
           خانه
         </Link>
         <span aria-hidden="true"> / </span>
-        <Link href="/catalog" className="sf-link inline-flex min-h-11 items-center">
+        <Link href="/catalog" className="sf-link inline-flex min-h-12 items-center">
           همهٔ محصولات
         </Link>
         <span aria-hidden="true"> / </span>
@@ -120,7 +120,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <SectionEyebrow>
           {product.categoryName} · {product.fabricType} · {product.season}
         </SectionEyebrow>
-        <h1 className="mt-3 max-w-3xl break-words font-display text-sf-title font-semibold leading-tight text-sf-ink">
+        <h1 className="mt-3 max-w-3xl break-words font-display text-sf-title font-semibold leading-[1.25] text-sf-ink">
           {product.title}
         </h1>
       </header>
@@ -130,7 +130,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       <section aria-labelledby="pdp-description" className="mt-16 border-t border-sf-edge pt-10">
         <h2
           id="pdp-description"
-          className="font-display text-sf-title font-semibold text-sf-ink"
+          className="font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
         >
           توضیحات
         </h2>

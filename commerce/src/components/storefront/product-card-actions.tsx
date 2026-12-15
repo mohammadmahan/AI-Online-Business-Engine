@@ -66,6 +66,8 @@ export function ProductCardActions({ card }: { card: StorefrontProductCard }) {
               <img
                 src={card.primaryImageUrl}
                 alt={card.title}
+                width={600}
+                height={800}
                 className="aspect-[3/4] max-h-[40vh] w-auto object-cover"
               />
             ) : (

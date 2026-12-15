@@ -46,7 +46,7 @@ export default function CheckoutPage() {
     <>
       <header className="border-b border-sf-edge pb-8">
         <SectionEyebrow>فروشگاه پوشاک · تسویه</SectionEyebrow>
-        <h1 className="mt-3 font-display text-sf-title font-semibold leading-tight text-sf-ink">
+        <h1 className="mt-3 font-display text-sf-title font-semibold leading-[1.25] text-sf-ink">
           تسویهٔ خرید
         </h1>
         <p className="mt-3 max-w-2xl text-sf-body leading-relaxed text-sf-ink-muted">

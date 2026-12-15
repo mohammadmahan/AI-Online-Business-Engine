@@ -15,6 +15,7 @@ logs/
 
 # --- Local tooling state (never commit) ----------------------------------------
 .freebuff/
+.cline/
 # graphify graph artifacts: regenerated output, never committed (Phase 5 hygiene)
 graphify-out/
 

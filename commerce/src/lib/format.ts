@@ -15,9 +15,12 @@ export function toPersianDigits(input: string | number): string {
   return String(input).replace(/\d/g, (digit) => PERSIAN_DIGITS[Number(digit)] ?? digit);
 }
 
+/** Standard Persian number formatter, cached because it is called on every price and count. */
+const PERSIAN_NUMBER_FORMAT = new Intl.NumberFormat('fa-IR');
+
 /** Thousands-separated integer in Persian digits: 1250000 → «۱٬۲۵۰٬۰۰۰». */
 export function formatCountFa(value: number): string {
-  return toPersianDigits(Math.trunc(value).toLocaleString('en-US').replace(/,/g, '٬'));
+  return PERSIAN_NUMBER_FORMAT.format(Math.trunc(value));
 }
 
 /** Money is integer Toman (D-010) and is always rendered with its unit. */

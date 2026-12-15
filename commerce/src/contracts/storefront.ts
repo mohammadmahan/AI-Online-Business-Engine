@@ -98,6 +98,12 @@ export interface StorefrontProductDetail extends StorefrontProductCard {
   careInstructions: string | null;
   /** Gallery in display order (primary first); colour-bound photos included. */
   images: StorefrontImageRef[];
+  /**
+   * Optional real 360° turntable frames for this product. Left undefined when
+   * the product has no genuine turntable photography; the PDP then hides the
+   * 360° tab and renders the gallery only (never placeholder frames).
+   */
+  spinFrames?: readonly string[];
   variants: StorefrontVariantView[];
 }
 

@@ -65,6 +65,8 @@ export function ProductGallery({
               ? `${title} — رنگ ${colorLabel} — تصویر ${index + 1}`
               : `${title} — تصویر ${index + 1}`
           }
+          width={600}
+          height={800}
           className={cn(
             'aspect-[3/4] w-full object-cover transition-transform duration-200',
             zoom && 'scale-[2]',
@@ -124,6 +126,8 @@ export function ProductGallery({
                 <img
                   src={image.url}
                   alt=""
+                  width={300}
+                  height={400}
                   loading="lazy"
                   className="aspect-[3/4] w-full object-cover"
                 />

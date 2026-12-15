@@ -125,7 +125,7 @@ export function CartDrawer() {
         </div>
       ) : (
         <div className="flex flex-col gap-5">
-          <div className="flex items-center justify-between gap-3 border-b border-sf-ink pb-2 text-[0.625rem] uppercase tracking-[0.14em] text-sf-ink-muted">
+          <div className="flex items-center justify-between gap-3 border-b border-sf-ink pb-2 text-[0.625rem] font-medium text-sf-ink-muted">
             <span>شرح</span>
             <span>مبلغ</span>
           </div>
@@ -142,10 +142,12 @@ export function CartDrawer() {
                     <img
                       src={line.imageUrl}
                       alt={line.productTitle}
-                      className="h-24 w-[4.5rem] shrink-0 border border-sf-edge object-cover"
+                      width={72}
+                      height={96}
+                      className="h-24 w-16 shrink-0 border border-sf-edge object-cover sm:w-[4.5rem]"
                     />
                   ) : (
-                    <span className="flex h-24 w-[4.5rem] shrink-0 items-center justify-center border border-sf-edge bg-sf-muted text-[0.625rem] text-sf-ink-muted">
+                    <span className="flex h-24 w-16 shrink-0 items-center justify-center border border-sf-edge bg-sf-muted text-[0.625rem] text-sf-ink-muted sm:w-[4.5rem]">
                       بدون تصویر
                     </span>
                   )}
@@ -153,7 +155,7 @@ export function CartDrawer() {
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <Link
                       href={`/products/${line.productSlug}`}
-                      className="inline-flex min-h-11 items-center break-words font-display text-base font-semibold leading-snug text-sf-ink underline-offset-4 hover:underline"
+                      className="inline-flex min-h-12 items-center break-words font-display text-base font-semibold leading-snug text-sf-ink underline-offset-4 hover:underline"
                       onClick={closeCart}
                     >
                       {line.productTitle}
@@ -166,7 +168,7 @@ export function CartDrawer() {
                     </p>
                     <button
                       type="button"
-                      className="-ms-2 mt-auto inline-flex min-h-11 min-w-11 w-fit items-center justify-center gap-1 px-2 text-[0.75rem] text-sf-ink-muted underline-offset-4 transition-colors hover:text-sf-ink hover:underline"
+                      className="-ms-2 mt-auto inline-flex min-h-12 min-w-12 w-fit items-center justify-center gap-1 px-2 text-[0.75rem] text-sf-ink-muted underline-offset-4 transition-colors hover:text-sf-ink hover:underline"
                       aria-label={`حذف ${line.productTitle} از سبد خرید`}
                       onClick={() => remove(line.variantId)}
                     >
@@ -223,7 +225,7 @@ export function CartDrawer() {
           </ul>
 
           <div className="sf-receipt mt-1 p-5 pt-6">
-            <p className="text-center text-[0.625rem] uppercase tracking-[0.2em] text-sf-ink-muted">
+            <p className="sf-eyebrow-latin text-center text-[0.625rem] text-sf-ink-muted">
               Boutique Receipt
             </p>
             <dl className="mt-4 flex items-baseline justify-between gap-4 text-sf-caption">

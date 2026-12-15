@@ -53,7 +53,7 @@ export default async function OrderTrackPage({
     <>
       <header className="border-b border-sf-edge pb-8">
         <SectionEyebrow>فروشگاه پوشاک · پیگیری سفارش</SectionEyebrow>
-        <h1 className="mt-3 font-display text-sf-title font-semibold leading-tight text-sf-ink">
+        <h1 className="mt-3 font-display text-sf-title font-semibold leading-[1.25] text-sf-ink">
           پیگیری سفارش
         </h1>
         <p className="mt-3 max-w-2xl text-sf-body leading-relaxed text-sf-ink-muted">
@@ -63,7 +63,7 @@ export default async function OrderTrackPage({
       </header>
 
       <section aria-labelledby="track-form-title" className="mt-8 max-w-xl">
-        <h2 id="track-form-title" className="font-display text-sf-title font-semibold text-sf-ink">
+        <h2 id="track-form-title" className="font-display text-sf-title font-semibold leading-[1.35] text-sf-ink">
           مشخصات سفارش
         </h2>
         <form method="get" className="mt-5 flex flex-col gap-5">
@@ -93,9 +93,10 @@ export default async function OrderTrackPage({
             <input
               id="track-phone"
               name="phone"
+              type="tel"
               className={sfField}
               dir="ltr"
-              inputMode="numeric"
+              inputMode="tel"
               required
               defaultValue={phoneNumber}
               autoComplete="tel"
@@ -132,7 +133,7 @@ export default async function OrderTrackPage({
                 className="absolute inset-x-0 top-0 h-1 bg-linear-to-l from-transparent via-sf-accent/70 to-transparent"
               />
               <SectionEyebrow>نتیجهٔ پیگیری</SectionEyebrow>
-              <h2 className="mt-2 font-display text-sf-title font-semibold text-sf-ink">وضعیت سفارش</h2>
+              <h2 className="mt-2 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink">وضعیت سفارش</h2>
               <dl className="mt-5 flex flex-col gap-3 border-y border-sf-edge py-4 text-sf-caption">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <dt className="text-sf-ink-muted">شمارهٔ سفارش</dt>

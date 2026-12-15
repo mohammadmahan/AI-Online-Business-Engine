@@ -204,7 +204,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
         <SectionEyebrow>سبد خرید</SectionEyebrow>
         <h2
           id="checkout-empty-title"
-          className="font-display text-sf-title font-semibold text-sf-ink"
+          className="font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
         >
           سبد خرید خالی است
         </h2>
@@ -342,7 +342,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
           <SectionEyebrow>اطلاعات گیرنده</SectionEyebrow>
           <h2
             id="checkout-customer-title"
-            className="mt-2 font-display text-sf-title font-semibold text-sf-ink"
+            className="mt-2 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
           >
             اطلاعات گیرنده
           </h2>
@@ -369,6 +369,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
             <input
               ref={nameRef}
               id="checkout-name"
+              name="fullName"
               className={sfField}
               value={fullName}
               autoComplete="name"
@@ -388,8 +389,10 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
             <input
               ref={phoneRef}
               id="checkout-phone"
+              name="phoneNumber"
+              type="tel"
               className={sfField}
-              inputMode="numeric"
+              inputMode="tel"
               dir="ltr"
               autoComplete="tel"
               value={phoneNumber}
@@ -409,8 +412,10 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
             <select
               ref={provinceRef}
               id="checkout-province"
+              name="province"
               className={sfField}
               value={province}
+              autoComplete="address-level1"
               {...provinceA11y.inputProps}
               onChange={(event) => {
                 setProvince(event.target.value);
@@ -438,9 +443,11 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
             <select
               ref={cityRef}
               id="checkout-city"
+              name="city"
               className={sfField}
               value={city}
               disabled={cityOptions.length === 0}
+              autoComplete="address-level2"
               {...cityA11y.inputProps}
               onChange={(event) => setCity(event.target.value)}
             >
@@ -464,9 +471,11 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
             <textarea
               ref={addressRef}
               id="checkout-address"
+              name="address"
               className={cn(sfField, 'min-h-24 py-3')}
               rows={3}
               value={address}
+              autoComplete="street-address"
               {...addressA11y.inputProps}
               onChange={(event) => setAddress(event.target.value)}
             />
@@ -483,9 +492,11 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
             <input
               ref={postalRef}
               id="checkout-postal"
+              name="postalCode"
               className={sfField}
               inputMode="numeric"
               dir="ltr"
+              autoComplete="postal-code"
               value={postalCode}
               {...postalA11y.inputProps}
               onChange={(event) => setPostalCode(event.target.value)}
@@ -499,8 +510,10 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
           >
             <input
               id="checkout-coupon"
+              name="couponCode"
               className={cn(sfField, 'sf-code')}
               dir="ltr"
+              autoComplete="off"
               value={couponCode}
               onChange={(event) => setCouponCode(event.target.value.toUpperCase())}
             />
@@ -562,7 +575,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
         </form>
       </section>
 
-      <div className="flex flex-col gap-6 lg:sticky lg:top-24">
+      <div className="flex flex-col gap-6 lg:sticky lg:top-28">
         <section
           aria-labelledby="checkout-summary-title"
           className="rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-card sm:p-6"
@@ -571,7 +584,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
             <SectionEyebrow>خلاصهٔ سفارش</SectionEyebrow>
             <h2
               id="checkout-summary-title"
-              className="mt-2 font-display text-sf-title font-semibold text-sf-ink"
+              className="mt-2 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
             >
               سبد خرید
             </h2>
@@ -679,7 +692,7 @@ function CheckoutSuccess({ result, phoneNumber }: { result: OrderPlaced; phoneNu
         <SectionEyebrow>نتیجهٔ سفارش</SectionEyebrow>
         <h2
           id="checkout-result-title"
-          className="mt-2 font-display text-sf-title font-semibold text-sf-ink"
+          className="mt-2 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
         >
           سفارش ثبت شد
         </h2>

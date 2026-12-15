@@ -22,7 +22,7 @@ export default function CatalogLoading() {
 
       <div className="mt-10 flex flex-col gap-8 lg:flex-row lg:items-start">
         <div className="flex flex-wrap items-center gap-3 lg:hidden" aria-hidden="true">
-          <span className="h-11 flex-1 rounded-sf border border-sf-edge-strong" />
+          <span className="h-12 flex-1 rounded-sf border border-sf-edge-strong" />
         </div>
 
         <div
@@ -30,10 +30,10 @@ export default function CatalogLoading() {
           className="hidden w-80 shrink-0 flex-col gap-6 rounded-sf border border-sf-edge bg-sf-surface p-5 lg:flex lg:min-h-[61rem]"
         >
           <span className="block h-9 animate-pulse rounded-sf bg-sf-muted motion-reduce:animate-none" />
-          <span className="block h-11 animate-pulse rounded-sf bg-sf-muted motion-reduce:animate-none" />
+          <span className="block h-12 animate-pulse rounded-sf bg-sf-muted motion-reduce:animate-none" />
           <span className="block h-5 w-2/3 animate-pulse rounded-sf bg-sf-muted motion-reduce:animate-none" />
-          <span className="block h-11 animate-pulse rounded-sf bg-sf-muted motion-reduce:animate-none" />
-          <span className="block h-11 w-11 animate-pulse rounded-sf bg-sf-muted motion-reduce:animate-none" />
+          <span className="block h-12 animate-pulse rounded-sf bg-sf-muted motion-reduce:animate-none" />
+          <span className="block h-12 w-12 animate-pulse rounded-sf bg-sf-muted motion-reduce:animate-none" />
         </div>
 
         <div className="min-w-0 flex-1">

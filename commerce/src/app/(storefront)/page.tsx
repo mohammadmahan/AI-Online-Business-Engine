@@ -3,9 +3,10 @@ import { ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
 
 import { FashionHero } from '@/components/storefront/fashion-hero';
-import { ProductRail } from '@/components/storefront/product-rail';
-import { SectionEyebrow, sfButton } from '@/components/storefront/storefront-primitives';
+import { HomeProductRow } from '@/components/storefront/home-product-row';
+import { sfButton } from '@/components/storefront/storefront-primitives';
 import { StorefrontUnavailable } from '@/components/storefront/storefront-unavailable';
+import type { StorefrontProductCard } from '@/contracts/storefront';
 import { formatCountFa } from '@/lib/format';
 import {
   HOME_RAIL_SIZE,
@@ -23,23 +24,20 @@ import {
 /**
  * D-172 §3.1 — the storefront homepage.
  *
- * A server component: it reads the published catalog once and renders the hero,
- * the editorial category showcase and the rails. Every rail is derived from real
- * data and HIDES ITSELF when it has nothing to show:
+ * A server component: it reads the published catalog once and renders the
+ * homepage prototype composition: a split editorial hero, a curated collection
+ * first, the category showcase and quiet 4:5 product rows. Every row is derived
+ * from real data and HIDES ITSELF when it has nothing to show:
  *
+ *  - «منتخب فصل» is a curated pick from published products (real slugs);
  *  - «جدیدها» is the newest published products (the read path's own order);
  *  - «پیشنهادهای تخفیف‌دار» are the published products that actually carry a
  *    discount price — a "featured" badge is never invented;
  *  - «پرفروش‌ها» is quantity shipped, cancelled orders excluded.
  *
  * With an empty catalog the page says so and offers nothing else, rather than
- * rendering rails of placeholders. With no configured connection it refuses to
+ * rendering rows of placeholders. With no configured connection it refuses to
  * render an empty shop at all (D-171 §2.2).
- *
- * D-177 Step 5: the category circles became an asymmetric editorial grid — the
- * first category is a tall feature tile, the rest step down beside it — and the
- * sections are opened by a bronze hairline and a numbered eyebrow. Links, labels
- * and the data read are unchanged.
  */
 
 export const metadata: Metadata = {
@@ -51,6 +49,32 @@ export const metadata: Metadata = {
 
 // A shop's front page is per-request by definition: stock and prices move.
 export const dynamic = 'force-dynamic';
+
+/** Curated homepage edit, in display order. Unknown slugs are skipped. */
+const CURATED_SLUGS = [
+  'palto-kashmir-blend',
+  'manto-katan-linen-long',
+  'shomiz-abrishami-yaghe-gard',
+  'shal-kashmir-tarhdar',
+] as const;
+
+const CURATED_SIZE = 4;
+
+function selectCurated(cards: StorefrontProductCard[]): StorefrontProductCard[] {
+  const bySlug = new Map(cards.map((card) => [card.slug, card]));
+  const picked: StorefrontProductCard[] = [];
+  for (const slug of CURATED_SLUGS) {
+    const card = bySlug.get(slug);
+    if (card) picked.push(card);
+  }
+  if (picked.length < CURATED_SIZE) {
+    for (const card of cards) {
+      if (picked.length >= CURATED_SIZE) break;
+      if (!picked.includes(card)) picked.push(card);
+    }
+  }
+  return picked.slice(0, CURATED_SIZE);
+}
 
 export default async function StorefrontHomePage() {
   const repository = getRepository();
@@ -69,9 +93,10 @@ export default async function StorefrontHomePage() {
   ]);
 
   const collections = buildHomeCollections({ cards, bestSellers });
+  const curated = selectCurated(cards);
 
   return (
-    <>
+    <div className="sf-home">
       <FashionHero />
 
       {collections.isEmpty ? (
@@ -81,24 +106,33 @@ export default async function StorefrontHomePage() {
         </div>
       ) : (
         <>
+          <HomeProductRow
+            id="storefront-curated"
+            title="منتخب فصل"
+            description="چند قلم انتخاب‌شده از محصولات منتشرشدهٔ فروشگاه."
+            cards={curated}
+            layout="grid"
+            action="همهٔ محصولات"
+          />
+
           {categories.length > 0 ? (
-            <section aria-labelledby="storefront-categories" className="mt-20 sm:mt-24">
-              <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+            <section aria-labelledby="storefront-categories" className="mt-16 sm:mt-20">
+              <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
                 <div>
-                  <SectionEyebrow>مجموعه‌ها — ۰۱</SectionEyebrow>
+                  <p className="sf-eyebrow font-medium">مجموعه‌ها</p>
                   <h2
                     id="storefront-categories"
-                    className="mt-3 font-display text-sf-title font-semibold leading-tight tracking-[var(--tracking-sf-tighter)] text-sf-ink"
+                    className="mt-2 font-display text-[clamp(1.5rem,1.15rem+1.2vw,2.15rem)] font-semibold leading-[1.35] text-sf-ink"
                   >
                     دسته‌بندی‌ها
                   </h2>
                 </div>
-                <Link className="sf-link inline-flex min-h-11 items-center gap-1.5 text-sf-caption" href="/catalog">
+                <Link className="sf-link inline-flex min-h-12 items-center gap-1.5 text-sf-caption" href="/catalog">
                   همهٔ مجموعه‌ها
                   <ArrowUpRight aria-hidden="true" size={14} />
                 </Link>
               </div>
-              <div aria-hidden="true" className="sf-rule-gold mt-5" />
+              <div aria-hidden="true" className="sf-rule-gold mt-6" />
 
               <ul className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:auto-rows-[minmax(10.5rem,auto)]">
                 {categories.map((category, index) => {
@@ -128,12 +162,6 @@ export default async function StorefrontHomePage() {
                         >
                           {category.name.slice(0, 1)}
                         </span>
-                        <span
-                          aria-hidden="true"
-                          className="sf-code absolute top-4 start-4 text-[0.6875rem] text-sf-ink-muted transition-colors group-hover:text-sf-ink-inverse/70"
-                        >
-                          {String(index + 1).padStart(2, '0')}
-                        </span>
                         <span className="flex items-end justify-between gap-3">
                           <span className="flex flex-col gap-1">
                             <span
@@ -151,7 +179,7 @@ export default async function StorefrontHomePage() {
                           <ArrowUpRight
                             aria-hidden="true"
                             size={feature ? 22 : 16}
-                            className="shrink-0 text-sf-ink-muted transition-[transform,color] duration-500 group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-sf-ink-inverse"
+                            className="shrink-0 text-sf-ink-muted transition-[transform,color] duration-500 group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-sf-ink-inverse motion-reduce:transform-none"
                           />
                         </span>
                       </Link>
@@ -162,68 +190,34 @@ export default async function StorefrontHomePage() {
             </section>
           ) : null}
 
-          <section aria-labelledby="storefront-lookbook" className="mt-20 sm:mt-24">
-            <div className="grid items-stretch gap-0 border border-sf-edge bg-sf-surface lg:grid-cols-12">
-              <div className="relative overflow-hidden lg:col-span-5">
-                {/* eslint-disable-next-line @next/next/no-img-element -- the lookbook still is a local static file. */}
-                <img
-                  src="/editorial/lookbook.jpg"
-                  alt="چیدمان پارچهٔ کتان و لینن در نور روز"
-                  loading="lazy"
-                  className="h-full min-h-[18rem] w-full object-cover"
-                />
-              </div>
-              <div className="flex flex-col justify-between gap-8 p-6 sm:p-10 lg:col-span-7">
-                <div>
-                  <SectionEyebrow>لوک‌بوک — ۰۲</SectionEyebrow>
-                  <h2
-                    id="storefront-lookbook"
-                    className="mt-3 max-w-xl font-display text-sf-title font-semibold leading-tight tracking-[var(--tracking-sf-tighter)] text-sf-ink"
-                  >
-                    یک فصل، چند لایه؛ پارچه‌هایی که با هم کار می‌کنند
-                  </h2>
-                  <p className="mt-4 max-w-xl text-sf-body leading-relaxed text-sf-ink-muted">
-                    کتان، لینن و پشم با رنگ‌های سنگی و شیری. هر قلم را می‌توانید جدا ببینید و اندازه و
-                    رنگ آن را پیش از افزودن به سبد انتخاب کنید.
-                  </p>
-                </div>
-                <p>
-                  <Link className={sfButton.quiet} href="/catalog">
-                    دیدن مجموعهٔ کامل
-                  </Link>
-                </p>
-              </div>
-            </div>
-          </section>
-
-          <ProductRail
+          <HomeProductRow
             id="storefront-new-arrivals"
             title="جدیدها"
             description="تازه‌ترین محصولات منتشرشده در فروشگاه."
             cards={collections.newArrivals}
           />
 
-          <ProductRail
+          <HomeProductRow
             id="storefront-discounted"
             title="پیشنهادهای تخفیف‌دار"
             description="محصولاتی که قیمت تخفیف‌دار فعال دارند."
             cards={collections.discounted}
           />
 
-          <ProductRail
+          <HomeProductRow
             id="storefront-best-sellers"
             title="پرفروش‌ها"
             description="بر پایهٔ تعداد فروخته‌شده؛ سفارش‌های لغوشده حساب نمی‌شوند."
             cards={bestSellers}
           />
 
-          <p className="mt-16">
+          <p className="mt-14">
             <Link className={sfButton.primary} href="/catalog">
               دیدن همهٔ محصولات با فیلتر اندازه، رنگ و قیمت
             </Link>
           </p>
         </>
       )}
-    </>
+    </div>
   );
 }

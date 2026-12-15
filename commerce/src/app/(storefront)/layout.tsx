@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { CartDrawer } from '@/components/storefront/cart-drawer';
 import { CartProvider } from '@/components/storefront/cart-provider';
+import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { StorefrontHeader } from '@/components/storefront/storefront-header';
 
 /**
@@ -40,20 +41,7 @@ export default function StorefrontLayout({ children }: { children: ReactNode }) 
         >
           {children}
         </main>
-        <footer className="mt-16 border-t border-sf-edge">
-          <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-5 pb-28 pt-10 sm:px-8 sm:flex-row sm:items-start sm:justify-between lg:pb-10">
-            <div>
-              <p className="font-display text-lg font-semibold text-sf-ink">فروشگاه پوشاک</p>
-              <p className="mt-1 text-sf-caption text-sf-ink-muted">
-                انتخاب رنگ و اندازه، بررسی موجودی و ثبت سفارش در یک مرحله.
-              </p>
-            </div>
-            <p className="max-w-md text-sf-caption leading-relaxed text-sf-ink-muted">
-              پرداخت آنلاین هنوز متصل نیست؛ سفارش‌ها با وضعیت «در انتظار پرداخت» ثبت می‌شوند و توسط
-              فروشگاه بررسی می‌گردند.
-            </p>
-          </div>
-        </footer>
+        <StorefrontFooter />
         <CartDrawer />
       </div>
     </CartProvider>

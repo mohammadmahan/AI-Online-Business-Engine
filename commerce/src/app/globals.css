@@ -204,6 +204,7 @@
   --sf-edge-strong: #ac9a82;
   /* Dark bronze: the only accent, and dark enough to carry text at AA (6.4:1). */
   --sf-accent: #6b5324;
+  --sf-accent-light: #e0c28a;
   --sf-inverse: #0e0c0a;
   --sf-ink-inverse: #f8f3ea;
 
@@ -219,9 +220,13 @@
   --sf-hairline: color-mix(in srgb, var(--sf-ink) 9%, transparent);
   --sf-stone: color-mix(in srgb, var(--sf-edge-strong) 45%, var(--sf-surface));
   --sf-copper-wash: color-mix(in srgb, var(--sf-accent) 8%, transparent);
-  --sf-shadow-soft: 0 1px 2px color-mix(in srgb, var(--sf-ink) 6%, transparent);
-  --sf-shadow-card: 0 26px 60px -38px color-mix(in srgb, var(--sf-ink) 60%, transparent);
-  --sf-shadow-float: 0 60px 120px -70px color-mix(in srgb, var(--sf-ink) 78%, transparent);
+  --sf-shadow-soft:
+    0 1px 2px color-mix(in srgb, var(--sf-ink) 8%, transparent),
+    0 4px 12px -8px color-mix(in srgb, var(--sf-ink) 14%, transparent);
+  --sf-shadow-card:
+    0 2px 6px color-mix(in srgb, var(--sf-ink) 8%, transparent),
+    0 20px 42px -26px color-mix(in srgb, var(--sf-ink) 48%, transparent);
+  --sf-shadow-float: 0 44px 96px -52px color-mix(in srgb, var(--sf-ink) 72%, transparent);
   --sf-shadow-studio:
     0 2px 4px color-mix(in srgb, var(--sf-ink) 8%, transparent),
     0 50px 100px -60px color-mix(in srgb, var(--sf-ink) 65%, transparent);
@@ -242,6 +247,8 @@
   --color-sf-edge: var(--sf-edge);
   --color-sf-edge-strong: var(--sf-edge-strong);
   --color-sf-accent: var(--sf-accent);
+  --color-sf-accent-light: var(--sf-accent-light);
+  --color-sf-border: var(--sf-edge);
   --color-sf-inverse: var(--sf-inverse);
   --color-sf-ink-inverse: var(--sf-ink-inverse);
   --color-sf-stone: var(--sf-stone);
@@ -257,7 +264,6 @@
   --text-sf-body: 1rem;
   --text-sf-caption: 0.8125rem;
   --tracking-sf-wide: 0.16em;
-  --tracking-sf-tighter: -0.015em;
   --radius-sf: 2px;
   --radius-sf-lg: 4px;
   --radius-sf-xl: 6px;
@@ -286,6 +292,14 @@
   .sf-eyebrow-latin {
     letter-spacing: var(--tracking-sf-wide);
     text-transform: uppercase;
+  }
+
+  /* Persian is a joined script: tracking breaks the connections between
+     letters. Keep letter-spacing at zero on every storefront text element;
+     only Latin `.sf-eyebrow-latin` labels (and their children) inherit the
+     wide Latin tracking. */
+  [data-surface='storefront'] :where(h1, h2, h3, h4, h5, h6, p, span, a, button, label, legend, li, dt, dd, th, td, option):not(.sf-eyebrow-latin):not(.sf-eyebrow-latin *):not(.sf-code):not(.sf-code *) {
+    letter-spacing: 0;
   }
 
   /* Latin machine values (a size code) inside storefront RTL text. Same rule as
@@ -377,21 +391,28 @@
     display: flex;
     flex-direction: column;
     height: 100%;
+    overflow: hidden;
+    border: 1px solid var(--sf-edge);
+    border-radius: var(--radius-sf-lg);
     background-color: var(--sf-surface);
+    box-shadow: var(--sf-shadow-soft);
     transition:
-      box-shadow var(--sf-duration-slow) var(--sf-ease),
-      transform var(--sf-duration-slow) var(--sf-ease);
+      box-shadow var(--sf-duration-base) var(--sf-ease),
+      transform var(--sf-duration-base) var(--sf-ease),
+      border-color var(--sf-duration-base) var(--sf-ease);
   }
 
   .sf-piece:hover,
   .sf-piece:focus-within {
     transform: translateY(-4px);
+    border-color: var(--sf-edge-strong);
     box-shadow: var(--sf-shadow-card);
   }
 
   .sf-piece-media {
     position: relative;
     overflow: hidden;
+    border-block-end: 1px solid var(--sf-edge);
     background-color: var(--sf-surface-muted);
   }
 
@@ -401,6 +422,13 @@
     inset: 0;
     box-shadow: inset 0 0 0 1px var(--sf-hairline);
     pointer-events: none;
+  }
+
+  /* Touch screens have no hover: keep the colour swatches and count visible. */
+  @media (hover: none) {
+    .sf-piece-media .sf-color-strip {
+      opacity: 1;
+    }
   }
 
   /* Floating actions: they appear on hover and on keyboard focus-within, and
@@ -436,8 +464,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 3rem;
+    height: 3rem;
     border: 1px solid var(--sf-edge-strong);
     border-radius: var(--radius-sf-pill);
     background-color: var(--sf-glass-strong);
@@ -467,7 +495,8 @@
   .sf-nav-link {
     position: relative;
     color: var(--sf-ink);
-    /* 0.75rem block padding lifts the 13px label to a 44px touch target. */
+    /* 48px minimum touch target; block padding lifts the 13px label. */
+    min-height: 3rem;
     padding-block: 0.75rem;
     transition: color var(--sf-duration-fast) var(--sf-ease);
   }
@@ -505,7 +534,58 @@
     position: relative;
     isolation: isolate;
     overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--sf-accent-light) 34%, transparent);
+    border-radius: var(--radius-sf-xl);
     background-color: var(--sf-inverse);
+    box-shadow: var(--sf-shadow-float);
+  }
+
+  /* Ambient bronze light behind the editorial stage. */
+  .sf-hero-ambient {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        60% 72% at 82% 10%,
+        color-mix(in srgb, var(--sf-accent-light) 22%, transparent) 0%,
+        transparent 64%
+      ),
+      radial-gradient(
+        52% 64% at 12% 92%,
+        color-mix(in srgb, var(--sf-accent) 32%, transparent) 0%,
+        transparent 72%
+      );
+  }
+
+  /* Small glass campaign badge. */
+  .sf-hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--sf-accent-light) 46%, transparent);
+    border-radius: var(--radius-sf-pill);
+    background-color: color-mix(in srgb, var(--sf-inverse) 62%, transparent);
+    padding: 0.4rem 0.8rem;
+    color: var(--sf-accent-light);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--sf-ink-inverse) 12%, transparent),
+      0 12px 30px -20px color-mix(in srgb, var(--sf-inverse) 85%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  /* Quiet glass strip for the hero facts. */
+  .sf-hero-note {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--sf-ink-inverse) 16%, transparent);
+    border-radius: var(--radius-sf-lg);
+    background-color: color-mix(in srgb, var(--sf-inverse) 48%, transparent);
+    padding: 0.65rem 0.85rem;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
   }
 
   .sf-hero-print {
@@ -525,14 +605,14 @@
     background:
       linear-gradient(
         to var(--sf-hero-from, left),
-        color-mix(in srgb, var(--sf-inverse) 92%, transparent) 0%,
-        color-mix(in srgb, var(--sf-inverse) 62%, transparent) 46%,
-        color-mix(in srgb, var(--sf-inverse) 18%, transparent) 82%
+        color-mix(in srgb, var(--sf-inverse) 96%, transparent) 0%,
+        color-mix(in srgb, var(--sf-inverse) 74%, transparent) 46%,
+        color-mix(in srgb, var(--sf-inverse) 34%, transparent) 82%
       ),
       linear-gradient(
         to top,
-        color-mix(in srgb, var(--sf-inverse) 78%, transparent) 0%,
-        transparent 55%
+        color-mix(in srgb, var(--sf-inverse) 86%, transparent) 0%,
+        transparent 58%
       );
   }
 
@@ -545,9 +625,9 @@
       background:
         linear-gradient(
           to top,
-          color-mix(in srgb, var(--sf-inverse) 88%, transparent) 0%,
-          color-mix(in srgb, var(--sf-inverse) 62%, transparent) 42%,
-          color-mix(in srgb, var(--sf-inverse) 38%, transparent) 100%
+          color-mix(in srgb, var(--sf-inverse) 92%, transparent) 0%,
+          color-mix(in srgb, var(--sf-inverse) 70%, transparent) 42%,
+          color-mix(in srgb, var(--sf-inverse) 48%, transparent) 100%
         );
     }
   }
@@ -570,9 +650,9 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    /* 44px touch target; the ring pseudo-element keeps the visual pin small. */
-    width: 2.75rem;
-    height: 2.75rem;
+    /* 48px touch target; the ring pseudo-element keeps the visual pin small. */
+    width: 3rem;
+    height: 3rem;
     border: 1px solid color-mix(in srgb, var(--sf-ink-inverse) 70%, transparent);
     border-radius: var(--radius-sf-pill);
     background-color: color-mix(in srgb, var(--sf-inverse) 45%, transparent);
@@ -754,7 +834,7 @@
   /* Film-strip scrub: a hairline track with a bronze handle. */
   .sf-scrub {
     width: 100%;
-    height: 2.75rem;
+    height: 3rem;
     appearance: none;
     background: transparent;
     cursor: ew-resize;
@@ -857,8 +937,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 3rem;
+    height: 3rem;
     border-radius: var(--radius-sf-pill);
     color: var(--sf-ink);
     transition:
@@ -934,6 +1014,77 @@
   .sf-scroll::-webkit-scrollbar-thumb {
     border-radius: var(--radius-sf-pill);
     background-color: var(--sf-edge-strong);
+  }
+
+  /* Homepage editorial prototype — scoped to `.sf-home` only. Warm ivory and
+     charcoal base with one accent sampled from the campaign photograph
+     (travertine wall / camel coat): a terracotta that clears AA on ivory. */
+  .sf-home {
+    --home-accent-ink: #8a4a26;
+    --home-accent-soft: #e0b387;
+    --home-charcoal: #171512;
+    --home-ivory: #f6f0e6;
+  }
+
+  .sf-home-hero {
+    overflow: hidden;
+    border: 1px solid var(--home-charcoal);
+    border-radius: var(--radius-sf-lg);
+    background-color: var(--home-charcoal);
+    box-shadow: var(--sf-shadow-card);
+  }
+
+  .sf-home-hero-panel {
+    background-color: var(--home-charcoal);
+    color: var(--home-ivory);
+  }
+
+  /* The global storefront focus ring is warm ink; on the charcoal panel it
+     switches to ivory so keyboard focus stays visible. */
+  .sf-home-hero-panel :focus-visible {
+    outline-color: var(--sf-ink-inverse);
+  }
+
+  .sf-home-accent-ink {
+    color: var(--home-accent-ink);
+  }
+
+  .sf-home-accent-soft {
+    color: var(--home-accent-soft);
+  }
+
+  .sf-home-rule {
+    height: 1px;
+    background: linear-gradient(
+      to left,
+      var(--home-accent-ink),
+      color-mix(in srgb, var(--home-accent-ink) 12%, transparent)
+    );
+  }
+
+  .sf-home-hero .sf-home-rule {
+    background: linear-gradient(
+      to left,
+      var(--home-accent-soft),
+      color-mix(in srgb, var(--home-accent-soft) 12%, transparent)
+    );
+  }
+
+  .sf-home-hero-caption {
+    position: absolute;
+    inset-block-end: 1rem;
+    inset-inline-start: 1rem;
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid color-mix(in srgb, var(--home-ivory) 35%, transparent);
+    border-radius: var(--radius-sf-pill);
+    background-color: color-mix(in srgb, var(--home-charcoal) 78%, transparent);
+    padding: 0.4rem 0.85rem;
+    color: var(--sf-ink-inverse);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
   }
 }
 

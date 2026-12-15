@@ -9,7 +9,7 @@ export function CatalogPageHeader() {
   return (
     <header className="border-b border-sf-edge pb-8">
       <SectionEyebrow>فروشگاه پوشاک · کاتالوگ</SectionEyebrow>
-      <h1 className="mt-2 font-display text-sf-title font-semibold text-sf-ink">
+      <h1 className="mt-2 font-display text-sf-title font-semibold leading-[1.25] text-sf-ink">
         همهٔ محصولات
       </h1>
       <p className="mt-3 max-w-2xl text-sf-caption leading-relaxed text-sf-ink-muted">
