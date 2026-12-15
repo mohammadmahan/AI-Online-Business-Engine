@@ -157,7 +157,7 @@ function PostRow({
 
   return (
     <div
-      className="grid gap-2 rounded-[--radius-cp] border border-edge bg-surface-muted p-3"
+      className="grid gap-2 rounded-cp border border-edge bg-surface-muted p-3"
       data-post-field={post.id}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -312,7 +312,7 @@ export function CopyPreviewView({
             {sections.map((section) => (
               <section
                 key={section.id}
-                className="grid gap-2 rounded-[--radius-cp] border border-edge p-3"
+                className="grid gap-2 rounded-cp border border-edge p-3"
                 data-channel={section.id}
               >
                 <header className="flex flex-wrap items-baseline gap-2">
@@ -336,7 +336,7 @@ export function CopyPreviewView({
             ))}
 
             {applyToProduct !== undefined ? (
-              <div className="grid gap-2 rounded-[--radius-cp] border border-edge bg-surface-muted p-3">
+              <div className="grid gap-2 rounded-cp border border-edge bg-surface-muted p-3">
                 <button
                   type="button"
                   className={buttonClass.primary}
@@ -358,7 +358,7 @@ export function CopyPreviewView({
                     role="alertdialog"
                     aria-labelledby="apply-confirm-title"
                     aria-describedby="apply-confirm-body"
-                    className="grid gap-2 rounded-[--radius-cp] border border-danger/40 bg-surface p-3"
+                    className="grid gap-2 rounded-cp border border-danger/40 bg-surface p-3"
                     data-apply-confirm
                   >
                     <p

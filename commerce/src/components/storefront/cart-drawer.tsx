@@ -153,7 +153,7 @@ export function CartDrawer() {
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <Link
                       href={`/products/${line.productSlug}`}
-                      className="break-words font-display text-base font-semibold leading-snug text-sf-ink underline-offset-4 hover:underline"
+                      className="inline-flex min-h-11 items-center break-words font-display text-base font-semibold leading-snug text-sf-ink underline-offset-4 hover:underline"
                       onClick={closeCart}
                     >
                       {line.productTitle}
@@ -166,7 +166,7 @@ export function CartDrawer() {
                     </p>
                     <button
                       type="button"
-                      className="mt-auto inline-flex w-fit items-center gap-1 text-[0.75rem] text-sf-ink-muted underline-offset-4 transition-colors hover:text-sf-ink hover:underline"
+                      className="-ms-2 mt-auto inline-flex min-h-11 min-w-11 w-fit items-center justify-center gap-1 px-2 text-[0.75rem] text-sf-ink-muted underline-offset-4 transition-colors hover:text-sf-ink hover:underline"
                       aria-label={`حذف ${line.productTitle} از سبد خرید`}
                       onClick={() => remove(line.variantId)}
                     >
@@ -233,9 +233,12 @@ export function CartDrawer() {
               </dd>
             </dl>
             <div className="sf-receipt-rule mt-3" />
-            <dl className="mt-3 flex items-baseline justify-between gap-4">
+            {/* On a phone the label and the display-face total do not fit one
+                row, and the amount split «تومان» onto its own line. Stack them
+                and keep the amount unbroken. */}
+            <dl className="mt-3 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
               <dt className="text-sf-caption text-sf-ink-muted">جمع کالاها (نمایشی)</dt>
-              <dd className="font-display text-sf-title font-semibold text-sf-ink">
+              <dd className="whitespace-nowrap font-display text-sf-title font-semibold text-sf-ink">
                 {formatToman(subtotal)}
               </dd>
             </dl>

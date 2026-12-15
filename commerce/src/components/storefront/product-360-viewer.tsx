@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Pause, Play, Rotate3d } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Maximize2, Minimize2, Pause, Play, Rotate3d } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
@@ -53,6 +53,8 @@ export function Product360Viewer({
   const [touched, setTouched] = useState(false);
   const [ready, setReady] = useState(false);
   const [loadedCount, setLoadedCount] = useState(0);
+  /** Phone-friendly fullscreen: the viewer fills the viewport, Escape leaves. */
+  const [expanded, setExpanded] = useState(false);
 
   const indexRef = useRef(0);
   const widthRef = useRef(0);
@@ -230,10 +232,30 @@ export function Product360Viewer({
     [],
   );
 
+  // Fullscreen keeps the page still underneath and lets Escape close it, so it
+  // behaves like the dialogs elsewhere on the storefront.
+  useEffect(() => {
+    if (!expanded) {
+      return undefined;
+    }
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setExpanded(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [expanded]);
+
   const label = colorLabel ? `${title} — رنگ ${colorLabel}` : title;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={cn('flex flex-col gap-4', expanded && 'sf-viewer-expanded')}>
       <div className="sf-studio">
         <div className="sf-studio-inner">
       <div
@@ -345,7 +367,7 @@ export function Product360Viewer({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             className={sfButton.icon}
@@ -388,6 +410,19 @@ export function Product360Viewer({
               <Play aria-hidden="true" size={16} />
             )}
             {playing ? 'توقف چرخش' : 'چرخش خودکار'}
+          </button>
+          <button
+            type="button"
+            className={sfButton.compact}
+            aria-pressed={expanded}
+            onClick={() => setExpanded((current) => !current)}
+          >
+            {expanded ? (
+              <Minimize2 aria-hidden="true" size={16} />
+            ) : (
+              <Maximize2 aria-hidden="true" size={16} />
+            )}
+            {expanded ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه'}
           </button>
         </div>
 

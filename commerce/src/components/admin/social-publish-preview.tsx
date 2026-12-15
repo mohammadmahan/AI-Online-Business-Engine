@@ -46,7 +46,7 @@ export function SocialChannelPreview({
 }) {
   const buttons = snapshotButtons(snapshot);
   return (
-    <div className="grid gap-1 rounded-[--radius-cp] border border-edge bg-surface-muted p-3">
+    <div className="grid gap-1 rounded-cp border border-edge bg-surface-muted p-3">
       <span className="text-cp-label font-semibold text-ink">متن دقیق {label}</span>
       <p
         className="whitespace-pre-wrap text-cp-body text-ink"

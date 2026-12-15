@@ -145,7 +145,7 @@ export function ImageUploader({
       ) : null}
 
       {pending.length > 0 ? (
-        <section className="rounded-[--radius-cp] border border-warning p-3">
+        <section className="rounded-cp border border-warning p-3">
           <h3 className="text-cp-label font-semibold text-ink">
             پیش‌نمایش فشرده‌شده ({formatCountFa(pending.length)} تصویر — ذخیره نشده)
           </h3>
@@ -156,7 +156,7 @@ export function ImageUploader({
                 <img
                   src={preview.dataUrl}
                   alt={`پیش‌نمایش ${preview.fileName}`}
-                  className="h-28 w-40 rounded-[--radius-cp] border border-edge object-cover"
+                  className="h-28 w-40 rounded-cp border border-edge object-cover"
                 />
                 <p className="mt-1 truncate text-cp-caption text-ink-muted">{preview.fileName}</p>
                 <p className="text-cp-caption text-ink-muted">
@@ -181,7 +181,7 @@ export function ImageUploader({
           گالری محصول ({formatCountFa(images.length)} تصویر پیوست‌شده)
         </h3>
         {images.length === 0 ? (
-          <p className="mt-2 rounded-[--radius-cp] border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
+          <p className="mt-2 rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
             تصویری پیوست نشده است؛ تصویر برای این مرحله اختیاری است (D-172 §1.4).
           </p>
         ) : (
@@ -189,7 +189,7 @@ export function ImageUploader({
             {images.map((image, index) => (
               <li
                 key={`${image.storagePath}-${index}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[--radius-cp] border border-edge p-2"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-cp border border-edge p-2"
               >
                 <span className="flex items-center gap-2 text-cp-label">
                   <ImageIcon aria-hidden="true" size={16} />

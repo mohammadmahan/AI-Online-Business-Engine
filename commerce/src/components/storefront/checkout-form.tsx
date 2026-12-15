@@ -586,8 +586,12 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
                   {line.productTitle}
                   <span className="mt-1 block text-sf-caption text-sf-ink-muted">
                     {line.colorName} · اندازه <span className="sf-code">{line.size}</span> · تعداد{' '}
-                    <span className="sf-code">{formatCountFa(line.quantity)}</span> (حداکثر{' '}
-                    <span className="sf-code">{formatCountFa(MAX_LINE_QUANTITY)}</span>)
+                    <span className="sf-code">{formatCountFa(line.quantity)}</span>{' '}
+                    {/* The limit note stays in one piece: on a phone it used to
+                        break between «(حداکثر» and its number. */}
+                    <span className="whitespace-nowrap">
+                      (حداکثر <span className="sf-code">{formatCountFa(MAX_LINE_QUANTITY)}</span>)
+                    </span>
                   </span>
                 </span>
                 <span className="shrink-0 text-sf-caption text-sf-ink">
@@ -699,8 +703,8 @@ function CheckoutSuccess({ result }: { result: OrderPlaced }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <dt className="text-sf-ink-muted">وضعیت پرداخت</dt>
           <dd>
-            <span className="inline-flex items-center gap-2 border border-sf-edge-strong px-2 py-1 text-sf-caption text-sf-ink">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-sf-ink" />
+            <span className="inline-flex items-center gap-2 rounded-sf-pill border border-sf-edge-strong bg-sf-canvas px-3 py-1 text-sf-caption text-sf-ink">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-sf-accent" />
               {PAYMENT_STATUS_LABELS[result.payment.status]}{' '}
               <span className="sf-code">{result.payment.status}</span>
             </span>

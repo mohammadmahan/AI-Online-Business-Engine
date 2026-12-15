@@ -83,7 +83,7 @@ export function ProductCard({ card }: { card: StorefrontProductCard }) {
       <div className="flex flex-1 flex-col gap-1 px-0.5 pb-1 pt-4">
         <p className="sf-eyebrow">{card.categoryName}</p>
         <h3 className="break-words font-display text-lg font-semibold leading-snug text-sf-ink">
-          <Link href={`/products/${card.slug}`} className="sf-link">
+          <Link href={`/products/${card.slug}`} className="sf-link -my-2.5 inline-block py-2.5">
             {card.title}
           </Link>
         </h3>

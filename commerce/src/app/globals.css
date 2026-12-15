@@ -119,16 +119,38 @@
 }
 
 @layer utilities {
+  /* D-177 Step 4: the merchant panel keeps the 44px target at every pointer.
+     On a desktop it was 24px, which measured 32–42px on real controls. */
   .cp-target {
-    min-width: 24px;
-    min-height: 24px;
+    min-width: 44px;
+    min-height: 44px;
   }
 
-  @media (pointer: coarse) {
-    .cp-target {
-      min-width: 44px;
-      min-height: 44px;
-    }
+  /* Refined scrollbar for the panel's wide tables and its phone tab strip. */
+  .cp-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--cp-border-strong) transparent;
+  }
+
+  .cp-scroll::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+  }
+
+  .cp-scroll::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background-color: var(--cp-border-strong);
+  }
+
+  /* Headline metric in a stat card: one line, tabular, tighter than display. */
+  .cp-stat {
+    color: var(--cp-text);
+    font-size: clamp(1.5rem, 1.2rem + 0.8vw, 1.875rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
   /* Latin machine values (SKU, coupon code, tracking code) inside RTL text. */
@@ -445,7 +467,8 @@
   .sf-nav-link {
     position: relative;
     color: var(--sf-ink);
-    padding-block: 0.5rem;
+    /* 0.75rem block padding lifts the 13px label to a 44px touch target. */
+    padding-block: 0.75rem;
     transition: color var(--sf-duration-fast) var(--sf-ease);
   }
 
@@ -547,8 +570,9 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.25rem;
-    height: 2.25rem;
+    /* 44px touch target; the ring pseudo-element keeps the visual pin small. */
+    width: 2.75rem;
+    height: 2.75rem;
     border: 1px solid color-mix(in srgb, var(--sf-ink-inverse) 70%, transparent);
     border-radius: var(--radius-sf-pill);
     background-color: color-mix(in srgb, var(--sf-inverse) 45%, transparent);
@@ -594,6 +618,11 @@
   /* The small editorial label a marker opens. */
   .sf-hotspot-card {
     position: absolute;
+    /* The marker wrapper has no height of its own (both children are absolute),
+       so the card is offset from the pin explicitly. Without this the card sat on
+       top of the pin and swallowed the click that closes it. */
+    top: 3.5rem;
+    inset-inline-start: 0;
     z-index: 2;
     width: min(15rem, 62vw);
     border: 1px solid color-mix(in srgb, var(--sf-ink-inverse) 22%, transparent);
@@ -703,6 +732,23 @@
     inset-block-end: 0.5rem;
     inset-inline-end: 0.5rem;
     border-width: 0 1px 1px 0;
+  }
+
+  /* Fullscreen 360 studio: fills the viewport and covers the masthead (z-40)
+     and the sticky buy bar (z-30). The viewer owns the screen while expanded, so
+     nothing else on the page is reachable until it closes. */
+  .sf-viewer-expanded {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    overflow-y: auto;
+    background-color: var(--sf-canvas);
+    padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+  }
+
+  .sf-viewer-expanded .sf-studio-inner {
+    width: min(100%, calc((100dvh - 15rem) * 0.75));
+    margin-inline: auto;
   }
 
   /* Film-strip scrub: a hairline track with a bronze handle. */

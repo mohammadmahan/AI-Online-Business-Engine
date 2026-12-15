@@ -33,7 +33,9 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-[--radius-cp] border px-2 py-0.5 text-cp-caption font-medium transition-colors duration-150',
+        // A pill with a hairline and a leading dot: state reads at a glance and
+        // the label never breaks mid-word inside a narrow table column.
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-cp-caption font-semibold leading-none transition-colors duration-150 before:block before:size-1.5 before:shrink-0 before:rounded-full before:bg-current before:opacity-80 before:content-['']",
         TONE_CLASS[tone],
         className,
       )}
@@ -50,7 +52,7 @@ export function Card({ children, className }: { children: ReactNode; className?:
         // `min-w-0` lets a card be a grid/flex child narrower than its table:
         // without it the table's 48rem min-width stretched the whole admin page
         // to 818px at 390 (measured) instead of scrolling inside its own box.
-        'min-w-0 rounded-[--radius-cp] border border-edge bg-surface p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6',
+        'min-w-0 rounded-cp border border-edge bg-surface p-4 shadow-sm sm:p-6',
         className,
       )}
     >
@@ -69,11 +71,11 @@ export function CardHeader({
   action?: ReactNode;
 }) {
   return (
-    <header className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-edge/60 pb-3">
+    <header className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-edge pb-3">
       <div className="min-w-0">
-        <h2 className="text-cp-heading font-semibold leading-snug text-ink">{title}</h2>
+        <h2 className="text-base font-semibold leading-snug text-ink">{title}</h2>
         {description ? (
-          <p className="mt-1 max-w-2xl text-cp-label leading-relaxed text-ink-muted">
+          <p className="mt-1 max-w-2xl text-cp-caption leading-relaxed text-ink-muted">
             {description}
           </p>
         ) : null}
@@ -93,11 +95,13 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-3">
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-edge pb-5">
       <div className="min-w-0">
-        <h1 className="text-cp-display font-bold leading-tight text-ink">{title}</h1>
+        <h1 className="text-cp-display font-bold leading-tight tracking-[-0.01em] text-ink">
+          {title}
+        </h1>
         {description ? (
-          <p className="mt-1.5 max-w-3xl text-cp-label leading-relaxed text-ink-muted">
+          <p className="mt-2 max-w-3xl text-cp-label leading-relaxed text-ink-muted">
             {description}
           </p>
         ) : null}
@@ -122,7 +126,7 @@ export function Banner({
   children?: ReactNode;
 }) {
   return (
-    <div className={cn('rounded-[--radius-cp] border p-4', TONE_CLASS[tone])} role="status">
+    <div className={cn('rounded-cp border p-4', TONE_CLASS[tone])} role="status">
       <p className="text-cp-label font-semibold">{title}</p>
       {children ? <div className="mt-1 text-cp-label">{children}</div> : null}
     </div>
@@ -131,7 +135,7 @@ export function Banner({
 
 export function Placeholder({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-[--radius-cp] border border-dashed border-edge-strong bg-surface-muted p-4 text-cp-label text-ink-muted">
+    <div className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-4 text-cp-label text-ink-muted">
       {children}
     </div>
   );
@@ -173,15 +177,15 @@ export function Field({
 }
 
 export const inputClass =
-  'cp-target w-full rounded-[--radius-cp] border border-edge-strong bg-surface px-3 py-2 text-cp-body text-ink placeholder:text-ink-muted';
+  'cp-target w-full rounded-cp border border-edge-strong bg-surface px-3 py-2 text-cp-body text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-ink-muted hover:border-ink/50 focus:border-primary';
 
 export const buttonClass = {
   primary:
-    'cp-target inline-flex items-center gap-2 rounded-[--radius-cp] border border-primary bg-primary px-4 py-2 text-cp-label font-medium text-on-primary transition-[background-color,box-shadow] duration-150 hover:opacity-90 hover:shadow-sm disabled:opacity-60',
+    'cp-target inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-cp border border-primary bg-primary px-4 py-2 text-cp-label font-medium text-on-primary shadow-sm transition-[background-color,box-shadow,opacity] duration-150 hover:opacity-90 hover:shadow disabled:opacity-60',
   neutral:
-    'cp-target inline-flex items-center gap-2 rounded-[--radius-cp] border border-edge-strong bg-surface px-3 py-2 text-cp-label text-ink transition-[background-color,border-color] duration-150 hover:border-primary hover:bg-surface-muted disabled:opacity-60',
+    'cp-target inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-cp border border-edge-strong bg-surface px-3 py-2 text-cp-label font-medium text-ink transition-[background-color,border-color] duration-150 hover:border-ink hover:bg-surface-muted disabled:opacity-60',
   danger:
-    'cp-target inline-flex items-center gap-2 rounded-[--radius-cp] border border-danger bg-danger px-3 py-2 text-cp-label font-medium text-on-danger transition-opacity duration-150 hover:opacity-90 disabled:opacity-60',
+    'cp-target inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-cp border border-danger bg-danger px-3 py-2 text-cp-label font-medium text-on-danger shadow-sm transition-opacity duration-150 hover:opacity-90 disabled:opacity-60',
 } as const;
 
 export function Table({
@@ -201,7 +205,13 @@ export function Table({
   compact?: boolean;
 }) {
   return (
-    <div className="w-full min-w-0 overflow-x-auto" style={{ contain: 'paint' }}>
+    <div
+      role="region"
+      aria-label={caption}
+      tabIndex={0}
+      className="cp-scroll w-full min-w-0 overflow-x-auto rounded-cp border border-edge"
+      style={{ contain: 'paint' }}
+    >
       <table
         className={cn(
           'w-full border-collapse text-cp-label',
@@ -209,8 +219,8 @@ export function Table({
         )}
       >
         <caption className="sr-only">{caption}</caption>
-        <thead className="bg-surface-muted text-ink">{head}</thead>
-        <tbody className="[&>tr]:transition-colors [&>tr:hover]:bg-surface-muted/60">
+        <thead className="bg-canvas text-ink-muted">{head}</thead>
+        <tbody className="[&>tr]:transition-colors [&>tr:hover]:bg-canvas [&>tr:last-child>td]:border-b-0">
           {children}
         </tbody>
       </table>
@@ -222,7 +232,7 @@ export function Th({ children, scope = 'col' }: { children: ReactNode; scope?: '
   return (
     <th
       scope={scope}
-      className="whitespace-nowrap border-b border-edge px-3 py-2.5 text-start font-semibold"
+      className="whitespace-nowrap border-b border-edge px-3 py-3 text-start text-cp-caption font-semibold"
     >
       {children}
     </th>
@@ -231,7 +241,7 @@ export function Th({ children, scope = 'col' }: { children: ReactNode; scope?: '
 
 export function Td({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <td className={cn('border-b border-edge px-3 py-2.5 align-middle', className)}>{children}</td>
+    <td className={cn('border-b border-edge px-3 py-3 align-middle text-ink', className)}>{children}</td>
   );
 }
 
@@ -249,7 +259,7 @@ export function Skeleton({ className }: { className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className={cn('block animate-pulse rounded-[--radius-cp] bg-surface-muted', className)}
+      className={cn('block animate-pulse rounded-cp bg-surface-muted', className)}
     />
   );
 }

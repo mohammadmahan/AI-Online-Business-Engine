@@ -105,11 +105,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   return (
     <article>
       <nav aria-label="مسیر صفحه" className="text-sf-caption text-sf-ink-muted">
-        <Link href="/" className="sf-link">
+        <Link href="/" className="sf-link inline-flex min-h-11 min-w-11 items-center justify-center">
           خانه
         </Link>
         <span aria-hidden="true"> / </span>
-        <Link href="/catalog" className="sf-link">
+        <Link href="/catalog" className="sf-link inline-flex min-h-11 items-center">
           همهٔ محصولات
         </Link>
         <span aria-hidden="true"> / </span>

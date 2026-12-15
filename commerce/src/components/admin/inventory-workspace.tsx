@@ -133,7 +133,11 @@ export function InventoryWorkspace({
             key={chip.key}
             type="button"
             aria-pressed={filter === chip.key}
-            className={cn(buttonClass.neutral, filter === chip.key && 'border-primary font-semibold')}
+            className={
+              filter === chip.key
+                ? 'cp-target inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-cp border border-ink bg-ink px-3 py-2 text-cp-label font-semibold text-surface transition-colors duration-150 hover:bg-ink'
+                : buttonClass.neutral
+            }
             onClick={() => setFilter(chip.key)}
           >
             {chip.label} ({formatCountFa(chip.count)})
@@ -142,7 +146,7 @@ export function InventoryWorkspace({
       </div>
 
       {visible.length === 0 ? (
-        <p className="rounded-[--radius-cp] border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
+        <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
           در این فیلتر سطری وجود ندارد.
         </p>
       ) : (

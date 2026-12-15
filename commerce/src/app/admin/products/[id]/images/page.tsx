@@ -90,7 +90,7 @@ async function ProductEditor({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="flex flex-wrap items-center gap-2 rounded-[--radius-cp] border border-edge bg-surface-muted p-3 text-cp-label text-ink-muted">
+      <p className="flex flex-wrap items-center gap-2 rounded-cp border border-edge bg-surface-muted p-3 text-cp-label text-ink-muted">
         <span className="font-semibold text-ink">{product.title}</span>
         <span className="cp-code">{product.slug}</span>
         <Badge

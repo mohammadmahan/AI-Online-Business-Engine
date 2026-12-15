@@ -79,7 +79,9 @@ export function FashionHero() {
       <div className="relative mx-auto flex min-h-[42rem] w-full max-w-6xl flex-col justify-between gap-12 px-4 py-8 text-sf-ink-inverse sm:min-h-[46rem] sm:px-8 sm:py-10">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sf-ink-inverse/20 pb-4">
           <p className="sf-eyebrow sf-eyebrow-latin text-[0.625rem] font-medium text-sf-ink-inverse/75">
-            Wardrobe Edit — Autumn 1406
+            {/* `.sf-eyebrow` sets its own ink colour and wins over a utility on
+                the same element, so the inverse colour goes on an inner span. */}
+            <span className="text-sf-ink-inverse/75">Wardrobe Edit — Autumn 1406</span>
           </p>
           <p className="text-sf-caption text-sf-ink-inverse/75">مجموعهٔ پوشاک زنانه</p>
         </div>

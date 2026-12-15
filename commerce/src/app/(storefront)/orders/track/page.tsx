@@ -114,20 +114,25 @@ export default async function OrderTrackPage({
       {submitted ? (
         <section aria-live="polite" className="mt-10 max-w-2xl">
           {repository === null ? (
-            <p className="border border-sf-accent bg-sf-surface p-4 text-sf-caption leading-relaxed text-sf-ink">
+            <p className="rounded-sf-lg border border-sf-accent bg-sf-surface p-4 text-sf-caption leading-relaxed text-sf-ink shadow-sf-soft">
               پیگیری سفارش در حال حاضر در دسترس نیست.
             </p>
           ) : order === null ? (
             <p
               role="status"
-              className="border border-sf-edge bg-sf-surface p-4 text-sf-caption leading-relaxed text-sf-ink-muted"
+              className="rounded-sf-lg border border-sf-edge bg-sf-surface p-4 text-sf-caption leading-relaxed text-sf-ink-muted shadow-sf-soft"
             >
               سفارشی با این شمارهٔ سفارش و شمارهٔ موبایل پیدا نشد. هر دو مقدار را بازبینی کنید؛ هر
               دو باید با همان سفارش هم‌خوان باشند.
             </p>
           ) : (
-            <div className="border border-sf-ink bg-sf-surface p-5 sm:p-8">
-              <h2 className="font-display text-sf-title font-semibold text-sf-ink">وضعیت سفارش</h2>
+            <div className="relative overflow-hidden rounded-sf-lg border border-sf-ink bg-sf-surface p-5 shadow-sf-float sm:p-8">
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-1 bg-linear-to-l from-transparent via-sf-accent/70 to-transparent"
+              />
+              <SectionEyebrow>نتیجهٔ پیگیری</SectionEyebrow>
+              <h2 className="mt-2 font-display text-sf-title font-semibold text-sf-ink">وضعیت سفارش</h2>
               <dl className="mt-5 flex flex-col gap-3 border-y border-sf-edge py-4 text-sf-caption">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <dt className="text-sf-ink-muted">شمارهٔ سفارش</dt>
@@ -135,7 +140,12 @@ export default async function OrderTrackPage({
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <dt className="text-sf-ink-muted">وضعیت</dt>
-                  <dd className="text-sf-ink">{ORDER_STATUS_LABELS[order.status]}</dd>
+                  <dd>
+                    <span className="inline-flex items-center gap-2 rounded-sf-pill border border-sf-edge-strong bg-sf-canvas px-3 py-1 text-sf-caption text-sf-ink">
+                      <span aria-hidden="true" className="size-1.5 rounded-full bg-sf-accent" />
+                      {ORDER_STATUS_LABELS[order.status]}
+                    </span>
+                  </dd>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <dt className="text-sf-ink-muted">تعداد کالا</dt>

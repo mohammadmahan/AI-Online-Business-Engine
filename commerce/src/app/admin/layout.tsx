@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 
+import { AdminNav } from '@/components/admin/admin-nav';
 import { logoutAction } from '@/server/actions/admin-auth';
 import { getAdminSession } from '@/server/auth/admin-request';
 import { isDatabaseConfigured } from '@/server/db-context';
@@ -30,68 +30,56 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const NAV = [
-  { href: '/admin', label: 'نمای کلی' },
-  { href: '/admin/products/new', label: 'افزودن محصول' },
-  { href: '/admin/categories', label: 'دسته‌بندی‌ها' },
-  { href: '/admin/inventory', label: 'موجودی و قیمت' },
-  { href: '/admin/orders', label: 'سفارش‌ها' },
-  { href: '/admin/promotions', label: 'تخفیف‌ها' },
-  { href: '/admin/assistant', label: 'دستیار هوش مصنوعی' },
-] as const;
-
 export default async function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const connected = isDatabaseConfigured();
   const session = await getAdminSession();
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="cp-no-print border-b border-edge bg-surface shadow-sm">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <p className="text-cp-label font-semibold text-ink">پنل مدیریت فروشگاه</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={
-                connected
-                  ? 'rounded-[--radius-cp] border border-success bg-success px-2 py-0.5 text-cp-caption text-on-success'
-                  : 'rounded-[--radius-cp] border border-warning bg-warning px-2 py-0.5 text-cp-caption text-on-warning'
-              }
-            >
-              {connected ? 'اتصال به پایگاهِ داده: تنظیم‌شده' : 'اتصال به پایگاهِ داده: تنظیم‌نشده'}
-            </span>
-            {session === null ? null : (
-              <>
-                <span className="text-cp-caption text-ink-muted">
-                  کاربر: <span className="cp-code">{session.username}</span>
-                </span>
-                <form action={logoutAction}>
-                  <button
-                    type="submit"
-                    className="cp-target rounded-[--radius-cp] border border-edge-strong bg-surface px-3 py-1.5 text-cp-caption text-ink transition-colors duration-150 hover:border-danger hover:text-danger"
-                  >
-                    خروج
-                  </button>
-                </form>
-              </>
-            )}
+      <header className="cp-no-print border-b border-edge bg-surface">
+        {/* Ink brand band: the panel's strongest surface, with the connection
+            state and the operator controls set on it as light pills. */}
+        <div className="bg-ink text-surface">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-8">
+            <p className="flex items-center gap-2.5 text-cp-label font-semibold text-surface">
+              <span
+                aria-hidden="true"
+                className="flex size-8 items-center justify-center rounded-cp border border-surface/25 bg-surface/10 text-cp-caption font-bold"
+              >
+                پ
+              </span>
+              پنل مدیریت فروشگاه
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={
+                  connected
+                    ? 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-success bg-success px-2.5 py-1 text-cp-caption font-medium leading-none text-on-success'
+                    : 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-warning bg-warning px-2.5 py-1 text-cp-caption font-medium leading-none text-on-warning'
+                }
+              >
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+                {connected ? 'اتصال به پایگاهِ داده: تنظیم‌شده' : 'اتصال به پایگاهِ داده: تنظیم‌نشده'}
+              </span>
+              {session === null ? null : (
+                <>
+                  <span className="text-cp-caption text-surface/75">
+                    کاربر: <span className="cp-code">{session.username}</span>
+                  </span>
+                  <form action={logoutAction}>
+                    <button
+                      type="submit"
+                      className="cp-target inline-flex items-center justify-center rounded-cp border border-surface/30 bg-transparent px-3.5 py-1.5 text-cp-caption font-medium text-surface transition-colors duration-150 hover:bg-surface hover:text-ink"
+                    >
+                      خروج
+                    </button>
+                  </form>
+                </>
+              )}
+            </div>
           </div>
         </div>
-        {session === null ? null : (
-          <nav aria-label="بخش‌های پنل" className="mx-auto max-w-6xl px-4 pb-3">
-            <ul className="flex flex-wrap gap-2">
-              {NAV.map((item) => (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className="cp-target inline-flex items-center rounded-[--radius-cp] border border-edge-strong bg-surface px-3 py-2 text-cp-label text-ink transition-[background-color,border-color] duration-150 hover:border-primary hover:bg-surface-muted"
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
+        {session === null ? null : <AdminNav />}
       </header>
       <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-8">
         {children}

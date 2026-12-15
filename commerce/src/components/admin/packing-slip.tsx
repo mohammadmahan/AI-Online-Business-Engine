@@ -20,7 +20,7 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
   const totals = computeTotals(order);
 
   return (
-    <article className="cp-slip rounded-[--radius-cp] border border-edge bg-surface p-6">
+    <article className="cp-slip rounded-cp border border-edge bg-surface p-6">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-edge pb-4">
         <div>
           <h1 className="text-cp-heading font-bold text-ink">فاکتور بسته‌بندی</h1>

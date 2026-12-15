@@ -93,7 +93,7 @@ export default async function StorefrontHomePage() {
                     دسته‌بندی‌ها
                   </h2>
                 </div>
-                <Link className="sf-link inline-flex items-center gap-1.5 text-sf-caption" href="/catalog">
+                <Link className="sf-link inline-flex min-h-11 items-center gap-1.5 text-sf-caption" href="/catalog">
                   همهٔ مجموعه‌ها
                   <ArrowUpRight aria-hidden="true" size={14} />
                 </Link>

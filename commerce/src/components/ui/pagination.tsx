@@ -78,7 +78,7 @@ export function PaginationBar({
               {target === page.page ? (
                 <span
                   aria-current="page"
-                  className="rounded-[--radius-cp] border border-ink bg-ink px-2 py-1 text-cp-caption font-semibold text-surface"
+                  className="rounded-cp border border-ink bg-ink px-2 py-1 text-cp-caption font-semibold text-surface"
                   data-page-current
                 >
                   {formatCountFa(target)}

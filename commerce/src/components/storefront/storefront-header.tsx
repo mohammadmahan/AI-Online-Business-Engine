@@ -55,7 +55,7 @@ export function StorefrontHeader() {
           genuinely narrow screens; from `sm` it is the single editorial row again.
         */}
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 py-3 sm:flex-nowrap sm:gap-4 sm:px-8 sm:py-4">
-          <Link href="/" className="group inline-flex shrink-0 items-center gap-2.5 sm:gap-3">
+          <Link href="/" className="group inline-flex min-h-11 shrink-0 items-center gap-2.5 sm:gap-3">
             <span
               aria-hidden="true"
               className="flex size-9 items-center justify-center rounded-sf border border-sf-ink bg-sf-ink font-display text-base font-semibold text-sf-ink-inverse transition-transform duration-500 group-hover:rotate-6 sm:size-10 sm:text-lg"

@@ -40,7 +40,7 @@ export const sfButton = {
     'inline-flex size-11 items-center justify-center rounded-sf border border-sf-edge-strong bg-sf-surface/60 text-sf-ink transition-[background-color,border-color] duration-200 hover:border-sf-ink hover:bg-sf-surface disabled:opacity-40',
   /** Compact labelled control; the Persian label carries the meaning, not colour. */
   compact:
-    'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-sf border border-sf-edge-strong px-3 text-sf-caption font-medium text-sf-ink transition-[background-color,border-color] duration-200 hover:border-sf-ink hover:bg-sf-surface disabled:opacity-40',
+    'inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-sf border border-sf-edge-strong px-3 text-sf-caption font-medium text-sf-ink transition-[background-color,border-color] duration-200 hover:border-sf-ink hover:bg-sf-surface disabled:opacity-40',
 } as const;
 
 /**
@@ -48,14 +48,14 @@ export const sfButton = {
  * radius. 44px minimum height keeps the touch target while the type stays small.
  */
 export const sfField =
-  'min-h-11 w-full rounded-sf border border-sf-edge-strong bg-sf-surface px-3 text-sf-body text-sf-ink transition-[border-color,box-shadow] duration-200 placeholder:text-sf-ink-muted hover:border-sf-ink/50 focus:border-sf-ink';
+  'min-h-11 w-full rounded-sf border border-sf-edge-strong bg-sf-surface px-3 text-sf-body text-sf-ink transition-[border-color,box-shadow] duration-200 placeholder:text-sf-ink-muted hover:border-sf-ink/50 focus:border-sf-ink aria-[invalid=true]:border-sf-accent aria-[invalid=true]:hover:border-sf-accent';
 
 /**
  * Facet chip: quiet hairline at rest, obsidian block when pressed. State is
  * carried by `aria-pressed` AND the filled treatment, never colour alone.
  */
 export const sfChip = {
-  base: 'inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-sf border px-3 text-sf-caption transition-[background-color,border-color,color] duration-200',
+  base: 'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-sf border px-3 text-sf-caption transition-[background-color,border-color,color] duration-200',
   rest: 'border-sf-edge-strong bg-transparent text-sf-ink hover:border-sf-ink hover:bg-sf-surface',
   active: 'border-sf-ink bg-sf-ink text-sf-ink-inverse hover:bg-sf-ink',
 } as const;

@@ -192,7 +192,7 @@ export function CouponManager({ coupons }: { coupons: CouponView[] }) {
       <Card>
         <CardHeader title="کدهای تخفیف" description="وضعیت هر کد از تاریخ انقضا و سقف استفاده محاسبه می‌شود." />
         {coupons.length === 0 ? (
-          <p className="rounded-[--radius-cp] border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
+          <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
             هنوز کد تخفیفی ثبت نشده است.
           </p>
         ) : (

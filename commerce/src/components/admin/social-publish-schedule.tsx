@@ -297,9 +297,10 @@ export function SocialScheduleFields({
     <div className="grid gap-3" data-schedule-fields>
       <div className="flex flex-wrap items-center gap-3">
         {(Object.keys(SCHEDULE_MODE_LABELS) as ScheduleMode[]).map((mode) => (
-          <label key={mode} className="flex items-center gap-2 text-cp-caption text-ink">
+          <label key={mode} className="flex min-h-11 cursor-pointer items-center gap-2 text-cp-caption text-ink">
             <input
               type="radio"
+              className="size-4 accent-ink"
               name="schedule-mode"
               checked={values.mode === mode}
               onChange={() => onChange({ mode })}
@@ -316,7 +317,7 @@ export function SocialScheduleFields({
             <label className="grid gap-1 text-cp-caption text-ink">
               کانال
               <select
-                className="cp-code rounded-[--radius-cp] border border-edge bg-surface p-2"
+                className="cp-target cp-code rounded-cp border border-edge-strong bg-surface p-2"
                 value={values.channel}
                 onChange={(event) =>
                   onChange({ channel: event.target.value as ScheduleChannel })
@@ -334,7 +335,7 @@ export function SocialScheduleFields({
               تاریخ (به وقت تهران)
               <input
                 type="date"
-                className="cp-code rounded-[--radius-cp] border border-edge bg-surface p-2"
+                className="cp-target cp-code rounded-cp border border-edge-strong bg-surface p-2"
                 value={values.date}
                 onChange={(event) => onChange({ date: event.target.value })}
                 data-schedule-date
@@ -344,7 +345,7 @@ export function SocialScheduleFields({
               ساعت
               <input
                 type="time"
-                className="cp-code rounded-[--radius-cp] border border-edge bg-surface p-2"
+                className="cp-target cp-code rounded-cp border border-edge-strong bg-surface p-2"
                 value={values.time}
                 onChange={(event) => onChange({ time: event.target.value })}
                 data-schedule-time
@@ -359,7 +360,7 @@ export function SocialScheduleFields({
                 type="number"
                 min={1}
                 max={MAX_REPEAT_COUNT}
-                className="cp-code w-24 rounded-[--radius-cp] border border-edge bg-surface p-2"
+                className="cp-target cp-code w-24 rounded-cp border border-edge-strong bg-surface p-2"
                 value={values.repeatValue}
                 onChange={(event) => onChange({ repeatValue: event.target.value })}
                 data-schedule-repeat
@@ -370,7 +371,7 @@ export function SocialScheduleFields({
               <input
                 type="number"
                 min={1}
-                className="cp-code w-24 rounded-[--radius-cp] border border-edge bg-surface p-2 disabled:opacity-50"
+                className="cp-target cp-code w-24 rounded-cp border border-edge-strong bg-surface p-2 disabled:opacity-50"
                 value={values.intervalValue}
                 onChange={(event) => onChange({ intervalValue: event.target.value })}
                 disabled={repeatCount <= 1}
@@ -380,7 +381,7 @@ export function SocialScheduleFields({
             <label className="grid gap-1 text-cp-caption text-ink">
               واحد
               <select
-                className="cp-code rounded-[--radius-cp] border border-edge bg-surface p-2 disabled:opacity-50"
+                className="cp-target cp-code rounded-cp border border-edge-strong bg-surface p-2 disabled:opacity-50"
                 value={values.intervalUnit}
                 onChange={(event) =>
                   onChange({ intervalUnit: event.target.value as IntervalUnit })

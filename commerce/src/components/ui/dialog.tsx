@@ -27,11 +27,14 @@ const SURFACE = {
   panel: {
     overlay: 'fixed inset-0 z-40 bg-ink/40',
     content:
-      'fixed left-1/2 top-1/2 z-50 w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[--radius-cp] border border-edge bg-surface p-6 shadow-lg',
-    title: 'text-cp-heading font-semibold text-ink',
+      'fixed left-1/2 top-1/2 z-50 w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-cp)] border border-edge bg-surface p-6 shadow-lg',
+    // The panel's close button sits on the inline start (right in RTL), so the
+    // title reserves that side (`ps-12`) and a long two-line title never runs
+    // underneath it.
+    title: 'ps-12 text-cp-heading font-semibold leading-snug text-ink',
     description: 'mt-1 text-cp-label text-ink-muted',
     close:
-      'cp-target absolute start-4 top-4 rounded-[--radius-cp] border border-edge-strong px-2 py-1 text-cp-caption text-ink',
+      'cp-target absolute start-4 top-4 rounded-[var(--radius-cp)] border border-edge-strong px-2 py-1 text-cp-caption text-ink',
   },
   storefront: {
     overlay: 'sf-fade-in fixed inset-0 z-40 bg-sf-inverse/40 backdrop-blur-[2px]',

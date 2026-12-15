@@ -141,7 +141,7 @@ export function CategoryManager({ categories }: { categories: CategoryAdminRow[]
           }
         />
         {categories.length === 0 ? (
-          <p className="rounded-[--radius-cp] border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
+          <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
             هنوز دسته‌ای ثبت نشده است. فرم بالا را پر کنید تا فرم افزودن محصول فعال شود.
           </p>
         ) : (

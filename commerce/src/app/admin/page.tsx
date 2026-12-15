@@ -85,7 +85,7 @@ export default async function AdminOverviewPage({
             title="فروش با پول دریافت‌شده"
             description="سفارش‌های پرداخت‌شده تا تحویل‌شده؛ پرداخت‌نشده، لغو، مرجوعی و بازپرداخت حساب نمی‌شود."
           />
-          <p className="text-cp-display font-bold text-ink" data-revenue-total>
+          <p className="cp-stat" data-revenue-total>
             {formatToman(overview.revenue.total)}
           </p>
           <p className="text-cp-caption text-ink-muted">
@@ -112,7 +112,7 @@ export default async function AdminOverviewPage({
         </Card>
         <Card>
           <CardHeader title="سفارش‌ها" description="همهٔ سفارش‌ها، در همهٔ وضعیت‌ها." />
-          <p className="text-cp-display font-bold text-ink" data-order-count>
+          <p className="cp-stat" data-order-count>
             {formatCountFa(overview.orderCount)}
           </p>
           <Link className={buttonClass.neutral} href="/admin/orders">
@@ -174,7 +174,7 @@ export default async function AdminOverviewPage({
           />
           {overview.lowStock.items.length === 0 ? (
             <p
-              className="rounded-[--radius-cp] border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted"
+              className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted"
               data-low-stock-empty
             >
               هیچ گونه‌ای زیر آستانهٔ موجودی کم نیست.
@@ -220,7 +220,7 @@ export default async function AdminOverviewPage({
         />
         {overview.topSellers.length === 0 ? (
           <p
-            className="rounded-[--radius-cp] border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted"
+            className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted"
             data-top-sellers-empty
           >
             هنوز سفارش پرداخت‌شده‌ای ثبت نشده است.
@@ -259,7 +259,7 @@ export default async function AdminOverviewPage({
           }
         />
         {page.total === 0 ? (
-          <p className="rounded-[--radius-cp] border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
+          <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
             هنوز محصولی ثبت نشده است؛ از «افزودن محصول» شروع کنید.
           </p>
         ) : (
@@ -299,12 +299,14 @@ export default async function AdminOverviewPage({
                       <span className="cp-code">{product.status}</span>
                     </Badge>
                   </Td>
-                  <Td>{formatToman(product.basePrice)}</Td>
-                  <Td>{product.discountPrice === null ? '—' : formatToman(product.discountPrice)}</Td>
+                  <Td className="whitespace-nowrap">{formatToman(product.basePrice)}</Td>
+                  <Td className="whitespace-nowrap">
+                    {product.discountPrice === null ? '—' : formatToman(product.discountPrice)}
+                  </Td>
                   <Td>{formatCountFa(product.variantCount)}</Td>
                   <Td>{formatCountFa(product.imageCount)}</Td>
                   <Td>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-col items-stretch gap-2">
                       <Link className={buttonClass.primary} href={`/admin/products/${product.id}/edit`}>
                         ویرایش محصول
                       </Link>

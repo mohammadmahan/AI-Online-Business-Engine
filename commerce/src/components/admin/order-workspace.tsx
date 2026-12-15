@@ -102,7 +102,7 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
       />
 
       {orders.length === 0 ? (
-        <p className="rounded-[--radius-cp] border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
+        <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
           سفارشی ثبت نشده است.
         </p>
       ) : (

@@ -282,7 +282,7 @@ export function SocialPublishPanel({
 
   return (
     <section
-      className="grid gap-3 rounded-[--radius-cp] border border-edge bg-surface p-4"
+      className="grid gap-3 rounded-cp border border-edge bg-surface p-4"
       data-testid="social-publish"
       data-state={dispatch !== null ? 'done' : staged !== null ? 'staged' : 'idle'}
     >
@@ -301,9 +301,10 @@ export function SocialPublishPanel({
           <ul className="flex flex-wrap gap-2">
             {images.map((image) => (
               <li key={image.id}>
-                <label className="flex cursor-pointer items-center gap-2 rounded-[--radius-cp] border border-edge p-2 text-cp-caption">
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-cp border border-edge p-2 text-cp-caption">
                   <input
                     type="checkbox"
+                    className="size-4 accent-ink"
                     checked={selected.includes(image.id)}
                     onChange={() => toggle(image.id)}
                     data-select-image={image.id}
@@ -323,7 +324,7 @@ export function SocialPublishPanel({
         <label className="grid gap-1 text-cp-caption text-ink">
           نسبت تصویر اینستاگرام
           <select
-            className="cp-code rounded-[--radius-cp] border border-edge bg-surface p-2"
+            className="cp-target cp-code rounded-cp border border-edge-strong bg-surface p-2"
             value={aspectRatio}
             onChange={(event) => {
               setAspectRatio(event.target.value as SocialAspectRatio);
@@ -342,7 +343,7 @@ export function SocialPublishPanel({
         </label>
         <button
           type="button"
-          className="rounded-[--radius-cp] bg-ink px-3 py-2 text-cp-label font-semibold text-surface disabled:opacity-50"
+          className="cp-target inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-cp bg-ink px-3.5 py-2 text-cp-label font-semibold text-surface shadow-sm transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
           onClick={() => void runStage()}
           disabled={stage.kind === 'busy' || selected.length === 0}
           data-stage-button
@@ -371,9 +372,10 @@ export function SocialPublishPanel({
             />
           ))}
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-2 text-cp-body text-ink">
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-cp-body text-ink">
               <input
                 type="checkbox"
+                className="size-4 accent-ink"
                 checked={approved}
                 onChange={(event) => setApproved(event.target.checked)}
                 data-approve-checkbox
@@ -382,7 +384,7 @@ export function SocialPublishPanel({
             </label>
             <button
               type="button"
-              className="rounded-[--radius-cp] bg-ink px-3 py-2 text-cp-label font-semibold text-surface disabled:opacity-50"
+              className="cp-target inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-cp bg-ink px-3.5 py-2 text-cp-label font-semibold text-surface shadow-sm transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
               onClick={() => void runPublish()}
               disabled={!approved || publish.kind === 'busy'}
               data-publish-button
@@ -417,7 +419,7 @@ export function SocialPublishPanel({
             {variants.map((variant, index) => (
               <li
                 key={variant.angle}
-                className="grid gap-1 rounded-[--radius-cp] border border-edge bg-surface-muted p-2"
+                className="grid gap-1 rounded-cp border border-edge bg-surface-muted p-2"
                 data-caption-variant={variant.angle}
               >
                 <span className="text-cp-caption font-semibold text-ink">
@@ -452,7 +454,7 @@ export function SocialPublishPanel({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className="rounded-[--radius-cp] bg-ink px-3 py-2 text-cp-label font-semibold text-surface disabled:opacity-50"
+              className="cp-target inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-cp bg-ink px-3.5 py-2 text-cp-label font-semibold text-surface shadow-sm transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
               onClick={() => void runSchedule()}
               disabled={preview === null || schedule.kind === 'busy'}
               data-schedule-button

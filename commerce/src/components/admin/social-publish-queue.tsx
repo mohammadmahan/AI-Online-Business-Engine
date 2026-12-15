@@ -80,7 +80,7 @@ export function SocialPublishQueue({
   const ordered = sortQueueJobs(jobs);
   return (
     <section
-      className="grid gap-2 rounded-[--radius-cp] border border-edge bg-surface p-4"
+      className="grid gap-2 rounded-cp border border-edge bg-surface p-4"
       data-testid="social-publish-queue"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -99,7 +99,7 @@ export function SocialPublishQueue({
           {ordered.map((job) => (
             <li
               key={job.id}
-              className="grid gap-1 rounded-[--radius-cp] border border-edge bg-surface-muted p-2"
+              className="grid gap-1 rounded-cp border border-edge bg-surface-muted p-2"
               data-job={job.id}
               data-job-status={job.status}
             >
@@ -127,7 +127,7 @@ export function SocialPublishQueue({
               {isCancellableQueueJob(job) ? (
                 <button
                   type="button"
-                  className="w-fit rounded-[--radius-cp] border border-edge px-2 py-1 text-cp-caption text-danger disabled:opacity-50"
+                  className="w-fit rounded-cp border border-edge px-2 py-1 text-cp-caption text-danger disabled:opacity-50"
                   disabled={busyJobId === job.id}
                   onClick={() => {
                     if (typeof window !== 'undefined' && !window.confirm(QUEUE_CANCEL_CONFIRM)) {
@@ -144,7 +144,7 @@ export function SocialPublishQueue({
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    className="w-fit rounded-[--radius-cp] border border-edge px-2 py-1 text-cp-caption text-ink disabled:opacity-50"
+                    className="w-fit rounded-cp border border-edge px-2 py-1 text-cp-caption text-ink disabled:opacity-50"
                     disabled={busyJobId === job.id}
                     onClick={() => {
                       if (typeof window !== 'undefined' && !window.confirm(QUEUE_RETRY_CONFIRM)) {
@@ -158,7 +158,7 @@ export function SocialPublishQueue({
                   </button>
                   <button
                     type="button"
-                    className="w-fit rounded-[--radius-cp] border border-edge px-2 py-1 text-cp-caption text-ink-muted disabled:opacity-50"
+                    className="w-fit rounded-cp border border-edge px-2 py-1 text-cp-caption text-ink-muted disabled:opacity-50"
                     disabled={busyJobId === job.id}
                     onClick={() => {
                       if (typeof window !== 'undefined' && !window.confirm(QUEUE_DISMISS_CONFIRM)) {

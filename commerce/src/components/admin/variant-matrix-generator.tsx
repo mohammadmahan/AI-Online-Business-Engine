@@ -126,7 +126,7 @@ export function VariantMatrixGenerator({
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 md:grid-cols-2">
-        <section className="rounded-[--radius-cp] border border-edge p-3">
+        <section className="rounded-cp border border-edge p-3">
           <h3 className="text-cp-label font-semibold text-ink">۱) پالت رنگ</h3>
           <div className="mt-2 flex flex-wrap gap-2">
             {PALETTE_PRESETS.map((preset) => {
@@ -209,7 +209,7 @@ export function VariantMatrixGenerator({
           </ul>
         </section>
 
-        <section className="rounded-[--radius-cp] border border-edge p-3">
+        <section className="rounded-cp border border-edge p-3">
           <h3 className="text-cp-label font-semibold text-ink">۲) محدودهٔ سایز</h3>
           <div className="mt-2 grid gap-3">
             {SIZE_FAMILIES.map((family) => (
@@ -376,7 +376,7 @@ export function VariantMatrixGenerator({
           </table>
         </div>
       ) : (
-        <p className="rounded-[--radius-cp] border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
+        <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
           هنوز ترکیبی ساخته نشده است. رنگ‌ها و سایزها را انتخاب کنید و «ساخت ماتریس» را بزنید.
         </p>
       )}

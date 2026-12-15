@@ -1,7 +1,7 @@
 'use client';
 
 import { Ruler, ShoppingBag } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { StorefrontProductDetail } from '@/contracts/storefront';
 import { MAX_DISTINCT_LINES } from '@/lib/checkout-rules';
@@ -79,6 +79,9 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
   /** D-177 Step 2 — the stage shows either the photo gallery or the 360° turn. */
   const [imageView, setImageView] = useState<'gallery' | 'spin'>('gallery');
   const sizeGuideRef = useRef<HTMLButtonElement>(null);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  /** Phone-only purchase bar: shown when the inline CTA scrolls out of view. */
+  const [showStickyBar, setShowStickyBar] = useState(false);
 
   const sizes = useMemo(
     () => sizeOptions(product.sizes, product.variants, selectedColor),
@@ -95,6 +98,37 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
   const canAdd = canAddVariant(selectedVariant);
   const price = selectionPrice(product, selectedVariant);
   const chartRow = selectedSize === null ? null : sizeChartRow(selectedSize);
+
+  useEffect(() => {
+    const button = addButtonRef.current;
+    if (button === null || typeof IntersectionObserver === 'undefined') {
+      return undefined;
+    }
+    // The bar exists only below the desktop split. On desktop it is never shown,
+    // so the inline CTA stays the single control with this name.
+    const phone = window.matchMedia('(max-width: 1023px)');
+    let inlineVisible = true;
+    const sync = () => setShowStickyBar(phone.matches && !inlineVisible);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          inlineVisible = entry.isIntersecting;
+          sync();
+        }
+      },
+      // Shrink the top of the viewport by the height of the sticky masthead:
+      // the inline CTA can stop UNDER the masthead at the end of the phone
+      // scroll, and the observer must count that as out of sight too.
+      { threshold: 0, rootMargin: '-160px 0px 0px 0px' },
+    );
+    observer.observe(button);
+    phone.addEventListener('change', sync);
+    return () => {
+      observer.disconnect();
+      phone.removeEventListener('change', sync);
+    };
+  }, []);
 
   function addToCart() {
     if (!selectedVariant) {
@@ -312,6 +346,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
         ) : null}
 
         <button
+          ref={addButtonRef}
           type="button"
           className={cn(sfButton.primary, 'w-full disabled:opacity-40')}
           disabled={!canAdd}
@@ -395,6 +430,38 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
           ) : null}
         </Modal>
       </div>
+
+      {showStickyBar ? (
+        <div
+          data-pdp-sticky-bar
+          className="sf-glass-strong fixed inset-x-0 bottom-0 z-30 border-t border-sf-edge-strong/60 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-sf-float lg:hidden"
+        >
+          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="whitespace-nowrap font-display text-lg font-semibold leading-tight text-sf-ink">
+                {formatToman(price)}
+              </span>
+              <span className="truncate text-sf-caption text-sf-ink-muted">
+                {selectedSize === null
+                  ? 'یک اندازه انتخاب کنید.'
+                  : !canAdd
+                    ? 'این ترکیب موجود نیست.'
+                    : `رنگ ${selectedColor ?? '—'} · اندازه ${selectedSize}`}
+              </span>
+            </div>
+            <button
+              type="button"
+              className={cn(sfButton.primary, 'shrink-0 disabled:opacity-40')}
+              disabled={!canAdd}
+              aria-label={`افزودن ${product.title} به سبد خرید`}
+              onClick={addToCart}
+            >
+              <ShoppingBag aria-hidden="true" size={16} />
+              افزودن به سبد
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

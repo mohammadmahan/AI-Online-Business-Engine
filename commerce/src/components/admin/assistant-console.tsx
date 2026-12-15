@@ -332,7 +332,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
               {sections.map((section) => (
                 <section
                   key={section.id}
-                  className="grid gap-2 rounded-[--radius-cp] border border-edge p-3"
+                  className="grid gap-2 rounded-cp border border-edge p-3"
                   data-channel={section.id}
                 >
                   <h4 className="text-cp-label font-semibold text-ink">{section.title}</h4>
@@ -350,7 +350,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
                 </section>
               ))}
               {productId !== '' ? (
-                <div className="grid gap-2 rounded-[--radius-cp] border border-edge bg-surface-muted p-3">
+                <div className="grid gap-2 rounded-cp border border-edge bg-surface-muted p-3">
                   <button
                     type="button"
                     className={buttonClass.primary}

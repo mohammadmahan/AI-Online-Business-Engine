@@ -316,7 +316,7 @@ export function ProductImageEditor({
           گالری فعلی ({formatCountFa(images.length)} تصویر)
         </h3>
         {images.length === 0 ? (
-          <p className="mt-2 rounded-[--radius-cp] border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
+          <p className="mt-2 rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
             این محصول تصویری ندارد؛ صرفه‌جویی با گالری خالی مجاز است (D-172 §1.4).
           </p>
         ) : (
@@ -324,14 +324,14 @@ export function ProductImageEditor({
             {images.map((image, index) => (
               <li
                 key={image.key}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-[--radius-cp] border border-edge p-2"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-cp border border-edge p-2"
               >
                 <span className="flex min-w-0 items-center gap-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={image.publicUrl}
                     alt={`تصویر ${formatCountFa(index + 1)}`}
-                    className="h-16 w-16 rounded-[--radius-cp] border border-edge object-cover"
+                    className="h-16 w-16 rounded-cp border border-edge object-cover"
                   />
                   <span className="flex min-w-0 flex-col gap-1">
                     <span className="flex flex-wrap items-center gap-2 text-cp-label">
