@@ -63,6 +63,23 @@ async function textOf(locator) {
   return (await locator.innerText()).replace(/\s+/g, ' ').trim();
 }
 
+/** Persian/Arabic digits -> Latin, so counts and Toman amounts can be compared. */
+function latinDigits(value) {
+  return value
+    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+}
+
+function parseFaInt(value) {
+  const match = latinDigits(value).match(/\d+/);
+  return match === null ? Number.NaN : Number(match[0]);
+}
+
+function parseToman(value) {
+  const digits = latinDigits(value).replace(/[^\d]/g, '');
+  return digits === '' ? Number.NaN : Number(digits);
+}
+
 async function waitForHeading(page, name) {
   await page.getByRole('heading', { name }).first().waitFor({ state: 'visible', timeout: 15_000 });
 }
@@ -136,7 +153,16 @@ async function runFull(browser) {
   await page.getByRole('link', { name: 'دیدن همهٔ محصولات', exact: true }).click();
   await page.waitForURL('**/catalog', { timeout: 15_000 });
   await page.locator('article h3').first().waitFor({ timeout: 15_000 });
-  record((await page.locator('article h3').count()) === 3, 'catalog renders three seeded products');
+  const catalogStatus = page.locator('p[role="status"]').filter({ hasText: 'محصول' }).first();
+  await catalogStatus.waitFor({ state: 'visible', timeout: 10_000 });
+  const totalProducts = parseFaInt(await textOf(catalogStatus));
+  const firstPageCount = await page.locator('article h3').count();
+  record(totalProducts >= 8, 'catalog shows the rich seeded catalog', `${totalProducts} products`);
+  record(
+    firstPageCount === Math.min(totalProducts, 9),
+    'catalog renders one full page of products',
+    `${firstPageCount} cards`,
+  );
 
   // Phase 2B intentionally starts the phone filter panel collapsed so the grid
   // is visible on arrival. Open it through the real disclosure before typing.
@@ -149,38 +175,64 @@ async function runFull(browser) {
     'catalog filter disclosure opens on a phone',
   );
 
-  const search = page.getByLabel('جست‌وجو');
+  const search = page.getByRole('searchbox', { name: 'جست‌وجو' });
   await search.waitFor({ state: 'visible', timeout: 10_000 });
-  await search.fill('شومیز');
-  await page.getByRole('heading', { name: 'شومیز ابریشمی یقه گرد' }).waitFor({ timeout: 10_000 });
+  await search.fill('پالتو');
+  await page.getByRole('heading', { name: 'پالتو بلند کشمیر' }).waitFor({ timeout: 10_000 });
   const filteredStatus = await textOf(page.locator('p[role="status"]').filter({ hasText: 'محصول' }).first());
-  record(/۱ محصول/.test(filteredStatus), 'catalog search narrows to one product', filteredStatus);
+  record(parseFaInt(filteredStatus) === 1, 'catalog search narrows to one product', filteredStatus);
 
   await search.fill('zzzz-no-match');
   await page.getByText('محصولی با این فیلترها پیدا نشد.').waitFor({ timeout: 10_000 });
   record(true, 'catalog no-match empty state');
-  await page.getByRole('button', { name: 'پاک کردن فیلترها' }).first().click();
-  await page.waitForFunction(() => document.querySelectorAll('article h3').length === 3, null, {
-    timeout: 10_000,
-  });
-  record(true, 'catalog clear filters restores three products');
+  await page
+    .getByRole('dialog', { name: 'فیلترهای فهرست محصولات' })
+    .getByRole('button', { name: 'پاک کردن فیلترها' })
+    .click();
+  await page.waitForFunction(
+    (expected) => document.querySelectorAll('article h3').length === expected,
+    Math.min(totalProducts, 9),
+    { timeout: 10_000 },
+  );
+  record(true, 'catalog clear filters restores the full first page');
 
-  await page.goto(`${base}/products/manto-katan-jelo-baste`, { waitUntil: 'networkidle' });
-  await waitForHeading(page, 'مانتو کتان جلو بسته');
-  await page.getByRole('button', { name: /^M/ }).first().click();
+  await page.goto(`${base}/products/palto-kashmir-blend`, { waitUntil: 'networkidle' });
+  await waitForHeading(page, 'پالتو بلند کشمیر');
+  const colourGroup = page.getByRole('group', { name: 'رنگ' });
+  const sizeGroup = page.getByRole('group', { name: 'اندازه' });
+  await colourGroup.getByRole('button', { name: /^زیتونی/ }).click();
+  await sizeGroup.getByRole('button', { name: /^S/ }).click();
+  record(
+    (await textOf(page.locator('body'))).includes('موجودی محدود'),
+    'PDP marks a low-stock size',
+  );
+  await colourGroup.getByRole('button', { name: /^مشکی/ }).click();
+  record(
+    await sizeGroup.getByRole('button', { name: /^XL/ }).isDisabled(),
+    'PDP disables an out-of-stock size',
+  );
+  await colourGroup.getByRole('button', { name: /^شتری/ }).click();
+  await sizeGroup.getByRole('button', { name: /^M/ }).click();
+  const pdpText = await textOf(page.locator('body'));
+  record(pdpText.includes('موجود') && pdpText.includes('۴٬۲۹۰٬۰۰۰'), 'PDP shows stock availability and the seeded price');
   await page.getByRole('button', { name: 'افزودن به سبد خرید' }).click();
   const drawer = page.getByRole('dialog');
   await drawer.waitFor({ state: 'visible', timeout: 10_000 });
   const drawerText = await textOf(drawer);
-  record(drawerText.includes('مانتو کتان جلو بسته') && drawerText.includes('M'), 'cart drawer contains chosen product/size');
-  await page.getByRole('button', { name: 'افزودن یک عدد به مانتو کتان جلو بسته' }).click();
+  record(
+    drawerText.includes('پالتو بلند کشمیر') &&
+      drawerText.includes('M') &&
+      drawerText.includes('۴٬۲۹۰٬۰۰۰'),
+    'cart drawer contains chosen product/size and its price',
+  );
+  await page.getByRole('button', { name: 'افزودن یک عدد به پالتو بلند کشمیر' }).click();
   await page.waitForFunction(() => {
     const live = document.querySelector('[role="dialog"] [aria-live="polite"]');
     return live?.textContent?.trim() === '۲';
   }, null, { timeout: 10_000 });
   record(true, 'cart quantity increments to two');
 
-  const decrement = page.getByRole('button', { name: 'کاهش تعداد مانتو کتان جلو بسته' });
+  const decrement = page.getByRole('button', { name: 'کاهش تعداد پالتو بلند کشمیر' });
   await decrement.click();
   await page.waitForFunction(
     () => document.querySelector('[role="dialog"] [aria-live="polite"]')?.textContent?.trim() === '۱',
@@ -189,7 +241,7 @@ async function runFull(browser) {
   );
   record(await decrement.isDisabled(), 'cart line decrements to one and the minus control stops');
 
-  const increment = page.getByRole('button', { name: 'افزودن یک عدد به مانتو کتان جلو بسته' });
+  const increment = page.getByRole('button', { name: 'افزودن یک عدد به پالتو بلند کشمیر' });
   for (const expected of ['۲', '۳', '۴', '۵']) {
     await increment.click();
     await page.waitForFunction(
@@ -202,8 +254,8 @@ async function runFull(browser) {
   }
   record(await increment.isDisabled(), 'cart line stops at the five-piece maximum');
 
-  await page.getByRole('button', { name: 'حذف مانتو کتان جلو بسته از سبد خرید' }).click();
-  await drawer.getByText('سبد خرید خالی است.').waitFor({ state: 'visible', timeout: 10_000 });
+  await page.getByRole('button', { name: 'حذف پالتو بلند کشمیر از سبد خرید' }).click();
+  await drawer.getByText('سبد خرید خالی است').waitFor({ state: 'visible', timeout: 10_000 });
   record(
     // Radix marks the page behind the modal as aria-hidden, so query the trigger
     // directly instead of by role while the drawer is still open.
@@ -215,13 +267,14 @@ async function runFull(browser) {
 
   await page.reload({ waitUntil: 'networkidle' });
   await page.locator('[data-cart-trigger]').click();
-  await drawer.getByText('سبد خرید خالی است.').waitFor({ state: 'visible', timeout: 10_000 });
+  await drawer.getByText('سبد خرید خالی است').waitFor({ state: 'visible', timeout: 10_000 });
   record(true, 'an empty cart stays empty after reload');
   await page.keyboard.press('Escape');
   await drawer.waitFor({ state: 'hidden', timeout: 10_000 });
 
   // Rebuild one line for the checkout journey after the removal boundary.
-  await page.getByRole('button', { name: /^M/ }).first().click();
+  await page.getByRole('group', { name: 'رنگ' }).getByRole('button', { name: /^شتری/ }).click();
+  await page.getByRole('group', { name: 'اندازه' }).getByRole('button', { name: /^M/ }).click();
   await page.getByRole('button', { name: 'افزودن به سبد خرید' }).click();
   await drawer.waitFor({ state: 'visible', timeout: 10_000 });
   await page.keyboard.press('Escape');
@@ -249,17 +302,23 @@ async function runFull(browser) {
         'checkout-name-error',
     'the focused field carries its invalid state and error description',
   );
-  await page.waitForFunction(() => document.querySelectorAll('[role="alert"]').length === 4, null, {
+  // Five alerts: the city error is intentionally skipped while the province is
+  // empty, so the customer is not blamed twice for one missing choice.
+  await page.waitForFunction(() => document.querySelectorAll('[role="alert"]').length === 5, null, {
     timeout: 5_000,
   });
-  record(true, 'all four required-field errors are announced');
+  record(true, 'all required-field errors are announced');
 
-  await page.getByLabel('نام و نام خانوادگی').fill('کاربر آزمایشی ال‌اس‌ای');
-  await page.getByLabel('شمارهٔ موبایل').fill('09120000000');
-  await page.getByLabel('نشانی').fill('تهران، خیابان آزمایشی، پلاک ۱، واحد ۱');
+  await page.getByLabel('نام و نام خانوادگی').fill('کاربر آزمایشی فاز دو');
+  await page.getByLabel('شمارهٔ موبایل').fill('09123334455');
+  await page.getByLabel('استان').selectOption({ label: 'تهران' });
+  await page.getByLabel('شهر').selectOption({ label: 'تهران' });
+  await page.getByLabel('نشانی').fill('خیابان آزمایشی، پلاک ۱، واحد ۱');
   await page.getByLabel('کد پستی').fill('1111111111');
 
-  // D-175 — the Tehran address makes all three approved carriers eligible.
+  // The structured address composes province، city، street for coverage, so the
+  // city-scoped local courier is eligible for Tehran alongside the two
+  // nationwide carriers.
   const carrierRadios = page.locator('input[name="checkout-shipping"]');
   await page.waitForFunction(
     () => document.querySelectorAll('input[name="checkout-shipping"]').length === 3,
@@ -276,12 +335,13 @@ async function runFull(browser) {
       carrierLabels[0].includes('پست ایران') &&
       carrierLabels[1].includes('تیپاکس') &&
       carrierLabels[2].includes('پیک محلی'),
-    'checkout shows three eligible carriers in priority order',
+    'checkout shows all three eligible carriers in priority order',
     carrierLabels.join(' | '),
   );
   record(await carrierRadios.first().isChecked(), 'first eligible carrier is preselected');
   await page.getByRole('radio', { name: /پیک محلی/ }).check();
   record(await page.getByRole('radio', { name: /پیک محلی/ }).isChecked(), 'carrier selection is changeable');
+  await page.getByRole('radio', { name: /پست ایران/ }).check();
 
   // An unknown coupon is a server refusal, not a client-side guess. The form
   // must stay usable and show the exact reason before the valid submission.
@@ -293,12 +353,18 @@ async function runFull(browser) {
       (await page.locator('body').innerText()).includes('[couponCode]'),
     'invalid coupon shows a refusal and keeps the checkout form',
   );
-  await page.getByLabel('کد تخفیف').fill('');
 
+  await page.getByLabel('کد تخفیف').fill('VINTAGE10');
+  await page.getByRole('button', { name: 'ثبت سفارش' }).click();
+  await page.getByText('مهلت استفاده از این کد تخفیف گذشته است.').waitFor({ state: 'visible', timeout: 20_000 });
+  record((await checkoutForm.count()) === 1, 'expired coupon is refused and the form stays');
+
+  await page.getByLabel('کد تخفیف').fill('WELCOME15');
   await page.getByRole('button', { name: 'ثبت سفارش' }).click();
   await page.getByRole('heading', { name: 'سفارش ثبت شد' }).waitFor({ timeout: 30_000 });
   const successText = await page.locator('body').innerText();
   record(successText.includes('UNAVAILABLE'), 'checkout reports fail-closed payment status');
+  record(successText.includes('اعمال شد'), 'success page marks the coupon as applied');
   const orderId = successText.match(
     /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
   )?.[0];
@@ -308,11 +374,60 @@ async function runFull(browser) {
     'cart clears after successful order',
   );
 
+  const successSection = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'سفارش ثبت شد' }) });
+  const trackHref = await successSection
+    .getByRole('link', { name: 'صفحهٔ پیگیری سفارش' })
+    .getAttribute('href');
+  record(
+    trackHref?.includes('phone=09123334455') ?? false,
+    'success tracking link carries the customer phone',
+    trackHref ?? 'missing',
+  );
+  const totalRows = await successSection
+    .locator('dl')
+    .last()
+    .locator('div')
+    .evaluateAll((rows) =>
+      rows.map((row) => ({
+        label: row.querySelector('dt')?.textContent?.trim() ?? '',
+        value: row.querySelector('dd')?.textContent?.trim() ?? '',
+      })),
+    );
+  const totalValue = (label) =>
+    parseToman(totalRows.find((row) => row.label.startsWith(label))?.value ?? '');
+  const subtotal = totalValue('جمع کالاها');
+  const discount = totalValue('تخفیف');
+  const shipping = totalValue('هزینهٔ ارسال');
+  const total = totalValue('مبلغ قابل پرداخت');
+  record(
+    Number.isFinite(subtotal) && discount === Math.floor(subtotal * 0.15),
+    'WELCOME15 deducts exactly 15% of the subtotal',
+    `${discount} of ${subtotal}`,
+  );
+  record(
+    total === subtotal - discount + shipping,
+    'success totals add up',
+    `${subtotal} - ${discount} + ${shipping} = ${total}`,
+  );
+
+  const orderNumber = typeof orderId === 'string'
+    ? orderId.replace(/[^0-9a-zA-Z]/g, '').slice(0, 8).toUpperCase()
+    : '';
+  await page.goto(`${base}/orders/track?order=${orderNumber}&phone=09123334455`, {
+    waitUntil: 'networkidle',
+  });
+  const trackText = await textOf(page.locator('body'));
+  record(trackText.includes('در انتظار پرداخت'), 'tracking page shows the initial PENDING status');
+  record(trackText.includes('هنوز ثبت نشده'), 'tracking page shows no tracking code before shipment');
+  record(trackText.includes('پست ایران'), 'tracking page shows the stored carrier');
+
   if (typeof orderId === 'string') {
     await page.goto(`${base}/admin/login`, { waitUntil: 'networkidle' });
     await page.getByLabel('نام کاربری').fill(adminUsername);
     await page.getByLabel('گذرواژه').fill(adminPassword);
-    await page.getByRole('button', { name: 'ورود' }).click();
+    await page.getByRole('button', { name: 'ورود', exact: true }).click();
     await page.waitForFunction(() => location.pathname === '/admin', null, { timeout: 20_000 });
     record(true, 'merchant login succeeds');
 
@@ -321,8 +436,72 @@ async function runFull(browser) {
     const ordersText = await page.locator('body').innerText();
     record(ordersText.includes(orderId.slice(0, 8)), 'merchant order list shows the synthetic order', orderId.slice(0, 8));
     record(ordersText.includes('PENDING'), 'merchant order list shows PENDING');
-    record(ordersText.includes('کاربر آزمایشی ال‌اس‌ای'), 'merchant order list shows synthetic customer');
-    record(ordersText.includes('پیک محلی'), 'merchant order list shows the stored carrier');
+    record(ordersText.includes('کاربر آزمایشی فاز دو'), 'merchant order list shows synthetic customer');
+    record(ordersText.includes('پست ایران'), 'merchant order list shows the stored carrier');
+
+    const orderRow = () => page.locator('tbody tr').filter({ hasText: orderNumber });
+    await orderRow().waitFor({ state: 'visible', timeout: 15_000 });
+    record((await orderRow().innerText()).includes('PENDING'), 'merchant order row starts PENDING');
+
+    // The row must update from the client state at once, and the same value must
+    // survive a reload from the server.
+    async function moveStatus(next, label) {
+      await orderRow().locator('select').selectOption(next);
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor({ state: 'visible', timeout: 10_000 });
+      await dialog.getByRole('button', { name: 'تأیید و ثبت' }).click();
+      await dialog.waitFor({ state: 'hidden', timeout: 15_000 });
+      await page.getByText(`وضعیت به «${label}» تغییر کرد.`).waitFor({ state: 'visible', timeout: 15_000 });
+      await page.waitForFunction(
+        ({ ref, expected }) => {
+          const needle = ref.toLowerCase();
+          const row = [...document.querySelectorAll('tbody tr')].find((tr) =>
+            tr.textContent?.toLowerCase().includes(needle),
+          );
+          return row?.textContent?.includes(expected) ?? false;
+        },
+        { ref: orderNumber, expected: label },
+        { timeout: 10_000 },
+      );
+      record(true, `merchant row updates to ${next} without reload`, label);
+      await page.reload({ waitUntil: 'networkidle' });
+      await orderRow().waitFor({ state: 'visible', timeout: 15_000 });
+      record((await orderRow().innerText()).includes(label), `merchant move to ${next} persists`, label);
+    }
+    await moveStatus('PAID', 'پرداخت‌شده');
+    await moveStatus('PROCESSING', 'در حال پردازش');
+    await moveStatus('SHIPPED', 'ارسال‌شده');
+
+    await orderRow().getByRole('button', { name: /ثبت کد رهگیری/ }).click();
+    const trackingDialog = page.getByRole('dialog');
+    await trackingDialog.waitFor({ state: 'visible', timeout: 10_000 });
+    await trackingDialog.locator('#tracking-code').fill('24IR1234567890');
+    await trackingDialog.getByRole('button', { name: 'ثبت کد' }).click();
+    await trackingDialog.waitFor({ state: 'hidden', timeout: 15_000 });
+    await page.waitForFunction(
+      (ref) => {
+        const needle = ref.toLowerCase();
+        const row = [...document.querySelectorAll('tbody tr')].find((tr) =>
+          tr.textContent?.toLowerCase().includes(needle),
+        );
+        return row?.textContent?.includes('24IR1234567890') ?? false;
+      },
+      orderNumber,
+      { timeout: 10_000 },
+    );
+    record(true, 'merchant row shows the tracking code without reload');
+    await page.reload({ waitUntil: 'networkidle' });
+    await orderRow().waitFor({ state: 'visible', timeout: 15_000 });
+    record((await orderRow().innerText()).includes('24IR1234567890'), 'tracking code persists');
+
+    await page.goto(`${base}/orders/track?order=${orderNumber}&phone=09123334455`, {
+      waitUntil: 'networkidle',
+    });
+    const shippedText = await textOf(page.locator('body'));
+    record(
+      shippedText.includes('ارسال‌شده') && shippedText.includes('24IR1234567890'),
+      'public tracking shows SHIPPED and the tracking code',
+    );
   }
 
   const known = await fetch(`${base}/products/manto-katan-jelo-baste`, { redirect: 'manual' });

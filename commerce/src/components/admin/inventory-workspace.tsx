@@ -156,12 +156,10 @@ export function InventoryWorkspace({
             <tr>
               <Th>محصول</Th>
               <Th>کد کالا</Th>
-              <Th>سایز</Th>
-              <Th>رنگ</Th>
+              <Th>گونه</Th>
               <Th>وضعیت</Th>
               <Th>موجودی</Th>
-              <Th>قیمت مؤثر</Th>
-              <Th>قیمت اختصاصی</Th>
+              <Th>قیمت</Th>
               <Th>ذخیره</Th>
             </tr>
           }
@@ -172,21 +170,21 @@ export function InventoryWorkspace({
             const message = messages[row.variantId];
             return (
               <tr key={row.variantId}>
-                <Td>
-                  {row.productTitle}
-                  <span className="block text-cp-caption text-ink-muted">{row.productSlug}</span>
+                <Td className="min-w-40">
+                  <span className="block leading-snug">{row.productTitle}</span>
+                  <span className="mt-1 block break-words text-cp-caption text-ink-muted">
+                    {row.productSlug}
+                  </span>
                 </Td>
-                <Td>
+                <Td className="whitespace-nowrap">
                   <span className="cp-code">{row.sku}</span>
                 </Td>
-                <Td>
-                  <span className="cp-code">{row.size}</span>
-                </Td>
-                <Td>
+                <Td className="whitespace-nowrap">
                   <span className="flex items-center gap-2">
+                    <span className="cp-code">{row.size}</span>
                     <span
                       aria-hidden="true"
-                      className="inline-block size-4 rounded-full border border-edge-strong"
+                      className="inline-block size-3.5 shrink-0 rounded-full border border-edge-strong"
                       style={{ backgroundColor: row.colorHex }}
                     />
                     {row.colorName}
@@ -216,8 +214,8 @@ export function InventoryWorkspace({
                     }}
                   />
                 </Td>
-                <Td>{formatToman(effectivePrice(row))}</Td>
-                <Td>
+                <Td className="whitespace-nowrap">
+                  <span className="block">{formatToman(effectivePrice(row))}</span>
                   <label className="sr-only" htmlFor={`price-${row.variantId}`}>
                     قیمت اختصاصی {row.sku}
                   </label>
@@ -225,8 +223,8 @@ export function InventoryWorkspace({
                     id={`price-${row.variantId}`}
                     type="number"
                     min={0}
-                    placeholder="بدون قیمت اختصاصی"
-                    className={cn(inputClass, 'w-32')}
+                    placeholder="قیمت اختصاصی"
+                    className={cn(inputClass, 'mt-1.5 w-32')}
                     value={draft.price}
                     onChange={(event) => setDraft(row.variantId, { price: event.target.value })}
                     onKeyDown={(event) => {
@@ -238,7 +236,7 @@ export function InventoryWorkspace({
                   />
                 </Td>
                 <Td>
-                  <span className="flex items-center gap-1">
+                  <span className="flex flex-col items-stretch gap-1">
                     <button
                       type="button"
                       className={buttonClass.neutral}

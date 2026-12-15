@@ -41,7 +41,7 @@ export default function StorefrontLayout({ children }: { children: ReactNode }) 
           {children}
         </main>
         <footer className="mt-16 border-t border-sf-edge">
-          <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-5 py-10 sm:px-8 sm:flex-row sm:items-start sm:justify-between">
+          <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-5 pb-28 pt-10 sm:px-8 sm:flex-row sm:items-start sm:justify-between lg:pb-10">
             <div>
               <p className="font-display text-lg font-semibold text-sf-ink">فروشگاه پوشاک</p>
               <p className="mt-1 text-sf-caption text-sf-ink-muted">

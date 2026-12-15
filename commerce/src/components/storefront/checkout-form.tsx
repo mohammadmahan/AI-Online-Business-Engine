@@ -19,7 +19,7 @@ import {
 import { MAX_LINE_QUANTITY, computeCheckoutTotals } from '@/lib/checkout-rules';
 import { fieldA11y } from '@/lib/field-a11y';
 import { formatCountFa, formatToman } from '@/lib/format';
-import { IRAN_PROVINCES, citiesOf } from '@/lib/iran-address';
+import { IRAN_PROVINCES, citiesOf, composeShippingAddress } from '@/lib/iran-address';
 import {
   DEFAULT_SHIPPING_METHOD_ID,
   NO_ELIGIBLE_CARRIER_MESSAGE,
@@ -171,8 +171,12 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
 
   const totalQuantity = lines.reduce((total, line) => total + line.quantity, 0);
   const parcel = estimateParcel(shippingConfig.parcelPolicy, totalQuantity);
+  // Coverage must read the SAME address the server will store: province، city،
+  // street. Using the street field alone hid city-scoped carriers (the local
+  // courier) from a customer who had already chosen the city.
+  const composedAddress = composeShippingAddress({ province, city, address });
   const eligible = parcel
-    ? eligibleShippingOptions(shippingConfig, { address, parcel })
+    ? eligibleShippingOptions(shippingConfig, { address: composedAddress, parcel })
     : [];
   const selected = eligible.find((option) => option.carrierId === shippingMethodId) ?? eligible[0];
   const selectedCarrierId = selected?.carrierId ?? '';
@@ -323,7 +327,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
             {note}
           </CheckoutNotice>
         ))}
-        <CheckoutSuccess result={result} />
+        <CheckoutSuccess result={result} phoneNumber={phoneNumber} />
       </div>
     );
   }
@@ -650,7 +654,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
 }
 
 /** The inline sandbox order result; it never claims a payment that did not occur. */
-function CheckoutSuccess({ result }: { result: OrderPlaced }) {
+function CheckoutSuccess({ result, phoneNumber }: { result: OrderPlaced; phoneNumber: string }) {
   const paymentUnavailable = result.payment.status === 'UNAVAILABLE';
   const cashOnDelivery = result.paymentMethod === 'CASH_ON_DELIVERY';
   const description = result.replayed
@@ -694,7 +698,7 @@ function CheckoutSuccess({ result }: { result: OrderPlaced }) {
           <dd>
             <Link
               className="sf-link text-sf-caption"
-              href={`/orders/track?order=${encodeURIComponent(result.orderId.replace(/[^0-9a-zA-Z]/g, '').slice(0, 8).toUpperCase())}`}
+              href={`/orders/track?order=${encodeURIComponent(result.orderId.replace(/[^0-9a-zA-Z]/g, '').slice(0, 8).toUpperCase())}&phone=${encodeURIComponent(phoneNumber.trim())}`}
             >
               صفحهٔ پیگیری سفارش
             </Link>

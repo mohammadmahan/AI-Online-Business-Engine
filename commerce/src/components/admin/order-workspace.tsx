@@ -40,6 +40,12 @@ type Message = { tone: 'ok' | 'error'; text: string };
 export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
   const [messages, setMessages] = useState<Record<string, Message>>({});
   const [busy, setBusy] = useState<Record<string, boolean>>({});
+  // The row is server-rendered, so a successful write must be reflected here at
+  // once: the badge, the next allowed transitions and the tracking cell all read
+  // the effective value, not the stale prop, until the next server render.
+  const [overrides, setOverrides] = useState<
+    Record<string, { status?: OrderStatus; trackingCode?: string }>
+  >({});
   const [trackingOrderId, setTrackingOrderId] = useState<string | null>(null);
   const [trackingValue, setTrackingValue] = useState('');
   // A status change is confirmed before it is written: every transition in this
@@ -68,6 +74,12 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
         ? { tone: 'ok', text: `وضعیت به «${ORDER_STATUS_LABELS[status]}» تغییر کرد.` }
         : { tone: 'error', text: response.message },
     }));
+    if (response.ok) {
+      setOverrides((current) => ({
+        ...current,
+        [orderId]: { ...current[orderId], status },
+      }));
+    }
     // Closed on both outcomes: on success the change is recorded, on refusal the
     // server's message is already on the row — a modal left open would hide it.
     setPendingChange(null);
@@ -86,6 +98,10 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
           tone: 'ok',
           text: 'کد رهگیری ثبت شد. پیامک اطلاع‌رسانی هنوز فعال نیست (فاز ۶).',
         },
+      }));
+      setOverrides((current) => ({
+        ...current,
+        [orderId]: { ...current[orderId], trackingCode: trackingValue.trim() },
       }));
       setTrackingOrderId(null);
       setTrackingValue('');
@@ -115,43 +131,47 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
               <Th>وضعیت</Th>
               <Th>مبلغ کل</Th>
               <Th>حامل</Th>
-              <Th>اقلام</Th>
-              <Th>تاریخ ثبت</Th>
               <Th>کد رهگیری</Th>
               <Th>عملیات</Th>
             </tr>
           }
         >
           {orders.map((order) => {
-            const options = nextStatuses(order.status);
+            const effectiveStatus = overrides[order.id]?.status ?? order.status;
+            const effectiveTracking = overrides[order.id]?.trackingCode ?? order.trackingCode;
+            const options = nextStatuses(effectiveStatus);
             const message = messages[order.id];
             return (
               <tr key={order.id}>
                 <Td>
                   <span className="cp-code">{order.id.slice(0, 8)}</span>
+                  <span className="mt-1 block whitespace-nowrap text-cp-caption text-ink-muted">
+                    {formatDateTimeFa(order.createdAt)}
+                  </span>
                 </Td>
-                <Td>
+                <Td className="whitespace-nowrap">
                   {order.customerName}
                   <span className="block cp-code text-cp-caption text-ink-muted">
                     {order.customerPhone}
                   </span>
                 </Td>
                 <Td>
-                  <Badge tone={order.status === 'CANCELLED' ? 'danger' : order.status === 'SHIPPED' ? 'success' : 'neutral'}>
-                    {ORDER_STATUS_LABELS[order.status]} <span className="cp-code">{order.status}</span>
+                  <Badge tone={effectiveStatus === 'CANCELLED' ? 'danger' : effectiveStatus === 'SHIPPED' ? 'success' : 'neutral'}>
+                    {ORDER_STATUS_LABELS[effectiveStatus]} <span className="cp-code">{effectiveStatus}</span>
                   </Badge>
+                  <span className="mt-1 block whitespace-nowrap text-cp-caption text-ink-muted">
+                    {formatCountFa(order.itemCount)} قلم
+                  </span>
                 </Td>
-                <Td>{formatToman(order.totalAmount)}</Td>
-                <Td>
+                <Td className="whitespace-nowrap">{formatToman(order.totalAmount)}</Td>
+                <Td className="whitespace-nowrap">
                   {order.carrierName ?? LEGACY_CARRIER_LABEL}
                   <span className="block cp-code text-cp-caption text-ink-muted">
                     {order.carrierId ?? '—'}
                   </span>
                 </Td>
-                <Td>{formatCountFa(order.itemCount)}</Td>
-                <Td>{formatDateTimeFa(order.createdAt)}</Td>
-                <Td>
-                  <span className="cp-code">{formatMachineCode(order.trackingCode)}</span>
+                <Td className="whitespace-nowrap">
+                  <span className="cp-code">{formatMachineCode(effectiveTracking)}</span>
                 </Td>
                 <Td>
                   <div className="flex flex-col gap-1">
@@ -190,13 +210,13 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
                       </>
                     )}
 
-                    {canSetTracking(order.status) ? (
+                    {canSetTracking(effectiveStatus) ? (
                       <button
                         type="button"
                         className={buttonClass.neutral}
                         onClick={() => {
                           setTrackingOrderId(order.id);
-                          setTrackingValue(order.trackingCode ?? '');
+                          setTrackingValue(effectiveTracking ?? '');
                         }}
                       >
                         <Truck aria-hidden="true" size={14} /> ثبت کد رهگیری
