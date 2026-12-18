@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 
 import { ConnectionMissing } from '@/components/admin/connection-notice';
 import { ProductEditForm } from '@/components/admin/product-edit-form';
+import { mediaUploadAllowed } from '@/server/media';
 import { SocialPublishPanel } from '@/components/admin/social-publish-panel';
 import type { Tone } from '@/components/ui/primitives';
 import { Badge, PageHeader, Placeholder, buttonClass } from '@/components/ui/primitives';
@@ -56,7 +57,7 @@ export default async function ProductEditPage({ params }: { params: Promise<{ id
           </Placeholder>
         </>
       ) : (
-        <ProductEditor id={id} repository={repository} />
+        <ProductEditor id={id} repository={repository} mediaUploadBlocked={!mediaUploadAllowed()} />
       )}
     </>
   );
@@ -65,9 +66,11 @@ export default async function ProductEditPage({ params }: { params: Promise<{ id
 async function ProductEditor({
   id,
   repository,
+  mediaUploadBlocked,
 }: {
   id: string;
   repository: NonNullable<ReturnType<typeof getRepository>>;
+  mediaUploadBlocked: boolean;
 }) {
   // A malformed id is a 404 before the driver sees it — `products.id` is a uuid.
   if (!isUuid(id)) {
@@ -126,8 +129,10 @@ async function ProductEditor({
           season: product.season,
           careInstructions: product.careInstructions,
           status: product.status,
+          spinFrames: product.spinFrames ?? [],
         }}
         categories={categories.map((category) => ({ id: category.id, name: category.name }))}
+        mediaUploadBlocked={mediaUploadBlocked}
       />
 
       <SocialPublishPanel productId={product.id} images={publishImages} />

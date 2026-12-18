@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
  * Homepage prototype — the quiet product row.
  *
  * Scoped to the homepage: the catalog and PDP keep the shared 3:4 editorial
- * card. Every image here uses one consistent 4:5 frame with explicit
+ * card. Every image here uses one consistent 3:4 frame with explicit
  * width/height, names are set in the Persian display face, and the price,
  * discount, stock level and sizes stay visible.
  */
@@ -31,12 +31,12 @@ export function HomeProductCard({ card }: { card: StorefrontProductCard }) {
             src={card.primaryImageUrl}
             alt=""
             width={600}
-            height={750}
+            height={800}
             loading="lazy"
-            className="aspect-[4/5] w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-focus-within:scale-[1.03] motion-reduce:transform-none"
+            className="aspect-[3/4] w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-focus-within:scale-[1.03] motion-reduce:transform-none"
           />
         ) : (
-          <span className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 bg-sf-muted text-[0.75rem] text-sf-ink-muted">
+          <span className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-2 bg-sf-muted text-[0.75rem] text-sf-ink-muted">
             <span
               aria-hidden="true"
               className="font-display text-5xl leading-none text-sf-ink/10"
@@ -57,7 +57,10 @@ export function HomeProductCard({ card }: { card: StorefrontProductCard }) {
         </p>
 
         <h3 className="break-words font-display text-[1.0625rem] font-semibold leading-[1.6] text-sf-ink sm:text-lg">
-          <Link href={`/products/${card.slug}`} className="sf-link -my-2 inline-block py-2">
+          <Link
+            href={`/products/${card.slug}`}
+            className="sf-link -my-2 inline-flex min-h-11 items-center py-2"
+          >
             {card.title}
           </Link>
         </h3>
@@ -145,7 +148,7 @@ export function HomeProductRow({
       <div aria-hidden="true" className="sf-home-rule mt-6" />
 
       {grid ? (
-        <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4">
+        <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 md:grid-cols-4">
           {cards.map((card) => (
             <li key={card.id}>
               <HomeProductCard card={card} />

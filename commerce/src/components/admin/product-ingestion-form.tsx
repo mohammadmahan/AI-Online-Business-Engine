@@ -8,6 +8,7 @@ import { createProductAction } from '@/server/actions/products';
 import { Banner, Card, CardHeader, Field, buttonClass, inputClass } from '@/components/ui/primitives';
 import type { CompressedPreview } from '@/components/admin/image-uploader';
 import { ImageUploader } from '@/components/admin/image-uploader';
+import { SpinUploader } from '@/components/admin/spin-uploader';
 import { VariantMatrixGenerator } from '@/components/admin/variant-matrix-generator';
 
 /**
@@ -50,6 +51,7 @@ export function ProductIngestionForm({
   const [matrixSession, setMatrixSession] = useState(0);
   const [images, setImages] = useState<ProductImagePayload[]>([]);
   const [pending, setPending] = useState<CompressedPreview[]>([]);
+  const [spinFrames, setSpinFrames] = useState<string[]>([]);
   const [result, setResult] = useState<
     | { kind: 'idle' }
     | { kind: 'busy' }
@@ -74,6 +76,7 @@ export function ProductIngestionForm({
       return;
     }
     setSlug(candidate);
+    setSpinFrames([]);
     setResult({ kind: 'idle' });
   }
 
@@ -182,6 +185,7 @@ export function ProductIngestionForm({
       status,
       variants: rows,
       images: finalImages,
+      ...(spinFrames.length > 0 ? { spinFrames } : {}),
     };
 
     const response = await createProductAction({ product: payload, pendingUploads });
@@ -194,6 +198,7 @@ export function ProductIngestionForm({
       setRows([]);
       setImages([]);
       setPending([]);
+      setSpinFrames([]);
       setMatrixSession((session) => session + 1);
       return;
     }
@@ -242,7 +247,10 @@ export function ProductIngestionForm({
                 className={inputClass}
                 dir="ltr"
                 value={slug}
-                onChange={(event) => setSlug(event.target.value)}
+                onChange={(event) => {
+                  setSlug(event.target.value);
+                  setSpinFrames([]);
+                }}
                 placeholder="manto-keti-lenin"
               />
               <button type="button" className={buttonClass.neutral} onClick={suggestSlug}>
@@ -358,6 +366,20 @@ export function ProductIngestionForm({
           imagesChange={setImages}
           pending={pending}
           pendingChange={setPending}
+        />
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="چرخش ۳۶۰ درجه"
+          description="دنبالهٔ مرتب ۱۲ تا ۳۶ تصویر ۴:۵؛ فایل‌ها زیر پوشهٔ نشانی محصول ذخیره می‌شوند."
+        />
+        <SpinUploader
+          key={slug}
+          slug={slug}
+          initialFrames={spinFrames}
+          uploadBlocked={mediaUploadBlocked}
+          onFramesChange={setSpinFrames}
         />
       </Card>
 

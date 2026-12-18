@@ -6,6 +6,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   text,
   timestamp,
   uniqueIndex,
@@ -77,6 +78,8 @@ export const products = commerce.table(
     fabricType: varchar('fabric_type', { length: 120 }).notNull(),
     season: varchar('season', { length: 120 }).notNull(),
     careInstructions: text('care_instructions'),
+    /** Real 360° turntable frame URLs for this product (null when absent). */
+    spinFrames: jsonb('spin_frames').$type<string[]>(),
     status: productStatus('status').notNull().default('DRAFT'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()

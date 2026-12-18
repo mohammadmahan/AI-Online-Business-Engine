@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."products" ADD COLUMN "spin_frames" jsonb;

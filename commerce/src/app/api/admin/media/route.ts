@@ -1,4 +1,6 @@
 import { hasAdminSession } from '@/server/auth/admin-request';
+import { getRepository } from '@/server/db-context';
+import { handleSpinUploadRequest } from '@/server/media/spin-upload';
 import { handleMediaUploadRequest } from '@/server/media/upload';
 
 /**
@@ -33,6 +35,9 @@ export async function POST(request: Request): Promise<Response> {
       { ok: false, code: 'ADMIN_UNAUTHORIZED', message: 'برای بارگذاری تصویر ابتدا وارد شوید.' },
       { status: 401 },
     );
+  }
+  if (new URL(request.url).searchParams.get('kind') === 'spin') {
+    return handleSpinUploadRequest(request, { repository: getRepository() });
   }
   return handleMediaUploadRequest(request);
 }

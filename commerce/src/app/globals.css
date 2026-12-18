@@ -383,62 +383,31 @@
   }
 
   /*
-   * The editorial product card. Square rules, a framed crop and a caption that
-   * rises a little on hover: the imagery moves, the type does not.
+   * The quiet editorial product card: no frame, no shadow, one 4:5 image crop
+   * with a small corner radius. The imagery moves on hover; the type stays still.
    */
   .sf-piece {
     position: relative;
     display: flex;
     flex-direction: column;
     height: 100%;
-    overflow: hidden;
-    border: 1px solid var(--sf-edge);
-    border-radius: var(--radius-sf-lg);
-    background-color: var(--sf-surface);
-    box-shadow: var(--sf-shadow-soft);
-    transition:
-      box-shadow var(--sf-duration-base) var(--sf-ease),
-      transform var(--sf-duration-base) var(--sf-ease),
-      border-color var(--sf-duration-base) var(--sf-ease);
-  }
-
-  .sf-piece:hover,
-  .sf-piece:focus-within {
-    transform: translateY(-4px);
-    border-color: var(--sf-edge-strong);
-    box-shadow: var(--sf-shadow-card);
   }
 
   .sf-piece-media {
     position: relative;
     overflow: hidden;
-    border-block-end: 1px solid var(--sf-edge);
+    border-radius: var(--radius-sf);
     background-color: var(--sf-surface-muted);
   }
 
-  .sf-piece-media::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    box-shadow: inset 0 0 0 1px var(--sf-hairline);
-    pointer-events: none;
-  }
-
-  /* Touch screens have no hover: keep the colour swatches and count visible. */
-  @media (hover: none) {
-    .sf-piece-media .sf-color-strip {
-      opacity: 1;
-    }
-  }
-
   /* Floating actions: they appear on hover and on keyboard focus-within, and
-     they are always reachable by Tab (never `display:none` at rest). */
+     they are always reachable by Tab (never `display:none` at rest). One row
+     keeps them in a single 48px strip over the image, even on a 320px card. */
   .sf-piece-actions {
     position: absolute;
     inset-block-start: 0.75rem;
     inset-inline-end: 0.75rem;
     display: flex;
-    flex-direction: column;
     gap: 0.5rem;
     opacity: 0;
     transform: translateY(-4px);
@@ -823,12 +792,38 @@
     z-index: 60;
     overflow-y: auto;
     background-color: var(--sf-canvas);
-    padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-left), env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom));
   }
 
   .sf-viewer-expanded .sf-studio-inner {
-    width: min(100%, calc((100dvh - 15rem) * 0.75));
+    width: min(100%, calc((100dvh - 15rem) * 0.8));
     margin-inline: auto;
+  }
+
+  /* Phone sticky buy bar: clears the notch and the home indicator on both
+     edges and slides in/out as the inline CTA scrolls away or returns. When
+     hidden it is `visibility: hidden`, so it also leaves the tab order and the
+     accessibility tree instead of staying a focusable ghost. */
+  .sf-pdp-bar {
+    padding-inline: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+    padding-block-end: calc(0.75rem + env(safe-area-inset-bottom));
+    transition:
+      opacity var(--sf-duration-base) var(--sf-ease),
+      transform var(--sf-duration-base) var(--sf-ease),
+      visibility var(--sf-duration-base) var(--sf-ease);
+  }
+
+  .sf-pdp-bar[data-visible='true'] {
+    visibility: visible;
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .sf-pdp-bar[data-visible='false'] {
+    visibility: hidden;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(100%);
   }
 
   /* Film-strip scrub: a hairline track with a bronze handle. */
@@ -923,6 +918,69 @@
     border-block-start: 1px dashed color-mix(in srgb, var(--sf-ink) 22%, transparent);
   }
 
+  /* Editorial radio: a real 44px target with a quiet ink dot that grows when
+     selected. Native appearance is removed so the control keeps the 44px hit
+     area (a hidden input would shrink the touch target) while staying a real,
+     keyboard-operable radio. */
+  .sf-radio {
+    appearance: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 2px solid var(--sf-edge-strong);
+    border-radius: var(--radius-sf-pill);
+    background-color: var(--sf-surface);
+    background-image: radial-gradient(
+      circle,
+      var(--sf-ink) 0 0.3125rem,
+      transparent 0.34375rem
+    );
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 0 0;
+    transition:
+      border-color var(--sf-duration-fast) var(--sf-ease),
+      background-size var(--sf-duration-fast) var(--sf-ease);
+  }
+
+  .sf-radio:hover {
+    border-color: var(--sf-ink);
+  }
+
+  .sf-radio:checked {
+    border-color: var(--sf-ink);
+    background-size: 1.25rem 1.25rem;
+  }
+
+  /* Editorial checkbox: the same 44px quiet control as the shipping radio. */
+  .sf-checkbox {
+    appearance: none;
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 2px solid var(--sf-edge-strong);
+    border-radius: var(--radius-sf);
+    background-color: var(--sf-surface);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4.5 10.5l3.7 3.7 7.3-8.4' fill='none' stroke='%23f8f3ea' stroke-width='2.2'/%3E%3C/svg%3E");
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 0 0;
+    cursor: pointer;
+    transition:
+      border-color var(--sf-duration-fast) var(--sf-ease),
+      background-color var(--sf-duration-fast) var(--sf-ease),
+      background-size var(--sf-duration-fast) var(--sf-ease);
+  }
+
+  .sf-checkbox:hover {
+    border-color: var(--sf-ink);
+  }
+
+  .sf-checkbox:checked {
+    border-color: var(--sf-ink);
+    background-color: var(--sf-ink);
+    background-size: 1.5rem 1.5rem;
+  }
+
   /* Tactile incrementor: the disc presses in, the pressed state is a real ring. */
   .sf-stepper {
     display: inline-flex;
@@ -999,6 +1057,41 @@
   /* Slide up from the bottom edge, for the catalog's mobile filter sheet. */
   .sf-sheet-up {
     animation: sf-sheet-up var(--sf-duration-base) var(--sf-ease) both;
+  }
+
+  /* Radix keeps `[data-state='closed']` mounted until its animation ends, so
+     the backdrop and the storefront dialogs/drawer animate both in and out.
+     Reduced motion shortens every animation globally above. */
+  .sf-modal-overlay[data-state='open'] {
+    animation: sf-fade-in var(--sf-duration-fast) var(--sf-ease) both;
+  }
+
+  .sf-modal-overlay[data-state='closed'] {
+    animation: sf-fade-out var(--sf-duration-fast) var(--sf-ease) both;
+  }
+
+  .sf-modal-content[data-state='open'] {
+    animation: sf-dialog-in var(--sf-duration-base) var(--sf-ease) both;
+  }
+
+  .sf-modal-content[data-state='closed'] {
+    animation: sf-dialog-out var(--sf-duration-fast) var(--sf-ease) both;
+  }
+
+  .sf-drawer[data-state='open'] {
+    animation: sf-drawer-in-ltr var(--sf-duration-base) var(--sf-ease-out) both;
+  }
+
+  .sf-drawer[data-state='closed'] {
+    animation: sf-drawer-out-ltr var(--sf-duration-fast) var(--sf-ease) both;
+  }
+
+  [dir='rtl'] .sf-drawer[data-state='open'] {
+    animation-name: sf-drawer-in-rtl;
+  }
+
+  [dir='rtl'] .sf-drawer[data-state='closed'] {
+    animation-name: sf-drawer-out-rtl;
   }
 
   /* Quiet scrollbar for the filter sheet and the cart's line list. */
@@ -1119,6 +1212,70 @@
   }
 }
 
+@keyframes sf-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes sf-dialog-out {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+
+@keyframes sf-drawer-in-rtl {
+  from {
+    opacity: 0.6;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes sf-drawer-out-rtl {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0.6;
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes sf-drawer-in-ltr {
+  from {
+    opacity: 0.6;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes sf-drawer-out-ltr {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0.6;
+    transform: translateX(100%);
+  }
+}
+
 /* A slow, one-way drift: 26s in, 26s out, so the banner never "jumps" back. */
 @keyframes sf-ken-burns {
   from {
@@ -1166,6 +1323,15 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  /* Homepage hover/focus lifts and image zooms are removed outright, not just
+     shortened, so reduced-motion users get a still page. */
+  .sf-home a:hover,
+  .sf-home a:focus-visible,
+  .sf-home a:hover img,
+  .sf-home a:focus-visible img {
+    transform: none !important;
   }
 }
 

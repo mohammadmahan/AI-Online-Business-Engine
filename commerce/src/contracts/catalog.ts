@@ -149,6 +149,11 @@ export interface ProductCreatePayload {
   status?: ProductStatus;
   variants: VariantPayload[];
   images?: ProductImagePayload[];
+  /**
+   * Ordered 360° frame public URLs produced by the spin upload pipeline for
+   * this product's slug (`/media/spin/<slug>/frame-NN.webp`). Optional.
+   */
+  spinFrames?: string[];
 }
 
 /**

@@ -287,6 +287,8 @@ export interface NewProductGraph {
     season: string;
     careInstructions: string | null;
     status: ProductStatus;
+    /** Ordered 360° frame URLs stored for this product, or null. */
+    spinFrames?: string[] | null;
   };
   variants: Array<{
     sku: string;
@@ -693,6 +695,8 @@ export interface ProductEditRecord {
   season: string;
   careInstructions: string | null;
   status: ProductStatus;
+  /** Ordered 360° frame URLs; null when no spin view is stored. */
+  spinFrames: string[] | null;
 }
 
 /** The already-validated, already-trimmed product-level write (one row). */
@@ -762,6 +766,9 @@ export interface CommerceRepository {
   /** §2.1 — the edit page's read; `null` for an unknown id (the page 404s). */
   getProductForEdit(productId: string): Promise<ProductEditRecord | null>;
 
+  /** The id of the product holding `slug`, or `null` when the slug is free. */
+  findProductIdBySlug(slug: string): Promise<string | null>;
+
   /**
    * §2.1 — updates ONLY the product row.
    *
@@ -775,6 +782,12 @@ export interface CommerceRepository {
     productId: string,
     input: ProductDetailsWrite,
   ): Promise<ProductDetailsWriteResult>;
+
+  /**
+   * Replaces ONLY the product's ordered 360° frame URLs (`spin_frames`).
+   * Returns `false` for an unknown product and writes nothing.
+   */
+  updateProductSpinFrames(productId: string, spinFrames: readonly string[]): Promise<boolean>;
 
   /**
    * D-191 — writes ONLY the copy columns of one product row.
@@ -1527,6 +1540,15 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
       return { ...product, images: rows };
     },
 
+    async findProductIdBySlug(slug) {
+      const [row] = await db
+        .select({ id: products.id })
+        .from(products)
+        .where(eq(products.slug, slug))
+        .limit(1);
+      return row?.id ?? null;
+    },
+
     async getProductForEdit(productId) {
       const [row] = await db
         .select({
@@ -1543,11 +1565,20 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
           season: products.season,
           careInstructions: products.careInstructions,
           status: products.status,
+          spinFrames: products.spinFrames,
         })
         .from(products)
         .where(eq(products.id, productId))
         .limit(1);
-      return row ?? null;
+      if (!row) {
+        return null;
+      }
+      return {
+        ...row,
+        spinFrames: Array.isArray(row.spinFrames)
+          ? row.spinFrames.filter((frame): frame is string => typeof frame === 'string')
+          : null,
+      };
     },
 
     async updateProductCopy(productId, input) {
@@ -1833,6 +1864,15 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         }
         throw error;
       }
+    },
+
+    async updateProductSpinFrames(productId, spinFrames) {
+      const rows = await db
+        .update(products)
+        .set({ spinFrames: [...spinFrames], updatedAt: new Date() })
+        .where(eq(products.id, productId))
+        .returning({ id: products.id });
+      return rows.length === 1;
     },
 
     async updateProductDetailsWithImages(productId, input, images) {
@@ -2481,6 +2521,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
           fabricType: products.fabricType,
           season: products.season,
           careInstructions: products.careInstructions,
+          spinFrames: products.spinFrames,
         })
         .from(products)
         .innerJoin(categories, eq(products.categoryId, categories.id))
@@ -2505,6 +2546,9 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         season: head.season,
         careInstructions: head.careInstructions,
         images: toImageRefs(images),
+        spinFrames: Array.isArray(head.spinFrames)
+          ? head.spinFrames.filter((frame): frame is string => typeof frame === 'string')
+          : undefined,
         variants: active.map((variant) => toVariantView(variant, card.effectivePrice)),
       };
     },

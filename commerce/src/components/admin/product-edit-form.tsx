@@ -16,6 +16,7 @@ import {
 } from '@/lib/product-status';
 import { updateProductAction } from '@/server/actions/products';
 import { CopyPreviewPanel } from '@/components/admin/copy-preview-panel';
+import { SpinUploader } from '@/components/admin/spin-uploader';
 import { Banner, Card, CardHeader, Field, buttonClass, inputClass } from '@/components/ui/primitives';
 
 /**
@@ -46,6 +47,8 @@ export interface ProductEditInitialValues {
   season: string;
   careInstructions: string | null;
   status: MerchantProductStatus;
+  /** Ordered 360° frame URLs already stored for this product. */
+  spinFrames?: readonly string[];
 }
 
 export interface ProductEditCategoryOption {
@@ -64,9 +67,11 @@ type Result =
 export function ProductEditForm({
   product,
   categories,
+  mediaUploadBlocked = false,
 }: {
   product: ProductEditInitialValues;
   categories: ProductEditCategoryOption[];
+  mediaUploadBlocked?: boolean;
 }) {
   const [title, setTitle] = useState(product.title);
   const [slug, setSlug] = useState(product.slug);
@@ -454,6 +459,18 @@ export function ProductEditForm({
             </Link>
           </div>
         </form>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="چرخش ۳۶۰ درجه"
+          description="دنبالهٔ مرتب ۱۲ تا ۳۶ تصویر ۴:۵؛ بارگذاری مستقیم روی همین محصول ذخیره می‌شود و تنظیمات دیگر فرم را تغییر نمی‌دهد."
+        />
+        <SpinUploader
+          productId={product.id}
+          initialFrames={product.spinFrames ?? []}
+          uploadBlocked={mediaUploadBlocked}
+        />
       </Card>
 
       {/*

@@ -1,5 +1,6 @@
 import { resolveLocalMediaDirectory } from '@/server/media';
 import { readLocalMediaFile } from '@/server/media/serve';
+import { readLocalSpinMediaFile, resolveSpinMediaRoot } from '@/server/media/spin';
 
 /**
  * D-172 §2.1 — `GET /media/…`: the public read edge of the local media store.
@@ -27,6 +28,25 @@ export async function GET(
   context: { params: Promise<{ path: string[] }> },
 ): Promise<Response> {
   const { path: segments } = await context.params;
+  if (segments[0] === 'spin') {
+    const spinRoot = resolveSpinMediaRoot();
+    if (spinRoot === null) {
+      return new Response(null, { status: 404 });
+    }
+    const spinFile = await readLocalSpinMediaFile(spinRoot, segments.slice(1));
+    if (spinFile === null) {
+      return new Response(null, { status: 404 });
+    }
+    return new Response(new Uint8Array(spinFile.bytes), {
+      status: 200,
+      headers: {
+        'content-type': spinFile.contentType,
+        'content-length': String(spinFile.byteLength),
+        'cache-control': 'public, max-age=31536000, immutable',
+        'x-content-type-options': 'nosniff',
+      },
+    });
+  }
   const root = resolveLocalMediaDirectory();
   if (root === null) {
     return new Response(null, { status: 404 });

@@ -59,7 +59,7 @@ import { ProductGallery } from './product-gallery';
  * to the boutique's low-stock threshold. That reduces — never guarantees — an
  * oversell; the write path re-reads the real quantity inside its transaction.
  *
- * Phase 2C (D-177): editorial treatment only. The gallery is 3:4, the buy box
+ * Phase 2C (D-177): editorial treatment only. The gallery is 4:5, the buy box
  * speaks in ink/hairline chips, the level indicator is a Persian status badge
  * with a tone dot (never colour alone), and the CTA is the ink storefront button. The
  * size-chart modal is the ONLY modal on this page switched to the storefront
@@ -272,7 +272,8 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
                   className={cn(
                     sfChip.base,
                     isSelected ? sfChip.active : sfChip.rest,
-                    !sellable && 'opacity-40',
+                    !sellable &&
+                      'disabled:cursor-not-allowed disabled:border-sf-edge disabled:bg-sf-canvas disabled:text-sf-ink-muted',
                   )}
                   onClick={() => {
                     setSelectedColor(color.name);
@@ -323,7 +324,8 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
                 className={cn(
                   sfChip.base,
                   selectedSize === size ? sfChip.active : sfChip.rest,
-                  !available && 'opacity-40',
+                  !available &&
+                    'disabled:cursor-not-allowed disabled:border-sf-edge disabled:bg-sf-canvas disabled:text-sf-ink-muted',
                 )}
                 onClick={() => {
                   setSelectedSize(size);
@@ -454,37 +456,36 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
         </Modal>
       </div>
 
-      {showStickyBar ? (
-        <div
-          data-pdp-sticky-bar
-          className="sf-glass-strong fixed inset-x-0 bottom-0 z-30 border-t border-sf-edge-strong/60 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-sf-float lg:hidden"
-        >
-          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="whitespace-nowrap font-display text-lg font-semibold leading-tight text-sf-ink">
-                {formatToman(price)}
-              </span>
-              <span className="truncate text-sf-caption text-sf-ink-muted">
-                {selectedSize === null
-                  ? 'یک اندازه انتخاب کنید.'
-                  : !canAdd
-                    ? 'این ترکیب موجود نیست.'
-                    : `رنگ ${selectedColor ?? '—'} · اندازه ${selectedSize}`}
-              </span>
-            </div>
-            <button
-              type="button"
-              className={cn(sfButton.primary, 'min-h-12 shrink-0 disabled:opacity-40')}
-              disabled={!canAdd}
-              aria-label={`افزودن ${product.title} به سبد خرید`}
-              onClick={addToCart}
-            >
-              <ShoppingBag aria-hidden="true" size={16} />
-              افزودن به سبد
-            </button>
+      <div
+        data-pdp-sticky-bar
+        data-visible={showStickyBar ? 'true' : 'false'}
+        className="sf-pdp-bar sf-glass-strong fixed inset-x-0 bottom-0 z-30 border-t border-sf-edge-strong/60 pt-3 shadow-sf-float lg:hidden"
+      >
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="break-words font-display text-base font-semibold leading-tight text-sf-ink sm:text-lg">
+              {formatToman(price)}
+            </span>
+            <span className="break-words text-sf-caption leading-snug text-sf-ink-muted">
+              {selectedSize === null
+                ? 'یک اندازه انتخاب کنید.'
+                : !canAdd
+                  ? 'این ترکیب موجود نیست.'
+                  : `رنگ ${selectedColor ?? '—'} · اندازه ${selectedSize}`}
+            </span>
           </div>
+          <button
+            type="button"
+            className={cn(sfButton.primary, 'min-h-12 shrink-0 px-5 disabled:opacity-40')}
+            disabled={!canAdd}
+            aria-label={`افزودن ${product.title} به سبد خرید`}
+            onClick={addToCart}
+          >
+            <ShoppingBag aria-hidden="true" size={16} />
+            افزودن به سبد
+          </button>
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }

@@ -459,6 +459,21 @@ focus, cart decrement/removal/maximum coverage, coupon refusal and zero-image PD
 handling are complete. No deployment, credential, provider or production change
 was made (D-045/D-139 unchanged).
 
+**360° product spin viewer and merchant batch upload (D-199, 2026-12-18).**
+Local implementation is **COMPLETE and VERIFIED locally** within the existing
+storefront/admin track: ordered `products.spin_frames` URLs (migration 0015,
+local database only), a drag/inertia 360° PDP viewer enabled only when frames
+exist, and a merchant create/edit batch uploader for 12–36 JPEG/WebP frames.
+The server validates 4:5 within 2%, renders 1200×1500 WebP as contiguous
+`frame-01…36.webp` under `seed-media/spin/<slug>/`, swaps folders through a
+staging/backup path so failures preserve the previous sequence, and refuses a
+create-mode slug collision with `409 SLUG_TAKEN`. The public edge serves only
+safe slug folders and frame filenames. Browser verification (desktop and 375 px
+mobile create/edit, 12/24-frame batches, rejections, recovery, storefront tab,
+401/409/404 guards) passed; unit suite 936 pass, 0 fail; storefront E2E 102 pass,
+0 fail; typecheck, lint and db:check exit 0. No plan phase, payment/SMS/AI flow,
+credential, deploy or production gate changed (D-045/D-139 unchanged).
+
 **Status of record (recorded 2026-10-23).** The canonical governance set is
 this file, `PROJECT_RULES.md`, `TODO.md`, `DECISIONS.md`, and the records those
 documents link (the read-before-work order is `PROJECT_RULES.md` §2).

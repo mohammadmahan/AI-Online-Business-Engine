@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
 
 import { FashionHero } from '@/components/storefront/fashion-hero';
+import { HomeCatalogSkeleton } from '@/components/storefront/home-catalog-skeleton';
 import { HomeProductRow } from '@/components/storefront/home-product-row';
 import { sfButton } from '@/components/storefront/storefront-primitives';
 import { StorefrontUnavailable } from '@/components/storefront/storefront-unavailable';
@@ -76,7 +78,9 @@ function selectCurated(cards: StorefrontProductCard[]): StorefrontProductCard[] 
   return picked.slice(0, CURATED_SIZE);
 }
 
-export default async function StorefrontHomePage() {
+type StorefrontRepository = NonNullable<ReturnType<typeof getRepository>>;
+
+export default function StorefrontHomePage() {
   const repository = getRepository();
   if (repository === null) {
     return (
@@ -86,6 +90,19 @@ export default async function StorefrontHomePage() {
     );
   }
 
+  return (
+    <div className="sf-home">
+      <FashionHero />
+      {/* The hero paints at once; the catalog section streams in behind a
+          geometry-matched skeleton while the published catalog is read. */}
+      <Suspense fallback={<HomeCatalogSkeleton />}>
+        <HomeCatalog repository={repository} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function HomeCatalog({ repository }: { repository: StorefrontRepository }) {
   const [cards, categories, bestSellers] = await Promise.all([
     listPublishedProducts(repository),
     listStorefrontCategories(repository),
@@ -96,9 +113,7 @@ export default async function StorefrontHomePage() {
   const curated = selectCurated(cards);
 
   return (
-    <div className="sf-home">
-      <FashionHero />
-
+    <>
       {collections.isEmpty ? (
         <div className="mt-12 border border-sf-edge bg-sf-surface p-6 text-sf-caption leading-relaxed text-sf-ink-muted">
           هنوز محصول منتشرشده‌ای در فروشگاه وجود ندارد. پس از انتشار محصول در پنل مدیریت، در همین صفحه
@@ -134,15 +149,15 @@ export default async function StorefrontHomePage() {
               </div>
               <div aria-hidden="true" className="sf-rule-gold mt-6" />
 
-              <ul className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:auto-rows-[minmax(10.5rem,auto)]">
+              <ul className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 md:auto-rows-[minmax(10.5rem,auto)] md:grid-cols-4">
                 {categories.map((category, index) => {
                   const feature = index === 0;
                   return (
                     <li
                       key={category.slug}
                       className={cn(
-                        feature && 'col-span-2 row-span-2 lg:col-span-2 lg:row-span-2',
-                        !feature && index === 1 && 'col-span-2 lg:col-span-2',
+                        feature && 'col-span-2 row-span-2',
+                        !feature && index === 1 && 'col-span-2',
                         !feature && index > 1 && 'col-span-1',
                       )}
                     >
@@ -150,13 +165,13 @@ export default async function StorefrontHomePage() {
                         href={categoryCircleHref(category.name)}
                         className={cn(
                           'sf-tile group h-full text-sf-ink',
-                          feature ? 'min-h-[19rem] lg:min-h-[22rem]' : 'min-h-[10.5rem]',
+                          feature ? 'min-h-[19rem] md:min-h-[22rem]' : 'min-h-[10.5rem]',
                         )}
                       >
                         <span
                           aria-hidden="true"
                           className={cn(
-                            'pointer-events-none absolute -top-4 end-2 select-none font-display font-semibold leading-none text-sf-ink/[0.06] transition-colors duration-500 group-hover:text-sf-ink-inverse/10',
+                            'pointer-events-none absolute -top-4 end-2 select-none font-display font-semibold leading-none text-sf-ink/[0.06] transition-colors duration-500 group-hover:text-sf-ink-inverse/10 group-focus-visible:text-sf-ink-inverse/10',
                             feature ? 'text-[10rem]' : 'text-[7rem]',
                           )}
                         >
@@ -166,7 +181,7 @@ export default async function StorefrontHomePage() {
                           <span className="flex flex-col gap-1">
                             <span
                               className={cn(
-                                'font-display font-semibold leading-tight text-sf-ink transition-colors group-hover:text-sf-ink-inverse',
+                                'font-display font-semibold leading-tight text-sf-ink transition-colors group-hover:text-sf-ink-inverse group-focus-visible:text-sf-ink-inverse',
                                 feature ? 'text-[clamp(1.75rem,1.2rem+2vw,3rem)]' : 'text-xl sm:text-2xl',
                               )}
                             >
@@ -179,7 +194,7 @@ export default async function StorefrontHomePage() {
                           <ArrowUpRight
                             aria-hidden="true"
                             size={feature ? 22 : 16}
-                            className="shrink-0 text-sf-ink-muted transition-[transform,color] duration-500 group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-sf-ink-inverse motion-reduce:transform-none"
+                            className="shrink-0 text-sf-ink-muted transition-[transform,color] duration-500 group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-sf-ink-inverse motion-reduce:transform-none group-focus-visible:text-sf-ink-inverse"
                           />
                         </span>
                       </Link>
@@ -218,6 +233,6 @@ export default async function StorefrontHomePage() {
           </p>
         </>
       )}
-    </div>
+    </>
   );
 }

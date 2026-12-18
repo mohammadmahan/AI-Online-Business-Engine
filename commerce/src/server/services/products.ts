@@ -7,6 +7,7 @@ import type {
 import { normalizeMetaDescription } from '@/lib/copy-text';
 import { buildPage, type Page, type PageRequest } from '@/lib/pagination';
 import { normalizeImageSelection } from '@/lib/product-images';
+import { validateSpinFrameReferences } from '@/lib/spin-upload';
 import { toDescriptionHtml } from '@/lib/variant-matrix';
 import {
   isUuid,
@@ -142,6 +143,16 @@ export async function createProduct(
     };
   }
 
+  const spinCheck = validateSpinFrameReferences(payload.slug.trim(), payload.spinFrames);
+  if (!spinCheck.ok) {
+    return {
+      ok: false,
+      code: 'VALIDATION_ERROR',
+      message: spinCheck.message,
+      issues: [{ field: 'spinFrames', message: spinCheck.message }],
+    };
+  }
+
   // Exactly one primary per gallery, decided HERE rather than by a per-row
   // `?? index === 0` default: that default turned an OMITTED flag on slot 0 into
   // `true` alongside a later explicit `true` (two primaries), and left a gallery
@@ -166,6 +177,10 @@ export async function createProduct(
       season: payload.season.trim(),
       careInstructions: payload.careInstructions?.trim() || null,
       status: payload.status ?? 'DRAFT',
+      spinFrames:
+        Array.isArray(payload.spinFrames) && payload.spinFrames.length > 0
+          ? [...payload.spinFrames]
+          : null,
     },
     variants: payload.variants.map((variant) => ({
       sku: normalizeSku(variant.sku),

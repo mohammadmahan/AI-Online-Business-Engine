@@ -8809,3 +8809,75 @@ structuring, admin management) and Phase 4 (channel expansion and caption
 variations). The remaining unverified items are the browser reviews and live
 runs recorded in each phase's section; no milestone authorizes a credential, a
 production migration or a deploy.
+
+## D-199: 360° product spin viewer and merchant batch upload pipeline
+
+**Date:** 2026-12-18 · **Status:** ACCEPTED — IMPLEMENTED and VERIFIED locally.
+No deploy, credential, provider call or production migration is authorized
+(D-045/D-139 unchanged).
+
+**Situation.** Product pages can show editorial photos, but a customer cannot
+turn a garment through a full rotation, and a merchant has no way to supply a
+turntable batch from the panel. The anonymous showcase viewer was a single
+placeholder, and the product row had nowhere to store an ordered frame list.
+
+**Decision.** A product owns one optional ordered list of 360° frame URLs in
+`products.spin_frames` (`jsonb`). Migration
+`commerce/drizzle/0015_product_spin_frames.sql` adds the nullable column; it is
+applied to the local loopback database only. The merchant uploads a batch from
+the product create or edit form, and the storefront offers the 360° tab only
+when the product has more than one stored frame.
+
+### Contract
+
+- **Viewer.** `Product360Viewer` renders the stored ordered frames in a 4:5
+  stage with pointer/touch drag, inertial release, wheel and keyboard stepping,
+  frame-counter feedback and a dismissible hint. The PDP offers the «چرخش ۳۶۰»
+  view only when `normalizeFrames(product.spinFrames)` returns more than one
+  frame; products without frames keep the photo gallery only.
+- **Batch size and input.** The upload accepts 12–36 JPEG or WebP frames, each
+  at most 5 MB. Files are ordered deterministically by filename with numeric
+  awareness (`frame-2` before `frame-10`); ties keep the incoming order. The
+  batch is validated in the browser and again on the server before any write.
+- **Image shape.** Every frame must be 4:5 within 2% relative drift. Accepted
+  frames are centre-cropped and resized to exactly 1200×1500 WebP (quality 88).
+  Corrupt images, unsupported formats, out-of-range counts and wrong aspect
+  ratios return clear Persian errors naming the offending file or count.
+- **Names and storage.** The pipeline writes contiguous names
+  `frame-01.webp` … `frame-36.webp` under
+  `commerce/seed-media/spin/<product-slug>/`. The public URL is
+  `/media/spin/<product-slug>/frame-NN.webp`. Product create validates that any
+  submitted `spinFrames` list matches that exact slug, contiguous order and
+  count.
+- **Atomic staging swap.** All frames are decoded and rendered in memory first.
+  Writes go to a sibling `.<slug>.staging-<token>` folder. An existing sequence
+  is moved to `.<slug>.backup-<token>` before the staging folder is renamed into
+  place. If any write or rename fails, the previous sequence is restored and
+  temporary folders are removed. A refused batch leaves the old files and the
+  database row untouched.
+- **Slug collision guard.** A create-mode upload (slug only, before the product
+  row exists) checks `findProductIdBySlug`. If the slug belongs to an existing
+  product, the API returns `409 SLUG_TAKEN` before writing any file; the
+  merchant is told to use the edit page for that product. Edit-mode uploads
+  resolve the product by id and update `spin_frames` after storage succeeds.
+- **Access and public edge.** `POST /api/admin/media?kind=spin` requires an
+  admin session (unauthenticated requests get 401) and the existing local
+  storage gate. `GET /media/spin/…` serves only a safe slug folder and a file
+  matching `frame-01.webp` … `frame-36.webp`; other files, traversals and
+  unknown slugs return 404. Unsupported frame count, format, aspect ratio or
+  corrupt bytes are refused without partial writes.
+
+**Evidence.** Browser verification in system Chrome covered desktop and 375 px
+mobile create/edit, 12- and 24-frame uploads, preview order, persistence after
+reload, 24→12 replacement with stale-frame removal, storefront 360° tab/frame
+stepping/scrub, rejection of 11/37 frames, PNG/text/corrupt/4:5 mismatch files,
+401 unauthenticated upload, 409 slug collision and 404 public-edge guards.
+Focused tests cover filename ordering, count/aspect/format validation,
+staging-swap recovery, storage-failure preservation, create-mode collision and
+public-edge restrictions. Final local gates: `npm run test` 936 pass, 0 fail;
+`npm run typecheck` exit 0; `npm run lint` exit 0; `npm run db:check` exit 0;
+`scripts/check-storefront-e2e.mjs` 102 pass, 0 fail.
+
+**Not verified by this record:** production deployment, a production migration
+and non-local media storage remain owner-gated and unverified. No external
+payment, SMS, AI or provider call was made.

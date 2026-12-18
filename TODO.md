@@ -7021,3 +7021,41 @@ credential, a live payment/SMS call, a production migration or a deploy
       schedule list; no live Bale/Eitaa call (by design); 0014 not applied. The
       provider payloads follow the published API docs, not an observed live
       response. Transactional email and account/OTP checkout remain open.
+
+### D-199 — 360° product spin viewer and merchant batch uploader — completed, 2026-12-18
+
+Decision record: `DECISIONS.md` D-199. Local completion only; no deployment,
+credential or production migration (D-045/D-139 unchanged).
+
+- [x] **Storefront viewer.** `Product360Viewer` shows ordered frames with
+drag/touch, inertia, wheel/keyboard stepping and a frame counter; the PDP
+offers the 360° tab only when more than one frame exists. Seeded
+`shomiz-abrishami-yaghe-gard` serves the 24-frame sample (`seed-media/spin/tshirt-aqua`).
+- [x] **Schema and API contracts.** `products.spin_frames` (`jsonb`, nullable),
+migration `commerce/drizzle/0015_product_spin_frames.sql`, repository
+read/write support, and create-payload validation of contiguous
+`/media/spin/<slug>/frame-NN.webp` URLs.
+- [x] **Merchant batch uploader.** Admin create/edit forms accept 12–36
+JPEG/WebP frames (max 5 MB each), order them by numeric-aware filename, require
+4:5 within 2%, and store centre-cropped 1200×1500 WebP files as
+`seed-media/spin/<slug>/frame-01…36.webp`.
+- [x] **Atomic replacement and collision guard.** Frames are validated and
+rendered before writing; storage uses a sibling staging folder and backup swap
+so a failed replacement restores the previous sequence and leaves no partial
+writes. Create-mode uploads return `409 SLUG_TAKEN` when the slug already
+exists.
+- [x] **Public edge and errors.** Admin upload requires a session (401 without
+it); public `/media/spin/…` accepts only a safe slug and `frame-01…36.webp`
+(404 otherwise). Rejections show clear Persian errors naming the file/count and
+leave disk/DB unchanged.
+- [x] **Browser verification.** System Chrome checks passed for desktop and
+375 px mobile create/edit, 12- and 24-frame uploads, filename order, preview,
+reload persistence, 24→12 replacement with stale-frame cleanup, storefront tab
+and frame sequence, rejected 11/37 frames, PNG/text/corrupt/4:5-mismatch files,
+401 unauthenticated upload, 409 slug collision and 404 public-edge cases.
+- [x] **Tests and gates.** Focused unit tests added for ordering, contract,
+staging/backup preservation, storage failure, collision and public edge. Final
+local gates: 936 unit tests pass, 0 fail; typecheck, lint and db:check exit 0;
+`scripts/check-storefront-e2e.mjs` 102 pass, 0 fail.
+- [ ] **Unverified:** production migration/deployment and non-local media
+storage remain owner-gated; no external payment, SMS or provider call was made.

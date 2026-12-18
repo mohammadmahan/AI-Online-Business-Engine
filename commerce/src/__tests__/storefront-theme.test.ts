@@ -115,17 +115,60 @@ describe('D-172 §3 storefront visual system', () => {
 
   it('preserves the drawer accessibility contract across the restyle', () => {
     const drawer = readFileSync(resolve(process.cwd(), 'src/components/storefront/cart-drawer.tsx'), 'utf8');
+    const lineItem = readFileSync(
+      resolve(process.cwd(), 'src/components/storefront/cart-line-item.tsx'),
+      'utf8',
+    );
     const dialog = readFileSync(resolve(process.cwd(), 'src/components/ui/dialog.tsx'), 'utf8');
     // Live region for quantity changes, labelled steppers, and the Radix dialog
     // (focus trap + Escape + focus return) are behavioural, not visual. They must
-    // survive any chrome change.
-    assert.match(drawer, /aria-live="polite"/);
-    assert.match(drawer, /aria-label=\{`کاهش تعداد/);
-    assert.match(drawer, /aria-label=\{`افزودن یک عدد به/);
-    assert.match(drawer, /aria-label=\{`حذف /);
+    // survive any chrome change, including sharing the row with `/cart`.
+    assert.match(drawer, /CartLineItem/, 'the drawer uses the shared editorial cart row');
+    assert.match(lineItem, /aria-live="polite"/);
+    assert.match(lineItem, /aria-label=\{`کاهش تعداد/);
+    assert.match(lineItem, /aria-label=\{`افزودن یک عدد به/);
+    assert.match(lineItem, /aria-label=\{`حذف /);
     assert.match(dialog, /aria-label="بستن"/);
     assert.match(dialog, /RadixDialog\.Root/);
     assert.match(dialog, /onOpenChange/);
+  });
+
+  it('keeps the cart page and drawer on the shared 4:5 row, skeleton and 48px controls', () => {
+    const page = readFileSync(resolve(process.cwd(), 'src/app/(storefront)/cart/page.tsx'), 'utf8');
+    const view = readFileSync(resolve(process.cwd(), 'src/components/storefront/cart-page.tsx'), 'utf8');
+    const lineItem = readFileSync(
+      resolve(process.cwd(), 'src/components/storefront/cart-line-item.tsx'),
+      'utf8',
+    );
+    const skeleton = readFileSync(
+      resolve(process.cwd(), 'src/components/storefront/cart-skeleton.tsx'),
+      'utf8',
+    );
+    const dialog = readFileSync(resolve(process.cwd(), 'src/components/ui/dialog.tsx'), 'utf8');
+    const drawer = readFileSync(resolve(process.cwd(), 'src/components/storefront/cart-drawer.tsx'), 'utf8');
+
+    assert.match(page, /font-display text-sf-title/, 'the cart route carries one display heading');
+    assert.match(page, /<CartPage/, 'the route delegates the hydrated cart to the client view');
+    assert.match(view, /href="\/catalog"/, 'the empty state links straight back to the catalog');
+    assert.match(view, /href="\/checkout"/, 'the summary card hands off to checkout');
+    assert.match(view, /lg:sticky lg:top-28/, 'the order summary sticks from desktop up');
+    assert.match(view, /sfButton\.primary/, 'the checkout CTA is the ink storefront button');
+    assert.match(view, /CartPageSkeleton/, 'the cart page reserves geometry while hydrating');
+    assert.match(lineItem, /aspect-\[4\/5\]/, 'cart rows use the quiet 4:5 image crop');
+    assert.match(lineItem, /sf-stepper-button/, 'quantity controls use the 48px storefront stepper');
+    assert.match(lineItem, /min-h-12 min-w-12/, 'the remove trigger keeps a 44px+ hit area');
+    assert.match(lineItem, /canDecrementLine\(line\.quantity\)/, 'the minus control stops at one piece');
+    assert.match(lineItem, /line\.quantity >= MAX_LINE_QUANTITY/, 'the five-piece cap is preserved');
+    assert.match(lineItem, /formatToman\(line\.unitPrice \* line\.quantity\)/, 'line totals stay display-only math');
+    assert.match(skeleton, /aria-busy="true"/, 'cart skeletons mark the busy region');
+    assert.match(skeleton, /role="status"/, 'cart skeletons announce the wait once');
+    assert.match(skeleton, /motion-reduce:animate-none/, 'skeleton motion stops for reduced motion');
+    assert.match(skeleton, /aspect-\[4\/5\]/, 'skeleton rows match the 4:5 image frame');
+    assert.match(drawer, /CartDrawerSkeleton/, 'the drawer shows a geometry-matching skeleton');
+    assert.match(dialog, /sf-modal-overlay/, 'the storefront backdrop animates in and out');
+    assert.match(dialog, /sf-drawer/, 'the cart drawer slides over from the inline-end edge');
+    assert.match(dialog, /inset-y-0 end-0/, 'the slide-over is pinned to the inline-end edge');
+    assert.match(dialog, /env\(safe-area-inset-bottom\)/, 'the drawer clears the home indicator');
   });
 
   it('adds the storefront chrome without changing the admin dialog default', () => {
@@ -195,9 +238,34 @@ describe('D-172 §3 storefront visual system', () => {
     assert.match(browser, /aria-controls=\{filterPanelId\}/);
     assert.match(
       browser,
-      /grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10/,
-      'the real grid and the skeleton share one geometry',
+      /grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 md:grid-cols-3/,
+      'the real grid and the skeleton share one 2/3-column geometry',
     );
+  });
+
+  it('keeps the catalog card on the quiet 3:4 editorial pattern', () => {
+    const card = readFileSync(
+      resolve(process.cwd(), 'src/components/storefront/product-card.tsx'),
+      'utf8',
+    );
+    assert.match(card, /aspect-\[3\/4\]/, 'the catalog image uses the shared 3:4 card crop');
+    assert.match(card, /width=\{600\}/);
+    assert.match(card, /height=\{800\}/);
+    assert.doesNotMatch(card, /aspect-\[4\/5\]/, 'the catalog card must not drift back to 4:5');
+    assert.doesNotMatch(card, /rounded-sf-lg|shadow-sf-(soft|card)/, 'the card is quiet, not a framed tile');
+  });
+
+  it('announces filter updates with the shared skeleton', () => {
+    const browser = readFileSync(
+      resolve(process.cwd(), 'src/components/storefront/catalog-browser.tsx'),
+      'utf8',
+    );
+    assert.match(browser, /useTransition/, 'filter updates run as a transition');
+    assert.match(browser, /aria-busy=\{isPending\}/, 'the results panel exposes its busy state');
+    assert.match(browser, /ProductGridSkeleton/, 'filter updates hold the product skeleton');
+    assert.match(browser, /در حال به‌روزرسانی نتایج…/, 'the update has a Persian live status');
+    assert.match(browser, /applyFilters\(cards, filters\)/, 'filtering stays client-side and instant');
+    assert.match(browser, /paginate\(filtered, page, CATALOG_PAGE_SIZE\)/, 'pagination stays intact');
   });
 
   it('preserves the catalog accessibility and instant-filter contract', () => {
@@ -215,16 +283,17 @@ describe('D-172 §3 storefront visual system', () => {
     assert.match(browser, /applyFilters\(cards, filters\)/);
   });
 
-  it('shapes the grid skeleton like the 3:4 editorial card', () => {
+  it('shapes the grid skeleton like the quiet 3:4 editorial card', () => {
     const skeleton = readFileSync(
       resolve(process.cwd(), 'src/components/storefront/product-grid-skeleton.tsx'),
       'utf8',
     );
     assert.match(skeleton, /aspect-\[3\/4\]/, 'the image block matches the card crop');
+    assert.doesNotMatch(skeleton, /aspect-\[4\/5\]/, 'the skeleton must not drift back to 4:5');
     assert.match(
       skeleton,
-      /grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10/,
-      'the grid rhythm matches the catalog, including the two-up phone layout',
+      /grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 md:grid-cols-3/,
+      'the grid rhythm matches the catalog: two-up phone, three-up tablet and desktop',
     );
     assert.doesNotMatch(skeleton, /\bcp-[a-z]|--radius-cp|bg-surface-muted/);
     assert.match(skeleton, /bg-sf-muted/);
@@ -288,9 +357,52 @@ describe('D-172 §3 storefront visual system', () => {
     assert.match(experience, /STOCK_LEVEL_LABELS\[level\]/);
     assert.match(experience, /افزودن به سبد خرید/);
     assert.match(experience, /type="range"|select/, 'quantity stays a real form control');
-    assert.match(gallery, /aspect-\[3\/4\]/, 'the 3:4 hero matches the catalog crop');
+    assert.match(gallery, /aspect-\[4\/5\]/, 'the 4:5 hero matches the catalog card crop');
+    assert.doesNotMatch(gallery, /aspect-\[3\/4\]/, 'the gallery must not fall back to 3:4');
     assert.match(gallery, /aria-current=\{imageIndex === index\}/);
     assert.doesNotMatch(gallery, /border-primary/);
+  });
+
+  it('aligns the 360 viewer and the PDP loading skeleton with the 4:5 editorial system', () => {
+    const viewer = readFileSync(
+      resolve(process.cwd(), 'src/components/storefront/product-360-viewer.tsx'),
+      'utf8',
+    );
+    assert.match(viewer, /aspect-\[4\/5\]/, 'the 360 stage matches the 4:5 gallery');
+    assert.doesNotMatch(viewer, /aspect-\[3\/4\]/, 'the stage must not fall back to 3:4');
+    assert.match(viewer, /name="spinFrame"/, 'the scrub control stays a named range input');
+    assert.match(viewer, /touchmove/, 'touchmove is handled so a swipe does not scroll the page');
+    assert.match(viewer, /passive: false/, 'the touchmove listener is non-passive so preventDefault works');
+    assert.match(viewer, /transition-opacity/, 'the first-load drag hint fades out on interaction');
+    assert.match(viewer, /FRICTION_PER_MS/, 'release inertia decays over time');
+
+    const loading = readFileSync(
+      resolve(process.cwd(), 'src/app/(storefront)/products/[slug]/loading.tsx'),
+      'utf8',
+    );
+    assert.match(loading, /aria-busy="true"/, 'the loading region is marked busy');
+    assert.match(loading, /role="status"/, 'the wait is announced once');
+    assert.match(loading, /در حال بارگذاری محصول/, 'the status line is in Persian');
+    assert.match(loading, /aspect-\[4\/5\]/, 'the skeleton reserves the 4:5 gallery stage');
+    assert.match(loading, /aspect-\[3\/4\]/, 'the related rail skeleton reserves the 3:4 card crop');
+    assert.match(loading, /motion-reduce:animate-none/, 'skeleton animation stops for reduced motion');
+    assert.match(loading, /lg:grid-cols-\[minmax\(0,7fr\)_minmax\(0,5fr\)\]/, 'the desktop split is reserved');
+    assert.match(loading, /auto-cols-\[13rem\]/, 'the related rail geometry is reserved');
+
+    const layout = readFileSync(
+      resolve(process.cwd(), 'src/app/(storefront)/products/[slug]/layout.tsx'),
+      'utf8',
+    );
+    assert.match(layout, /getPublishedProduct/, 'the layout resolves the slug before streaming');
+    assert.match(layout, /notFound\(\)/, 'an unknown slug keeps a hard 404 above the skeleton');
+
+    const experience = readFileSync(
+      resolve(process.cwd(), 'src/components/storefront/product-experience.tsx'),
+      'utf8',
+    );
+    assert.match(experience, /data-pdp-sticky-bar/, 'the sticky phone bar is preserved');
+    assert.match(experience, /data-visible=\{showStickyBar/, 'the sticky bar exposes its state');
+    assert.match(experience, /disabled:text-sf-ink-muted/, 'disabled variant chips stay legible');
   });
 
   it('keeps the checkout shell and inline order result on the storefront layer', () => {
@@ -317,9 +429,14 @@ describe('D-172 §3 storefront visual system', () => {
       );
     }
 
-    assert.match(page, /SectionEyebrow/, 'the checkout heading is editorial');
-    assert.match(page, /font-display text-sf-title/, 'the checkout heading uses the display face');
-    assert.match(page, /border-sf-edge/);
+    const header = readFileSync(
+      resolve(process.cwd(), 'src/components/storefront/checkout-page-header.tsx'),
+      'utf8',
+    );
+    assert.match(page, /<CheckoutPageHeader/, 'the checkout page uses the shared editorial header');
+    assert.match(header, /SectionEyebrow/, 'the checkout heading is editorial');
+    assert.match(header, /font-display text-sf-title/, 'the checkout heading uses the display face');
+    assert.match(header, /border-sf-edge/);
 
     assert.match(form, /sfButton\.primary/, 'the submit CTA is the ink button');
     assert.match(form, /sfField/, 'the checkout fields use the storefront field');
@@ -336,6 +453,46 @@ describe('D-172 §3 storefront visual system', () => {
     );
     assert.doesNotMatch(form, /پرداخت با موفقیت/);
     assert.match(form, /id="checkout-result-title"/, 'the inline order result is labelled');
+  });
+
+  it('keeps the checkout shell skeleton, required fields and 44px shipping controls', () => {
+    const page = readFileSync(resolve(process.cwd(), 'src/app/(storefront)/checkout/page.tsx'), 'utf8');
+    const loading = readFileSync(
+      resolve(process.cwd(), 'src/app/(storefront)/checkout/loading.tsx'),
+      'utf8',
+    );
+    const header = readFileSync(
+      resolve(process.cwd(), 'src/components/storefront/checkout-page-header.tsx'),
+      'utf8',
+    );
+    const skeleton = readFileSync(
+      resolve(process.cwd(), 'src/components/storefront/checkout-skeleton.tsx'),
+      'utf8',
+    );
+    const form = readFileSync(
+      resolve(process.cwd(), 'src/components/storefront/checkout-form.tsx'),
+      'utf8',
+    );
+    const css = CSS;
+
+    assert.match(page, /<CheckoutPageHeader/, 'the page owns the single editorial heading');
+    assert.doesNotMatch(loading, /<h1[\s>]/, 'the loading shell adds no duplicate heading');
+    assert.match(loading, /aria-hidden="true"/, 'the shell header placeholder is hidden from assistive tech');
+    assert.match(loading, /<CheckoutFormSkeleton/, 'the loading shell reserves the form and summary');
+    assert.match(header, /font-display text-sf-title/, 'the shared header keeps the display face');
+    assert.match(skeleton, /aria-busy="true"/, 'the skeleton marks the busy region');
+    assert.match(skeleton, /role="status"/, 'the skeleton announces the wait once');
+    assert.match(skeleton, /motion-reduce:animate-none/, 'skeleton animation stops for reduced motion');
+    assert.match(skeleton, /lg:grid-cols-\[minmax\(0,7fr\)_minmax\(0,5fr\)\]/, 'the desktop split is reserved');
+    assert.match(skeleton, /sm:grid-cols-2/, 'the paired field layout is reserved');
+    assert.match(form, /CheckoutFormSkeleton/, 'the pre-hydration form shows the shared skeleton');
+    assert.match(form, /aria-required="true"/, 'required fields announce their state without native blocking');
+    assert.match(form, /sf-radio/, 'shipping radios keep a real 44px control');
+    assert.match(form, /grid-cols-1 gap-6 sm:grid-cols-2/, 'fields pair on tablet and desktop');
+    assert.match(css, /\.sf-radio\s*\{/, 'the radio control uses the storefront token CSS');
+    assert.match(css, /width: 2\.75rem;[\s\S]*height: 2\.75rem;/, 'the radio target is 44px');
+    assert.match(form, /PAYMENT_STATUS_LABELS\[result\.payment\.status\]/, 'fail-closed payment reporting is untouched');
+    assert.match(form, /submitCheckout\(/, 'the submission pipeline is untouched');
   });
 
   it('encodes direction nowhere in the storefront tokens', () => {

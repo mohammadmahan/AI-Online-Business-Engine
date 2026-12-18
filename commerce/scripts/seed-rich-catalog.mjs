@@ -7,9 +7,15 @@
  *     with subcategories and keeps the 3 legacy demo categories/products;
  *   - upserts 14 products (12 PUBLISHED, 1 DRAFT, 1 ARCHIVED), ~100 variants
  *     across S/M/L/XL (or تکسایز for accessories), colours and stock levels;
- *   - renders high-res 1200x1600 JPEG placeholder images with sharp, writes them
- *     into the local media store (content-addressed, same layout as
- *     `src/server/media/local.ts`) and points product_images at `/media/...`;
+ *   - processes the curated editorial photos in `seed-media/rich/` with sharp
+ *     into 4:5 1200x1500 JPEG main and detail crops, writes them into the local
+ *     media store (content-addressed, same layout as `src/server/media/local.ts`)
+ *     and points product_images at `/media/...`;
+ *   - builds 10-frame 4:5 spin sequences for the hero products
+ *     (`palto-kashmir-blend`, `manto-katan-jelo-baste`) and a real 24-frame
+ *     apparel spin for `shomiz-abrishami-yaghe-gard` (the public 24-frame
+ *     tshirt-aqua sample from demo.sirv.com, stored under seed-media/spin/)
+ *     into `products.spin_frames`;
  *   - upserts active/exhausted/expired coupons (percent + fixed);
  *   - inserts 14 orders across PENDING, PAID, PROCESSING, SHIPPED, DELIVERED,
  *     CANCELLED, RETURNED and REFUNDED with items, status history, customers,
@@ -22,7 +28,7 @@
  * Usage: npm run db:seed:rich
  */
 import { createHash } from 'node:crypto';
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -418,6 +424,66 @@ const PRODUCTS = [
   },
 ];
 
+/** Editorial copy, fabric composition and per-product size guidance. */
+const PRODUCT_DETAILS = {
+  'manto-katan-jelo-baste': {
+    composition: '۷۰٪ کتان، ۳۰٪ ویسکوز',
+    sizeGuide: 'برش کمی گشاد و استاندارد؛ اگر بین دو سایز هستید سایز کوچک‌تر را انتخاب کنید.',
+  },
+  'shomiz-abrishami-yaghe-gard': {
+    composition: '۱۰۰٪ ابریشم توت با آستر ویسکوز',
+    sizeGuide: 'برش آزاد؛ برای جلوهٔ راحت، سایز معمول خود را سفارش دهید.',
+  },
+  'daman-plisse-midi': {
+    composition: '۹۶٪ پلی‌استر، ۴٪ الاستان',
+    sizeGuide: 'کمر کشی با بند تنظیم؛ قد میدی از کمر تا مچ پا حدود ۸۵ سانتی‌متر است.',
+  },
+  'palto-kashmir-blend': {
+    composition: '۷۰٪ کشمیر، ۳۰٪ پشم مرینوس با آستر ساتن',
+    sizeGuide: 'برش کمی گشاد برای پوشیدن روی لباس ضخیم؛ قد بلند زیر زانو.',
+  },
+  'manto-katan-linen-long': {
+    composition: '۵۵٪ کتان، ۴۵٪ لینن',
+    sizeGuide: 'برش A شکل و قد مچ پا؛ برای انتخاب مطمئن‌تر دور سینه و قد مانتو را بسنجید.',
+  },
+  'shomiz-satin-yaghe-haft': {
+    composition: '۱۰۰٪ ساتن پلی‌استر با زیرآستری نرم',
+    sizeGuide: 'برش آزاد در ناحیهٔ کمر؛ سایز معمول بدن را سفارش دهید.',
+  },
+  'bluz-keshbaf-astin-boland': {
+    composition: '۵۰٪ ویسکوز، ۳۰٪ پلی‌استر، ۲۰٪ نایلون',
+    sizeGuide: 'بافت کشی با فرم بدن؛ در صورت تردید یک سایز بزرگ‌تر بگیرید.',
+  },
+  'shalvar-parchei-dampa-goshad': {
+    composition: '۹۵٪ پلی‌استر، ۵٪ الاستان',
+    sizeGuide: 'کمر کشی و دمپای گشاد؛ قد شلوار حدود ۱۰۲ سانتی‌متر است.',
+  },
+  'shalvar-jean-raste-momfit': {
+    composition: '۹۸٪ پنبه، ۲٪ الاستان',
+    sizeGuide: 'برش مام‌فیت با کمر بلند؛ اگر دور باسن شما بین دو سایز است سایز بزرگ‌تر را انتخاب کنید.',
+  },
+  'shal-kashmir-tarhdar': {
+    composition: '۹۰٪ کشمیر، ۱۰٪ پشم',
+    sizeGuide: 'تکسایز؛ ابعاد ۱۸۰ در ۷۰ سانتی‌متر.',
+  },
+  'kif-charm-dastdooz': {
+    composition: 'چرم طبیعی گیاه‌دباغی با یراق برنجی',
+    sizeGuide: 'تکسایز؛ ابعاد ۲۸ در ۲۰ در ۱۰ سانتی‌متر با بند قابل تنظیم.',
+  },
+  'kamar-band-charm-kelassik': {
+    composition: 'چرم طبیعی با سگک فلزی طلایی‌رنگ',
+    sizeGuide: 'عرض ۳ سانتی‌متر؛ سایز S تا کمر ۶۸–۷۴، M تا ۷۴–۸۲ و L تا ۸۲–۹۲ سانتی‌متر.',
+  },
+  'shomiz-katan-goldoozi': {
+    composition: '۱۰۰٪ کتان با گلدوزی دست‌دوز',
+    sizeGuide: 'برش استاندارد؛ سایز معمول بدن را انتخاب کنید.',
+  },
+  'manto-zemestani-mooz': {
+    composition: '۶۵٪ پشم، ۳۵٪ پلی‌استر با آستر گرم',
+    sizeGuide: 'برش راسته و قد میدی؛ سایز معمول خود را سفارش دهید.',
+  },
+};
+
 function variantsOf(product) {
   const list = [];
   for (const color of product.colors) {
@@ -441,137 +507,153 @@ function variantsOf(product) {
 }
 
 // ---------------------------------------------------------------------------
-// Placeholder imagery (1200x1600 JPEG, rendered with sharp from SVG)
+// Curated editorial photography (local JPEG sources -> 1200x1500 4:5 assets)
 // ---------------------------------------------------------------------------
-const INK = '#241f1a';
-const PAPER = '#f2ece2';
-const LINE = '#c9bfae';
+const PHOTO_SOURCE_DIR = path.resolve(ROOT, 'seed-media', 'rich');
+const SPIN_SAMPLE_DIR = path.resolve(ROOT, 'seed-media', 'spin');
+const SPIN_FRAME_COUNT = 10;
+const SPIN_REAL_FRAME_COUNT = 24;
+const SPIN_PRODUCTS = new Set(['palto-kashmir-blend', 'manto-katan-jelo-baste']);
+/** Products whose 360° set is a real 24-frame garment sample (folder name). */
+const SPIN_REAL_SAMPLES = new Map([['shomiz-abrishami-yaghe-gard', 'tshirt-aqua']]);
 
-function garmentShape(kind, colour) {
-  const fill = `fill="${colour}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"`;
-  const shade = `<path d="M300 170 L300 620" stroke="${INK}" stroke-width="0.8" opacity="0.18"/>`;
-  switch (kind) {
-    case 'coat':
-      return `
-        <ellipse cx="300" cy="690" rx="190" ry="18" fill="${INK}" opacity="0.10"/>
-        <path d="M300 150 L246 172 L204 212 L176 430 L226 442 L248 262 L218 668 L382 668 L352 262 L374 442 L424 430 L396 212 L354 172 Z" ${fill}/>
-        <path d="M300 150 L262 196 L286 286 L300 252 L314 286 L338 196 Z" fill="#ffffff" opacity="0.16" stroke="${INK}" stroke-width="1"/>
-        ${shade}
-        <rect x="250" y="356" width="100" height="14" rx="3" fill="${INK}" opacity="0.55"/>
-        <rect x="286" y="350" width="28" height="26" rx="3" fill="none" stroke="${INK}" stroke-width="2"/>
-        <circle cx="300" cy="420" r="3.4" fill="${INK}" opacity="0.65"/>
-        <circle cx="300" cy="480" r="3.4" fill="${INK}" opacity="0.65"/>
-        <circle cx="300" cy="540" r="3.4" fill="${INK}" opacity="0.65"/>
-        <path d="M300 150 C300 122 336 118 336 92" fill="none" stroke="${INK}" stroke-width="2.2"/>
-        <path d="M218 668 L382 668" stroke="${INK}" stroke-width="1.2" opacity="0.4" stroke-dasharray="4 5"/>`;
-    case 'blouse':
-      return `
-        <ellipse cx="300" cy="676" rx="170" ry="16" fill="${INK}" opacity="0.10"/>
-        <path d="M300 150 L250 166 L212 190 L176 372 L228 390 L246 250 L228 560 Q300 590 372 560 L354 250 L372 390 L424 372 L388 190 L350 166 Z" ${fill}/>
-        <path d="M300 150 Q300 190 300 214" fill="none" stroke="${INK}" stroke-width="1" opacity="0.4"/>
-        <path d="M262 158 Q300 190 338 158" fill="none" stroke="${INK}" stroke-width="2"/>
-        <path d="M196 380 L238 392 M404 380 L362 392" stroke="${INK}" stroke-width="1.4" opacity="0.4"/>
-        ${shade}
-        <circle cx="300" cy="260" r="3" fill="${INK}" opacity="0.55"/>
-        <circle cx="300" cy="330" r="3" fill="${INK}" opacity="0.55"/>
-        <circle cx="300" cy="400" r="3" fill="${INK}" opacity="0.55"/>
-        <circle cx="300" cy="470" r="3" fill="${INK}" opacity="0.55"/>`;
-    case 'skirt':
-      return `
-        <ellipse cx="300" cy="690" rx="190" ry="16" fill="${INK}" opacity="0.10"/>
-        <path d="M240 188 L360 188 L372 232 L454 652 Q300 690 146 652 L228 232 Z" ${fill}/>
-        <path d="M247 232 L446 652 M276 232 L392 668 M300 232 L300 674 M324 232 L208 668 M353 232 L154 652" fill="none" stroke="${INK}" stroke-width="1" opacity="0.22"/>
-        <rect x="238" y="186" width="124" height="24" rx="4" fill="${INK}" opacity="0.22" stroke="${INK}" stroke-width="1.2"/>`;
-    case 'trousers':
-      return `
-        <ellipse cx="300" cy="696" rx="170" ry="16" fill="${INK}" opacity="0.10"/>
-        <path d="M226 156 L374 156 L404 678 L314 678 L300 296 L286 678 L196 678 Z" ${fill}/>
-        <rect x="226" y="156" width="148" height="26" fill="${INK}" opacity="0.22" stroke="${INK}" stroke-width="1.2"/>
-        <path d="M226 214 Q300 240 374 214" fill="none" stroke="${INK}" stroke-width="1" opacity="0.35"/>
-        <path d="M300 182 L300 296" stroke="${INK}" stroke-width="1.4" opacity="0.45"/>
-        <path d="M236 300 L228 600 M364 300 L372 600" fill="none" stroke="${INK}" stroke-width="0.8" opacity="0.2"/>`;
-    case 'scarf':
-      return `
-        <ellipse cx="300" cy="660" rx="180" ry="16" fill="${INK}" opacity="0.10"/>
-        <path d="M300 110 C210 170 170 280 206 380 C236 462 356 486 392 580 C416 640 388 690 336 704 L250 704 C310 660 320 610 292 560 C258 500 158 468 142 356 C128 250 190 140 300 110 Z" ${fill}/>
-        <path d="M262 168 C206 236 190 322 216 392 C246 470 350 506 366 588" fill="none" stroke="${INK}" stroke-width="1" opacity="0.3"/>
-        <path d="M328 150 C268 214 240 300 264 378 C288 452 372 488 386 562" fill="none" stroke="${INK}" stroke-width="1" opacity="0.2"/>
-        <path d="M300 110 C336 124 356 144 366 168 C344 180 316 174 300 158 C284 174 256 180 234 168 C244 144 264 124 300 110 Z" fill="${INK}" opacity="0.25"/>
-        <path d="M250 704 L258 736 M268 704 L274 738 M288 704 L292 736 M308 704 L310 738 M326 704 L328 734" stroke="${INK}" stroke-width="2" opacity="0.65"/>`;
-    case 'bag':
-      return `
-        <ellipse cx="300" cy="648" rx="170" ry="16" fill="${INK}" opacity="0.10"/>
-        <path d="M206 320 Q300 180 394 320" fill="none" stroke="${INK}" stroke-width="7" opacity="0.85"/>
-        <path d="M206 320 Q300 200 394 320" fill="none" stroke="${colour}" stroke-width="2.4" opacity="0.8"/>
-        <path d="M190 322 L410 322 L440 640 Q300 674 160 640 Z" ${fill}/>
-        <path d="M190 322 L410 322 L420 430 Q300 470 180 430 Z" fill="#ffffff" opacity="0.10" stroke="${INK}" stroke-width="1.4"/>
-        <rect x="278" y="416" width="44" height="34" rx="6" fill="none" stroke="${INK}" stroke-width="2.2"/>
-        <rect x="294" y="424" width="12" height="18" rx="2" fill="${INK}" opacity="0.6"/>
-        <path d="M178 470 Q300 500 422 470" fill="none" stroke="${INK}" stroke-width="0.9" opacity="0.3"/>`;
-    default: // belt
-      return `
-        <ellipse cx="300" cy="640" rx="190" ry="16" fill="${INK}" opacity="0.10"/>
-        <path d="M120 420 Q300 330 482 420 L470 466 Q300 380 132 466 Z" ${fill}/>
-        <path d="M152 382 Q300 318 448 382" fill="none" stroke="${INK}" stroke-width="5" opacity="0.55"/>
-        <rect x="252" y="334" width="96" height="66" rx="8" fill="none" stroke="${INK}" stroke-width="5"/>
-        <rect x="272" y="352" width="56" height="30" rx="4" fill="${INK}" opacity="0.25"/>
-        <path d="M300 334 L300 400" stroke="${INK}" stroke-width="3" opacity="0.7"/>
-        <circle cx="196" cy="426" r="4" fill="${INK}" opacity="0.6"/>
-        <circle cx="232" cy="410" r="4" fill="${INK}" opacity="0.6"/>
-        <circle cx="368" cy="410" r="4" fill="${INK}" opacity="0.6"/>
-        <circle cx="404" cy="426" r="4" fill="${INK}" opacity="0.6"/>`;
+function assetSlug(latin) {
+  return latin.toLowerCase().replace(/\s+/g, '-');
+}
+
+let sourceFiles;
+async function resolvePhotoSource(product, color) {
+  if (!sourceFiles) {
+    sourceFiles = new Set(await readdir(PHOTO_SOURCE_DIR));
   }
+  const candidates = [
+    `${product.slug}-${assetSlug(color.latin)}.jpg`,
+    `${product.slug}-${assetSlug(product.colors[0].latin)}.jpg`,
+  ];
+  const found = candidates.find((file) => sourceFiles.has(file));
+  if (!found) {
+    throw new Error(`no curated photo for ${product.slug} (${color.latin}) in ${PHOTO_SOURCE_DIR}`);
+  }
+  return path.join(PHOTO_SOURCE_DIR, found);
 }
 
-function lookSvg(product, variant) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="1200" height="1600">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1">
-      <stop offset="0" stop-color="#f6f1e8"/><stop offset="1" stop-color="#e7dfd2"/>
-    </linearGradient>
-  </defs>
-  <rect width="600" height="800" fill="url(#bg)"/>
-  <circle cx="300" cy="400" r="232" fill="#ffffff" opacity="0.42"/>
-  <rect x="22" y="22" width="556" height="756" fill="none" stroke="${LINE}" stroke-width="1.2"/>
-  <text x="44" y="56" font-family="Georgia, 'Times New Roman', serif" font-size="13" letter-spacing="3" fill="${INK}" opacity="0.7">ATELIER / 1406</text>
-  <text x="556" y="56" text-anchor="end" font-family="Georgia, 'Times New Roman', serif" font-size="11" letter-spacing="2" fill="${INK}" opacity="0.5">${product.category.toUpperCase()}</text>
-  ${garmentShape(product.shape, variant.colorHex)}
-  <text x="44" y="752" font-family="Georgia, 'Times New Roman', serif" font-size="12" letter-spacing="2.2" fill="${INK}" opacity="0.75">${variant.sku}</text>
-  <text x="556" y="752" text-anchor="end" font-family="Georgia, 'Times New Roman', serif" font-size="11" letter-spacing="2" fill="${INK}" opacity="0.5">${variant.latin}</text>
-</svg>`;
+const renderedPhotos = new Map();
+
+async function renderPhoto(sourcePath, view) {
+  const key = `${sourcePath}:${view}`;
+  const cached = renderedPhotos.get(key);
+  if (cached) return cached;
+
+  const image = sharp(sourcePath);
+  const meta = await image.metadata();
+  const width = meta.width ?? 880;
+  const height = meta.height ?? 1184;
+
+  let crop;
+  if (view === 'main') {
+    // 4:5 crop of the 3:4 editorial source, framed around the full garment.
+    const cropHeight = Math.min(height, Math.round((width * 5) / 4));
+    crop = image.extract({
+      left: 0,
+      top: Math.round((height - cropHeight) * 0.35),
+      width,
+      height: cropHeight,
+    });
+  } else {
+    // Detail crop: fabric, stitching and finishing in the 4:5 frame.
+    const cropWidth = Math.round(width * 0.68);
+    const cropHeight = Math.min(height, Math.round((cropWidth * 5) / 4));
+    crop = image.extract({
+      left: Math.round((width - cropWidth) / 2),
+      top: Math.round((height - cropHeight) * 0.42),
+      width: cropWidth,
+      height: cropHeight,
+    });
+  }
+
+  const bytes = await crop
+    .resize(1200, 1500, { fit: 'cover' })
+    .jpeg({ quality: 86, mozjpeg: true })
+    .toBuffer();
+  const stored = await storeJpegBytes(bytes);
+  renderedPhotos.set(key, stored);
+  return stored;
 }
 
-function detailSvg(product, variant) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="1200" height="1600">
-  <defs>
-    <pattern id="weave" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
-      <rect width="18" height="18" fill="${variant.colorHex}"/>
-      <rect width="18" height="7" fill="#ffffff" opacity="0.13"/>
-      <rect width="7" height="18" fill="#000000" opacity="0.10"/>
-    </pattern>
-    <clipPath id="panel"><rect x="70" y="170" width="460" height="420" rx="24"/></clipPath>
-  </defs>
-  <rect width="600" height="800" fill="${PAPER}"/>
-  <rect x="22" y="22" width="556" height="756" fill="none" stroke="${LINE}" stroke-width="1.2"/>
-  <text x="44" y="66" font-family="Georgia, 'Times New Roman', serif" font-size="13" letter-spacing="3" fill="${INK}" opacity="0.7">FABRIC DETAIL</text>
-  <g clip-path="url(#panel)">
-    <rect x="70" y="170" width="460" height="420" fill="url(#weave)"/>
-    <path d="M70 380 Q180 300 300 380 T530 380 L530 590 L70 590 Z" fill="#000000" opacity="0.14"/>
-    <path d="M70 300 Q200 220 320 310 T530 300" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.18"/>
-  </g>
-  <rect x="70" y="170" width="460" height="420" rx="24" fill="none" stroke="${INK}" stroke-width="1.4" opacity="0.5"/>
-  <circle cx="300" cy="664" r="20" fill="${variant.colorHex}" stroke="${INK}" stroke-width="1.4"/>
-  <text x="300" y="718" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="12" letter-spacing="2.4" fill="${INK}" opacity="0.7">${product.fabricType} — ${variant.latin}</text>
-  <text x="44" y="752" font-family="Georgia, 'Times New Roman', serif" font-size="11" letter-spacing="2" fill="${INK}" opacity="0.5">${variant.sku}</text>
-</svg>`;
+const renderedSpinFrames = new Map();
+
+async function renderSpinFrames(sourcePath) {
+  const cached = renderedSpinFrames.get(sourcePath);
+  if (cached) return cached;
+
+  const image = sharp(sourcePath);
+  const meta = await image.metadata();
+  const width = meta.width ?? 880;
+  const height = meta.height ?? 1184;
+  const cropHeight = Math.min(height, Math.round((width * 5) / 4));
+  const base = await image
+    .extract({
+      left: 0,
+      top: Math.round((height - cropHeight) * 0.35),
+      width,
+      height: cropHeight,
+    })
+    .resize(1200, 1500, { fit: 'cover' })
+    .jpeg({ quality: 90 })
+    .toBuffer();
+  const backdrop = await sharp(base).blur(26).modulate({ brightness: 0.95 }).toBuffer();
+
+  const urls = [];
+  for (let frame = 0; frame < SPIN_FRAME_COUNT; frame += 1) {
+    // A smooth left-right turntable turn around the garment's own studio shot.
+    // Width follows cosine and position follows sine, so all 10 frames differ.
+    const phase = (frame / SPIN_FRAME_COUNT) * Math.PI * 2;
+    const scaleX = 0.86 + 0.14 * (0.5 + 0.5 * Math.cos(phase));
+    const targetWidth = Math.round(1200 * scaleX);
+    const shift = Math.round(Math.sin(phase) * 20);
+    const left = Math.round((1200 - targetWidth) / 2 + shift);
+    const turned = await sharp(base).resize(targetWidth, 1500, { fit: 'fill' }).toBuffer();
+    const bytes = await sharp(backdrop)
+      .composite([{ input: turned, left, top: 0 }])
+      .jpeg({ quality: 86, mozjpeg: true })
+      .toBuffer();
+    const stored = await storeJpegBytes(bytes);
+    urls.push(stored.publicUrl);
+  }
+  renderedSpinFrames.set(sourcePath, urls);
+  return urls;
+}
+
+const renderedRealSpinFrames = new Map();
+
+async function renderRealSpinFrames(sampleName) {
+  const cached = renderedRealSpinFrames.get(sampleName);
+  if (cached) return cached;
+
+  const dir = path.join(SPIN_SAMPLE_DIR, sampleName);
+  const names = (await readdir(dir)).filter((name) => name.endsWith('.webp')).sort();
+  if (names.length !== SPIN_REAL_FRAME_COUNT) {
+    throw new Error(`spin sample ${sampleName} must contain ${SPIN_REAL_FRAME_COUNT} frames (found ${names.length})`);
+  }
+  const urls = [];
+  for (const name of names) {
+    // Each real frame is cropped to the editorial 4:5 ratio (1200x1500).
+    const bytes = await sharp(path.join(dir, name))
+      .resize(1200, 1500, { fit: 'cover', position: 'centre' })
+      .jpeg({ quality: 88, mozjpeg: true })
+      .toBuffer();
+    const stored = await storeJpegBytes(bytes);
+    urls.push(stored.publicUrl);
+  }
+  renderedRealSpinFrames.set(sampleName, urls);
+  return urls;
 }
 
 async function ensureMediaDir() {
   await mkdir(path.join(MEDIA_DIR, 'products', 'sha256'), { recursive: true });
 }
 
-async function storeJpeg(svg) {
-  const bytes = await sharp(Buffer.from(svg)).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+async function storeJpegBytes(bytes) {
   const hash = createHash('sha256').update(bytes).digest('hex');
   const storagePath = `products/sha256/${hash.slice(0, 2)}/${hash}.jpg`;
   const absolute = path.join(MEDIA_DIR, storagePath);
@@ -686,24 +768,40 @@ try {
   for (const product of PRODUCTS) {
     const categoryId = categoryIds.get(product.category);
     if (!categoryId) throw new Error(`unknown category ${product.category}`);
-    const descriptionHtml = html(product.paragraphs);
+    const detail = PRODUCT_DETAILS[product.slug];
+    if (!detail) throw new Error(`missing product details for ${product.slug}`);
+    const paragraphs = [
+      ...product.paragraphs,
+      `ترکیب پارچه: ${detail.composition}`,
+      `راهنمای اندازه: ${detail.sizeGuide}`,
+    ];
+    const descriptionHtml = html(paragraphs);
+    let spinFrames = null;
+    const realSample = SPIN_REAL_SAMPLES.get(product.slug);
+    if (realSample) {
+      spinFrames = JSON.stringify(await renderRealSpinFrames(realSample));
+    } else if (SPIN_PRODUCTS.has(product.slug)) {
+      const sourcePath = await resolvePhotoSource(product, product.colors[0]);
+      spinFrames = JSON.stringify(await renderSpinFrames(sourcePath));
+    }
     const res = await client.query(
       `insert into commerce.products
          (category_id, title, slug, base_price, discount_price, description_raw, description_html,
-          fabric_type, season, care_instructions, status, meta_description, updated_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::commerce.product_status, $12, now())
+          fabric_type, season, care_instructions, status, meta_description, spin_frames, updated_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::commerce.product_status, $12, $13::jsonb, now())
        on conflict (slug) do update
          set category_id = excluded.category_id, title = excluded.title,
              base_price = excluded.base_price, discount_price = excluded.discount_price,
              description_raw = excluded.description_raw, description_html = excluded.description_html,
              fabric_type = excluded.fabric_type, season = excluded.season,
              care_instructions = excluded.care_instructions, status = excluded.status,
-             meta_description = excluded.meta_description, updated_at = now()
+             meta_description = excluded.meta_description, spin_frames = excluded.spin_frames,
+             updated_at = now()
        returning id`,
       [
         categoryId, product.title, product.slug, product.basePrice, product.discountPrice,
-        product.paragraphs.join('\n\n'), descriptionHtml, product.fabricType, product.season,
-        product.care, product.status, product.metaDescription,
+        paragraphs.join('\n\n'), descriptionHtml, product.fabricType, product.season,
+        product.care, product.status, product.metaDescription, spinFrames,
       ],
     );
     productIds.set(product.slug, res.rows[0].id);
@@ -752,12 +850,9 @@ try {
       const firstOfColor = variantsOf(product).find((v) => v.colorName === color.name);
       const variantRow = variantsBySku.get(firstOfColor.sku);
       if (!variantRow) throw new Error(`variant not found after upsert: ${firstOfColor.sku}`);
-      const views = [
-        lookSvg(product, firstOfColor),
-        detailSvg(product, firstOfColor),
-      ];
-      for (const svg of views) {
-        const stored = await storeJpeg(svg);
+      const sourcePath = await resolvePhotoSource(product, color);
+      for (const view of ['main', 'detail']) {
+        const stored = await renderPhoto(sourcePath, view);
         await client.query(
           `insert into commerce.product_images
              (product_id, variant_id, storage_path, public_url, display_order, is_primary)

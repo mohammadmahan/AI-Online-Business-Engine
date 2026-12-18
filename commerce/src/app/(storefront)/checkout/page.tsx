@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 import { CheckoutForm } from '@/components/storefront/checkout-form';
-import { SectionEyebrow } from '@/components/storefront/storefront-primitives';
+import { CheckoutPageHeader } from '@/components/storefront/checkout-page-header';
 import { StorefrontUnavailable } from '@/components/storefront/storefront-unavailable';
 import type { ShippingConfig } from '@/lib/shipping';
 import { getRepository } from '@/server/db-context';
@@ -17,6 +17,8 @@ import { getShippingConfig } from '@/server/shipping/config';
  *
  * D-177 Phase 2D: the shell uses the editorial storefront layer (`--sf-*`). No
  * checkout, validation, shipping, payment or server-action behavior changed.
+ * Step 5 audit: the header is shared with `loading.tsx` so the loading shell
+ * holds its geometry; the fail-closed branches are unchanged.
  */
 
 export const metadata: Metadata = {
@@ -44,16 +46,7 @@ export default function CheckoutPage() {
 
   return (
     <>
-      <header className="border-b border-sf-edge pb-8">
-        <SectionEyebrow>فروشگاه پوشاک · تسویه</SectionEyebrow>
-        <h1 className="mt-3 font-display text-sf-title font-semibold leading-[1.25] text-sf-ink">
-          تسویهٔ خرید
-        </h1>
-        <p className="mt-3 max-w-2xl text-sf-body leading-relaxed text-sf-ink-muted">
-          اطلاعات گیرنده، روش ارسال و کد تخفیف. مبلغ نهایی و موجودی روی سرور بررسی و محاسبه
-          می‌شود.
-        </p>
-      </header>
+      <CheckoutPageHeader />
       {repository === null ? (
         <div className="mt-8">
           <StorefrontUnavailable what="فرم تسویهٔ خرید" />

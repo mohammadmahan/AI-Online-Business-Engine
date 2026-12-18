@@ -3,7 +3,7 @@
 import { ChevronDown, Minus, Plus, SlidersHorizontal, X } from 'lucide-react';
 import type { Route } from 'next';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 
 import type {
   CatalogFilters,
@@ -33,6 +33,7 @@ import { cn } from '@/lib/utils';
 import type { StorefrontCategory } from '@/server/repository';
 
 import { ProductCard } from './product-card';
+import { ProductGridSkeleton } from './product-grid-skeleton';
 
 /**
  * D-172 §3.2 / D-177 Step 3 — the catalog: faceted, instant, and shareable.
@@ -52,6 +53,10 @@ import { ProductCard } from './product-card';
  * and browser back/forward updates the controls without a reload. Typing and
  * dragging replace the URL entry; discrete choices push one, so back returns to
  * the previous filter state.
+ *
+ * Filter updates run the router write inside `useTransition`, so the results
+ * panel announces «در حال به‌روزرسانی نتایج…» and holds the shared 4:5 card
+ * skeleton while the URL and server snapshot catch up to the new controls.
  */
 
 /** One accordion group in the filter rail. */
@@ -397,7 +402,7 @@ function FilterFields({
         <input
           type="checkbox"
           name="onlyAvailable"
-          className="size-5 shrink-0 accent-sf-ink"
+          className="sf-checkbox"
           checked={filters.onlyAvailable}
           autoComplete="off"
           onChange={(event) => onUpdate({ onlyAvailable: event.target.checked })}
@@ -433,6 +438,7 @@ export function CatalogBrowser({
   const queryString = searchParams.toString();
   const pendingQueries = useRef<string[]>([]);
   const filtersToggleRef = useRef<HTMLButtonElement>(null);
+  const [isPending, startTransition] = useTransition();
 
   const facets = useMemo(() => deriveFacets(cards), [cards]);
   const ceiling = facets.maxPrice > 0 ? facets.maxPrice : 0;
@@ -487,11 +493,13 @@ export function CatalogBrowser({
     }
     pendingQueries.current.push(nextQuery);
     const href = (nextQuery === '' ? pathname : `${pathname}?${nextQuery}`) as Route;
-    if (mode === 'replace') {
-      router.replace(href, { scroll: false });
-    } else {
-      router.push(href, { scroll: false });
-    }
+    startTransition(() => {
+      if (mode === 'replace') {
+        router.replace(href, { scroll: false });
+      } else {
+        router.push(href, { scroll: false });
+      }
+    });
   }
 
   /** Every filter change resets paging: results are a new list, not a longer one. */
@@ -720,7 +728,7 @@ export function CatalogBrowser({
         </form>
       </Modal>
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1" aria-busy={isPending}>
         <h2 className="sr-only">نتایج محصولات</h2>
         {activeTags.length > 0 ? (
           <ul aria-label="فیلترهای فعال" className="mb-4 flex flex-wrap items-center gap-2">
@@ -753,12 +761,19 @@ export function CatalogBrowser({
         ) : null}
 
         <p role="status" className="text-sf-caption text-sf-ink-muted">
-          {visible.total === 0
-            ? 'محصولی با این فیلترها پیدا نشد.'
-            : `${formatCountFa(visible.total)} محصول، نمایش ${formatCountFa(visible.items.length)} مورد`}
+          {isPending
+            ? 'در حال به‌روزرسانی نتایج…'
+            : visible.total === 0
+              ? 'محصولی با این فیلترها پیدا نشد.'
+              : `${formatCountFa(visible.total)} محصول، نمایش ${formatCountFa(visible.items.length)} مورد`}
         </p>
 
-        {visible.items.length === 0 ? (
+        {isPending ? (
+          <ProductGridSkeleton
+            count={Math.min(Math.max(visible.items.length, 3), CATALOG_PAGE_SIZE)}
+            announce={false}
+          />
+        ) : visible.items.length === 0 ? (
           <div className="mt-6 rounded-sf-lg border border-sf-edge bg-sf-surface p-8 shadow-sf-soft">
             <p className="font-display text-xl font-semibold text-sf-ink">نتیجه‌ای پیدا نشد</p>
             <p className="mt-2 max-w-md text-sf-caption leading-relaxed text-sf-ink-muted">
@@ -771,7 +786,7 @@ export function CatalogBrowser({
           </div>
         ) : (
           <>
-            <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 sf-stagger lg:grid-cols-3">
+            <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 md:grid-cols-3">
               {visible.items.map((card) => (
                 <li key={card.id}>
                   <ProductCard card={card} />

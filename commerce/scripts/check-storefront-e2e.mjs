@@ -510,7 +510,7 @@ async function runFull(browser) {
   record(unknown.status === 404, 'unknown product HTTP status is 404, not a soft 200', String(unknown.status));
 
   for (const width of [320, 390, 1440]) {
-    for (const path of ['/', '/catalog', '/checkout']) {
+    for (const path of ['/', '/catalog', '/checkout', '/cart']) {
       await checkLayout(page, path, width);
     }
   }

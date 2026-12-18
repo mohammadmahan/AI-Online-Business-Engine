@@ -8,11 +8,11 @@ import { cn } from '@/lib/utils';
  * carries a single Persian status line for assistive technology instead of
  * twenty invisible boxes.
  *
- * Phase 2B (D-177): the geometry is the EDITORIAL card's, not a generic square —
- * a 3:4 image block, caption, display-face title line, price line and stock line,
- * with the same `gap-x-6 gap-y-10` rhythm and no card chrome. A square skeleton
- * against a 3:4 card is a guaranteed layout shift on load, which is the defect
- * this shape prevents.
+ * The geometry is the quiet editorial card's: a 3:4 image block, category line,
+ * display-face title line, price line and stock line, with the catalog's
+ * `grid-cols-2` phone rhythm and `md:grid-cols-3` tablet/desktop rhythm. A
+ * skeleton with a different crop or border would shift the grid on load, which
+ * is the defect this shape prevents.
  */
 /** One animated placeholder block on the storefront's muted token.
  * The shared panel Skeleton hard-codes the panel's cool muted fill; using it here
@@ -45,18 +45,15 @@ export function ProductGridSkeleton({
           در حال بارگذاری محصولات…
         </p>
       ) : null}
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-3">
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 md:grid-cols-3">
         {Array.from({ length: count }, (_, index) => (
-          <li
-            key={index}
-            className="flex h-full flex-col overflow-hidden rounded-sf-lg border border-sf-edge bg-sf-surface"
-          >
-            <Block className="aspect-[3/4] w-full rounded-none" />
-            <div className="flex flex-col gap-2 p-4 sm:p-5">
+          <li key={index} className="flex h-full flex-col">
+            <Block className="aspect-[3/4] w-full rounded-sf" />
+            <div className="flex flex-1 flex-col gap-2 pt-3.5">
               <Block className="h-3 w-1/3" />
               <Block className="h-5 w-3/4" />
-              <Block className="h-4 w-1/2" />
-              <Block className="mt-2 h-3 w-2/3" />
+              <Block className="mt-1 h-4 w-1/2" />
+              <Block className="mt-auto h-3 w-2/3" />
             </div>
           </li>
         ))}

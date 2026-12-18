@@ -35,6 +35,7 @@ import { cn } from '@/lib/utils';
 import { checkCartAvailabilityAction, placeOrderAction } from '@/server/actions/storefront';
 
 import { useCart } from './cart-provider';
+import { CheckoutFormSkeleton } from './checkout-skeleton';
 import { SectionEyebrow, sfButton, sfField } from './storefront-primitives';
 
 /**
@@ -188,11 +189,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
   const preview: CheckoutTotals = computeCheckoutTotals({ subtotal, discount: 0, shipping });
 
   if (!hydrated) {
-    return (
-      <p className="mt-8 text-sf-body text-sf-ink-muted" role="status">
-        در حال خواندن سبد خرید…
-      </p>
-    );
+    return <CheckoutFormSkeleton />;
   }
 
   if (lines.length === 0 && !(result?.ok ?? false)) {
@@ -336,7 +333,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
     <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-14">
       <section
         aria-labelledby="checkout-customer-title"
-        className="rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-soft sm:p-8"
+        className="min-w-0 rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-soft sm:p-8"
       >
         <header className="border-b border-sf-edge pb-5">
           <SectionEyebrow>اطلاعات گیرنده</SectionEyebrow>
@@ -359,106 +356,117 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
             void submit();
           }}
         >
-          <CheckoutField
-            label="نام و نام خانوادگی"
-            htmlFor="checkout-name"
-            required
-            error={errors.fullName}
-            errorId={nameA11y.errorId}
-          >
-            <input
-              ref={nameRef}
-              id="checkout-name"
-              name="fullName"
-              className={sfField}
-              value={fullName}
-              autoComplete="name"
-              {...nameA11y.inputProps}
-              onChange={(event) => setFullName(event.target.value)}
-            />
-          </CheckoutField>
-
-          <CheckoutField
-            label="شمارهٔ موبایل"
-            htmlFor="checkout-phone"
-            required
-            hint="۱۱ رقم و با ۰۹ شروع شود"
-            error={errors.phoneNumber}
-            errorId={phoneA11y.errorId}
-          >
-            <input
-              ref={phoneRef}
-              id="checkout-phone"
-              name="phoneNumber"
-              type="tel"
-              className={sfField}
-              inputMode="tel"
-              dir="ltr"
-              autoComplete="tel"
-              value={phoneNumber}
-              {...phoneA11y.inputProps}
-              onChange={(event) => setPhoneNumber(event.target.value)}
-            />
-          </CheckoutField>
-
-          <CheckoutField
-            label="استان"
-            htmlFor="checkout-province"
-            required
-            hint="از فهرست استان‌های ایران انتخاب کنید"
-            error={errors.province}
-            errorId={provinceA11y.errorId}
-          >
-            <select
-              ref={provinceRef}
-              id="checkout-province"
-              name="province"
-              className={sfField}
-              value={province}
-              autoComplete="address-level1"
-              {...provinceA11y.inputProps}
-              onChange={(event) => {
-                setProvince(event.target.value);
-                // A city belongs to one province, so the old choice is cleared.
-                setCity('');
-              }}
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <CheckoutField
+              label="نام و نام خانوادگی"
+              htmlFor="checkout-name"
+              required
+              error={errors.fullName}
+              errorId={nameA11y.errorId}
             >
-              <option value="">استان را انتخاب کنید</option>
-              {IRAN_PROVINCES.map((entry) => (
-                <option key={entry.name} value={entry.name}>
-                  {entry.name}
-                </option>
-              ))}
-            </select>
-          </CheckoutField>
+              <input
+                ref={nameRef}
+                id="checkout-name"
+                name="fullName"
+                className={sfField}
+                value={fullName}
+                autoComplete="name"
+                aria-required="true"
+                {...nameA11y.inputProps}
+                onChange={(event) => setFullName(event.target.value)}
+              />
+            </CheckoutField>
 
-          <CheckoutField
-            label="شهر"
-            htmlFor="checkout-city"
-            required
-            hint={province === '' ? 'ابتدا استان را انتخاب کنید' : 'شهرهای استان انتخاب‌شده'}
-            error={errors.city}
-            errorId={cityA11y.errorId}
-          >
-            <select
-              ref={cityRef}
-              id="checkout-city"
-              name="city"
-              className={sfField}
-              value={city}
-              disabled={cityOptions.length === 0}
-              autoComplete="address-level2"
-              {...cityA11y.inputProps}
-              onChange={(event) => setCity(event.target.value)}
+            <CheckoutField
+              label="شمارهٔ موبایل"
+              htmlFor="checkout-phone"
+              required
+              hint="۱۱ رقم و با ۰۹ شروع شود"
+              error={errors.phoneNumber}
+              errorId={phoneA11y.errorId}
             >
-              <option value="">شهر را انتخاب کنید</option>
-              {cityOptions.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </CheckoutField>
+              <input
+                ref={phoneRef}
+                id="checkout-phone"
+                name="phoneNumber"
+                type="tel"
+                className={sfField}
+                inputMode="tel"
+                dir="ltr"
+                autoComplete="tel"
+                aria-required="true"
+                value={phoneNumber}
+                {...phoneA11y.inputProps}
+                onChange={(event) => setPhoneNumber(event.target.value)}
+              />
+            </CheckoutField>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <CheckoutField
+              label="استان"
+              htmlFor="checkout-province"
+              required
+              hint="از فهرست استان‌های ایران انتخاب کنید"
+              error={errors.province}
+              errorId={provinceA11y.errorId}
+            >
+              <select
+                ref={provinceRef}
+                id="checkout-province"
+                name="province"
+                className={sfField}
+                value={province}
+                autoComplete="address-level1"
+                aria-required="true"
+                {...provinceA11y.inputProps}
+                onChange={(event) => {
+                  setProvince(event.target.value);
+                  // A city belongs to one province, so the old choice is cleared.
+                  setCity('');
+                }}
+              >
+                <option value="">استان را انتخاب کنید</option>
+                {IRAN_PROVINCES.map((entry) => (
+                  <option key={entry.name} value={entry.name}>
+                    {entry.name}
+                  </option>
+                ))}
+              </select>
+            </CheckoutField>
+
+            <CheckoutField
+              label="شهر"
+              htmlFor="checkout-city"
+              required
+              hint={province === '' ? 'ابتدا استان را انتخاب کنید' : 'شهرهای استان انتخاب‌شده'}
+              error={errors.city}
+              errorId={cityA11y.errorId}
+            >
+              <select
+                ref={cityRef}
+                id="checkout-city"
+                name="city"
+                className={cn(
+                  sfField,
+                  'disabled:cursor-not-allowed disabled:bg-sf-muted/50 disabled:text-sf-ink-muted',
+                )}
+                value={city}
+                disabled={cityOptions.length === 0}
+                autoComplete="address-level2"
+                aria-required="true"
+                {...cityA11y.inputProps}
+                onChange={(event) => setCity(event.target.value)}
+              >
+                <option value="">شهر را انتخاب کنید</option>
+                {cityOptions.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </CheckoutField>
+          </div>
 
           <CheckoutField
             label="نشانی"
@@ -476,48 +484,52 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
               rows={3}
               value={address}
               autoComplete="street-address"
+              aria-required="true"
               {...addressA11y.inputProps}
               onChange={(event) => setAddress(event.target.value)}
             />
           </CheckoutField>
 
-          <CheckoutField
-            label="کد پستی"
-            htmlFor="checkout-postal"
-            required
-            hint="۱۰ رقم"
-            error={errors.postalCode}
-            errorId={postalA11y.errorId}
-          >
-            <input
-              ref={postalRef}
-              id="checkout-postal"
-              name="postalCode"
-              className={sfField}
-              inputMode="numeric"
-              dir="ltr"
-              autoComplete="postal-code"
-              value={postalCode}
-              {...postalA11y.inputProps}
-              onChange={(event) => setPostalCode(event.target.value)}
-            />
-          </CheckoutField>
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <CheckoutField
+              label="کد پستی"
+              htmlFor="checkout-postal"
+              required
+              hint="۱۰ رقم"
+              error={errors.postalCode}
+              errorId={postalA11y.errorId}
+            >
+              <input
+                ref={postalRef}
+                id="checkout-postal"
+                name="postalCode"
+                className={sfField}
+                inputMode="numeric"
+                dir="ltr"
+                autoComplete="postal-code"
+                aria-required="true"
+                value={postalCode}
+                {...postalA11y.inputProps}
+                onChange={(event) => setPostalCode(event.target.value)}
+              />
+            </CheckoutField>
 
-          <CheckoutField
-            label="کد تخفیف"
-            htmlFor="checkout-coupon"
-            hint="اختیاری — اعتبار کد روی سرور بررسی می‌شود"
-          >
-            <input
-              id="checkout-coupon"
-              name="couponCode"
-              className={cn(sfField, 'sf-code')}
-              dir="ltr"
-              autoComplete="off"
-              value={couponCode}
-              onChange={(event) => setCouponCode(event.target.value.toUpperCase())}
-            />
-          </CheckoutField>
+            <CheckoutField
+              label="کد تخفیف"
+              htmlFor="checkout-coupon"
+              hint="اختیاری — اعتبار کد روی سرور بررسی می‌شود"
+            >
+              <input
+                id="checkout-coupon"
+                name="couponCode"
+                className={cn(sfField, 'sf-code')}
+                dir="ltr"
+                autoComplete="off"
+                value={couponCode}
+                onChange={(event) => setCouponCode(event.target.value.toUpperCase())}
+              />
+            </CheckoutField>
+          </div>
 
           <fieldset className="flex flex-col gap-3">
             <legend className="text-sf-caption font-medium text-sf-ink">روش ارسال</legend>
@@ -530,7 +542,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
                 <label
                   key={option.carrierId}
                   className={cn(
-                    'flex cursor-pointer items-start gap-3 rounded-sf-lg border p-4 text-sf-caption text-sf-ink transition-[border-color,background-color,box-shadow] duration-200',
+                    'flex cursor-pointer items-start gap-3 rounded-sf-lg border p-3 text-sf-caption text-sf-ink transition-[border-color,background-color,box-shadow] duration-200 sm:p-4',
                     selectedCarrierId === option.carrierId
                       ? 'border-sf-ink bg-sf-surface shadow-sf-card'
                       : 'border-sf-edge bg-sf-surface hover:border-sf-edge-strong hover:bg-sf-muted/40',
@@ -539,7 +551,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
                   <input
                     type="radio"
                     name="checkout-shipping"
-                    className="mt-1 size-4 accent-sf-ink"
+                    className="sf-radio mt-0.5 shrink-0 cursor-pointer"
                     value={option.carrierId}
                     checked={selectedCarrierId === option.carrierId}
                     onChange={() => setShippingMethodId(option.carrierId)}
@@ -575,10 +587,10 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
         </form>
       </section>
 
-      <div className="flex flex-col gap-6 lg:sticky lg:top-28">
+      <div className="min-w-0 flex flex-col gap-6 lg:sticky lg:top-28">
         <section
           aria-labelledby="checkout-summary-title"
-          className="rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-card sm:p-6"
+          className="min-w-0 rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-card sm:p-6"
         >
           <header>
             <SectionEyebrow>خلاصهٔ سفارش</SectionEyebrow>
@@ -710,7 +722,7 @@ function CheckoutSuccess({ result, phoneNumber }: { result: OrderPlaced; phoneNu
           <dt className="text-sf-ink-muted">پیگیری سفارش</dt>
           <dd>
             <Link
-              className="sf-link text-sf-caption"
+              className="sf-link inline-flex min-h-12 items-center text-sf-caption"
               href={`/orders/track?order=${encodeURIComponent(result.orderId.replace(/[^0-9a-zA-Z]/g, '').slice(0, 8).toUpperCase())}&phone=${encodeURIComponent(phoneNumber.trim())}`}
             >
               صفحهٔ پیگیری سفارش

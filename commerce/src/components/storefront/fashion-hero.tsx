@@ -18,7 +18,7 @@ export function FashionHero() {
   return (
     <section aria-labelledby="storefront-hero-title" className="sf-home-hero -mx-5 sm:-mx-8">
       <div className="grid lg:grid-cols-12">
-        <div className="relative aspect-[5/4] overflow-hidden bg-sf-inverse sm:aspect-[16/10] lg:col-span-7 lg:aspect-auto lg:min-h-[41rem]">
+        <div className="relative aspect-[5/4] overflow-hidden bg-sf-inverse sm:aspect-[16/10] md:aspect-[2/1] lg:col-span-7 lg:aspect-auto lg:min-h-[41rem]">
           {/* eslint-disable-next-line @next/next/no-img-element -- the campaign image is a local static file; next/image would only add a second loader for one asset. */}
           <img
             src="/editorial/hero.jpg"

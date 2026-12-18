@@ -178,6 +178,7 @@ interface MemoryProductRow {
   fabricType: string;
   season: string;
   careInstructions: string | null;
+  spinFrames: string[] | null;
   createdAt: Date;
 }
 
@@ -245,6 +246,10 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       fabricType: graph.product.fabricType,
       season: graph.product.season,
       careInstructions: graph.product.careInstructions,
+      spinFrames:
+        Array.isArray(graph.product.spinFrames) && graph.product.spinFrames.length > 0
+          ? [...graph.product.spinFrames]
+          : null,
       createdAt: new Date(createdAtCursor),
     });
     const variantIds: string[] = [];
@@ -599,6 +604,10 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       };
     },
 
+    async findProductIdBySlug(slug) {
+      return productsTable.find((row) => row.slug === slug)?.id ?? null;
+    },
+
     async getProductForEdit(productId) {
       const product = productsTable.find((row) => row.id === productId);
       if (!product) {
@@ -618,7 +627,17 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         season: product.season,
         careInstructions: product.careInstructions,
         status: product.status,
+        spinFrames: product.spinFrames === null ? null : [...product.spinFrames],
       };
+    },
+
+    async updateProductSpinFrames(productId, spinFrames) {
+      const product = productsTable.find((row) => row.id === productId);
+      if (!product) {
+        return false;
+      }
+      product.spinFrames = [...spinFrames];
+      return true;
     },
 
     async updateProductDetails(productId, input) {
@@ -1246,6 +1265,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         descriptionRaw: product.descriptionRaw,
         descriptionHtml: product.descriptionHtml,
         metaDescription: product.metaDescription,
+        spinFrames: product.spinFrames === null ? [] : [...product.spinFrames],
         fabricType: product.fabricType,
         season: product.season,
         careInstructions: product.careInstructions,

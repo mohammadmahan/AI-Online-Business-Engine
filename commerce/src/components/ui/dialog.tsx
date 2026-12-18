@@ -92,13 +92,17 @@ const SURFACE = {
       'cp-target absolute start-4 top-4 rounded-[var(--radius-cp)] border border-edge-strong px-2 py-1 text-cp-caption text-ink',
   },
   storefront: {
-    overlay: 'sf-fade-in fixed inset-0 z-40 bg-sf-inverse/40 backdrop-blur-[2px] overscroll-contain',
+    overlay:
+      'sf-modal-overlay fixed inset-0 z-40 bg-sf-inverse/40 backdrop-blur-[2px] overscroll-contain',
     content:
-      // The drawer is fixed and vertically centred, so it must never grow past
-      // the viewport: without a cap, a full basket pushed the checkout CTA below
-      // the screen with no way to scroll to it. The glass fill blurs the page
-      // underneath, while the text still sits on an opaque ivory surface for AA.
-      'sf-dialog-in fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100dvw-1rem))] max-w-[calc(100dvw-1rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-sf-lg border border-sf-edge bg-sf-surface/97 p-6 text-sf-ink shadow-sf-float backdrop-blur-2xl sm:p-7',
+      // The centred dialog is fixed and capped to the viewport: a full basket
+      // must scroll inside itself instead of pushing the checkout CTA off-screen.
+      'sf-modal-content fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100dvw-1rem))] max-w-[calc(100dvw-1rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-sf-lg border border-sf-edge bg-sf-surface/97 p-6 text-sf-ink shadow-sf-float backdrop-blur-2xl sm:p-7',
+    // Slide-over drawer for the cart: pinned to the inline-end edge (left in
+    // RTL, beside the header cart trigger), full dynamic viewport height,
+    // scrolling inside itself, with safe-area padding for notched phones.
+    drawer:
+      'sf-drawer fixed inset-y-0 end-0 z-50 h-dvh max-h-dvh w-[min(28rem,calc(100dvw-0.75rem))] overflow-y-auto overscroll-contain border-s border-sf-edge bg-sf-surface/97 px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] text-sf-ink shadow-sf-float backdrop-blur-2xl sm:px-7 sm:pb-[calc(1.75rem+env(safe-area-inset-bottom))] sm:pt-[max(1.75rem,env(safe-area-inset-top))]',
     // Bottom sheet chrome for the phone filter panel: full visual-viewport
     // width minus a small gutter, pinned to the bottom edge, scrolling inside
     // itself with overscroll containment. Radix still owns the focus trap.
@@ -109,7 +113,7 @@ const SURFACE = {
     title: 'pe-12 font-display text-sf-title font-semibold leading-snug text-sf-ink',
     description: 'mt-1.5 text-sf-caption leading-relaxed text-sf-ink-muted',
     close:
-      'absolute end-4 top-4 inline-flex min-h-12 min-w-12 items-center justify-center rounded-sf border border-sf-edge-strong bg-sf-surface/70 px-3 py-2 text-sf-caption text-sf-ink backdrop-blur-sm transition-[background-color,border-color] hover:border-sf-ink hover:bg-sf-muted',
+      'absolute end-4 top-[max(1rem,env(safe-area-inset-top))] inline-flex min-h-12 min-w-12 items-center justify-center rounded-sf border border-sf-edge-strong bg-sf-surface/70 px-3 py-2 text-sf-caption text-sf-ink backdrop-blur-sm transition-[background-color,border-color] hover:border-sf-ink hover:bg-sf-muted',
   },
 } as const;
 
@@ -134,8 +138,8 @@ export function Modal({
   children: ReactNode;
   /** Visual chrome only. Defaults to the merchant panel's, so admin is untouched. */
   surface?: keyof typeof SURFACE;
-  /** Storefront layout: a centred dialog (cart, size chart) or a bottom sheet (filters). */
-  layout?: 'dialog' | 'sheet';
+  /** Storefront layout: a centred dialog, a slide-over drawer (cart) or a bottom sheet (filters). */
+  layout?: 'dialog' | 'sheet' | 'drawer';
   /**
    * Radix modal behaviour. The filter sheet runs non-modal so its external
    * disclosure trigger stays in the accessibility tree, and this component
@@ -153,7 +157,11 @@ export function Modal({
 }) {
   const chrome = SURFACE[surface];
   const contentClass =
-    surface === 'storefront' && layout === 'sheet' ? SURFACE.storefront.sheet : chrome.content;
+    surface === 'storefront' && layout === 'sheet'
+      ? SURFACE.storefront.sheet
+      : surface === 'storefront' && layout === 'drawer'
+        ? SURFACE.storefront.drawer
+        : chrome.content;
   const contentRef = useRef<HTMLDivElement>(null);
 
   return (

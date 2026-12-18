@@ -21,8 +21,9 @@ import { cn } from '@/lib/utils';
  * resized here, because the media host is still an open owner decision
  * (D-172 G-5) and inventing a transform pipeline would imply one.
  *
- * Phase 2C (D-177): the primary frame is 3:4, matching the catalog card crop, on
- * the storefront surface with a hairline border. Zoom, the swipeable strip and the
+ * Phase 2C (D-177) / Step 3 audit: the primary frame is 4:5, matching the
+ * editorial catalog card crop and the quiet borderless card language, on the
+ * storefront surface with a hairline border. Zoom, the swipeable strip and the
  * accessible labels are unchanged; controls are ink/hairline instead of the
  * panel's blue, and the selected thumbnail is marked with an ink border (plus
  * `aria-current`, so it is never colour-only). The empty state is an editorial
@@ -45,7 +46,7 @@ export function ProductGallery({
 
   if (!current) {
     return (
-      <div className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-2 rounded-sf border border-sf-edge bg-sf-surface px-6 text-center">
+      <div className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 rounded-sf border border-sf-edge bg-sf-surface px-6 text-center">
         <p className="font-display text-sf-title font-semibold text-sf-ink">بدون تصویر</p>
         <p className="max-w-xs text-sf-caption leading-relaxed text-sf-ink-muted">
           برای این محصول هنوز تصویری ثبت نشده است.
@@ -66,9 +67,9 @@ export function ProductGallery({
               : `${title} — تصویر ${index + 1}`
           }
           width={600}
-          height={800}
+          height={750}
           className={cn(
-            'aspect-[3/4] w-full object-cover transition-transform duration-200',
+            'aspect-[4/5] w-full object-cover transition-transform duration-200',
             zoom && 'scale-[2]',
           )}
           style={zoom ? { transformOrigin: `${origin.x}% ${origin.y}%` } : undefined}
@@ -127,9 +128,10 @@ export function ProductGallery({
                   src={image.url}
                   alt=""
                   width={300}
-                  height={400}
+                  height={375}
                   loading="lazy"
-                  className="aspect-[3/4] w-full object-cover"
+                  decoding="async"
+                  className="aspect-[4/5] w-full object-cover"
                 />
               </button>
             </li>
