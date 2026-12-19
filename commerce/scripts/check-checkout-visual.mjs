@@ -135,7 +135,7 @@ try {
   const heading = page.getByRole('heading', { name: 'تسویهٔ خرید' });
   const headingFont = await heading.evaluate((el) => getComputedStyle(el).fontFamily);
   check(
-    headingFont.toLowerCase().includes('naskh'),
+    headingFont.toLowerCase().includes('vazirmatn'),
     'the checkout heading uses the editorial display face',
     headingFont,
   );

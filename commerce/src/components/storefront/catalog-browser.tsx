@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, Minus, Plus, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronDown, SearchX, SlidersHorizontal, X } from 'lucide-react';
 import type { Route } from 'next';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
@@ -36,17 +36,24 @@ import { ProductCard } from './product-card';
 import { ProductGridSkeleton } from './product-grid-skeleton';
 
 /**
- * D-172 §3.2 / D-177 Step 3 — the catalog: faceted, instant, and shareable.
+ * D-172 §3.2 / D-177 Step 3 / eShop One — the catalog: faceted, instant, and
+ * shareable.
  *
  * The server sends the PUBLISHED cards once; every filter below runs in the
  * browser through `@/lib/catalog-filters`, so a chip is instant and costs no
  * round trip. The facets themselves are DERIVED from those cards, which is why a
  * size nobody stocks, or a colour nobody sells, never appears as an option.
  *
- * Layout: the desktop rail is a sticky sidebar from `lg` up; below `lg` the same
- * controls open in a Radix dialog bottom sheet. The two panels share all filter
- * state but keep unique field ids, so the hidden desktop rail never steals a
- * label from the open sheet.
+ * Layout: the desktop rail is a sticky, uncluttered accordion sidebar from `lg`
+ * up; below `lg` the same controls open in a Radix dialog slide-over with a
+ * sticky «اعمال فیلتر» action. The two panels share all filter state but keep
+ * unique field ids, so the hidden desktop rail never steals a label from the
+ * open sheet.
+ *
+ * Top bar: the active category, the live counter («نمایش X از Y محصول») and the
+ * sort dropdown (محبوب‌ترین، جدیدترین، ارزان‌ترین، گران‌ترین). The «محبوب‌ترین»
+ * order comes from the server's best-seller ranking (quantity shipped), passed
+ * as slugs, so no popularity score is invented.
  *
  * URL state: filter, sort and search parameters mirror in the query string via
  * the Next router and `useSearchParams`. A shared link opens filtered on SSR,
@@ -81,7 +88,7 @@ function FilterSection({
         type="button"
         aria-expanded={open}
         aria-controls={id}
-        className="flex min-h-12 w-full items-center justify-between gap-2 text-sf-caption font-medium text-sf-ink"
+        className="flex min-h-12 w-full items-center justify-between gap-2 text-sf-caption font-semibold text-sf-ink"
         onClick={onToggle}
       >
         <span className="flex items-center gap-2">
@@ -102,7 +109,7 @@ function FilterSection({
         />
       </button>
       {open ? (
-        <div id={id} className="mt-3">
+        <div id={id} className="mt-2 pb-1">
           {children}
         </div>
       ) : null}
@@ -171,11 +178,12 @@ function FilterFields({
     autoComplete: 'off',
     className: 'h-12 w-full accent-sf-ink',
   } as const;
+  const allCount = categories.reduce((sum, category) => sum + category.productCount, 0);
 
   return (
     <>
       <div className="flex flex-col gap-2">
-        <label htmlFor={fieldId('search')} className="text-sf-caption font-medium text-sf-ink">
+        <label htmlFor={fieldId('search')} className="text-sf-caption font-semibold text-sf-ink">
           جست‌وجو
         </label>
         <input
@@ -190,35 +198,6 @@ function FilterFields({
         />
       </div>
 
-      <div className="flex flex-col gap-2">
-        <label htmlFor={fieldId('sort')} className="text-sf-caption font-medium text-sf-ink">
-          ترتیب نمایش
-        </label>
-        <div className="relative">
-          <select
-            id={fieldId('sort')}
-            name="sort"
-            className={cn(sfField, 'appearance-none pe-10')}
-            value={filters.sort}
-            autoComplete="off"
-            onChange={(event) =>
-              onUpdate({ sort: event.target.value as CatalogSort })
-            }
-          >
-            {CATALOG_SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            aria-hidden="true"
-            size={16}
-            className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-sf-ink-muted"
-          />
-        </div>
-      </div>
-
       <FilterSection
         id={fieldId('facet-category')}
         title="دسته‌بندی"
@@ -226,33 +205,65 @@ function FilterFields({
         open={sections.category}
         onToggle={() => onToggleSection('category')}
       >
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col gap-0.5">
           <button
             type="button"
             aria-pressed={filters.category === null}
             className={cn(
-              sfChip.base,
-              filters.category === null ? sfChip.active : sfChip.rest,
+              'flex min-h-11 w-full items-center justify-between gap-2 rounded-sf px-2 text-start text-sf-caption transition-colors duration-200',
+              filters.category === null
+                ? 'bg-sf-muted font-semibold text-sf-ink'
+                : 'text-sf-ink-muted hover:bg-sf-muted/60 hover:text-sf-ink',
             )}
             onClick={() => onUpdate({ category: null })}
           >
-            همه
+            <span className="flex min-w-0 items-center gap-2">
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'inline-block size-1.5 shrink-0 rounded-sf-pill transition-colors duration-200',
+                  filters.category === null ? 'bg-sf-accent' : 'bg-sf-edge',
+                )}
+              />
+              همه
+            </span>
+            {categories.length > 0 ? (
+              <span className="text-[0.6875rem] font-normal text-sf-ink-muted">
+                {formatCountFa(allCount)}
+              </span>
+            ) : null}
           </button>
-          {categories.map((category) => (
-            <button
-              key={category.slug}
-              type="button"
-              aria-pressed={filters.category === category.name}
-              className={cn(
-                sfChip.base,
-                filters.category === category.name ? sfChip.active : sfChip.rest,
-              )}
-              onClick={() => onUpdate({ category: category.name })}
-            >
-              {category.name}
-              <span className="text-sf-caption">{formatCountFa(category.productCount)}</span>
-            </button>
-          ))}
+          {categories.map((category) => {
+            const selected = filters.category === category.name;
+            return (
+              <button
+                key={category.slug}
+                type="button"
+                aria-pressed={selected}
+                className={cn(
+                  'flex min-h-11 w-full items-center justify-between gap-2 rounded-sf px-2 text-start text-sf-caption transition-colors duration-200',
+                  selected
+                    ? 'bg-sf-muted font-semibold text-sf-ink'
+                    : 'text-sf-ink-muted hover:bg-sf-muted/60 hover:text-sf-ink',
+                )}
+                onClick={() => onUpdate({ category: category.name })}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'inline-block size-1.5 shrink-0 rounded-sf-pill transition-colors duration-200',
+                      selected ? 'bg-sf-accent' : 'bg-sf-edge',
+                    )}
+                  />
+                  <span className="break-words">{category.name}</span>
+                </span>
+                <span className="text-[0.6875rem] font-normal text-sf-ink-muted">
+                  {formatCountFa(category.productCount)}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </FilterSection>
 
@@ -292,27 +303,44 @@ function FilterFields({
           open={sections.colors}
           onToggle={() => onToggleSection('colors')}
         >
-          <div className="flex flex-wrap gap-2">
-            {facets.colors.map((color) => (
-              <button
-                key={color.name}
-                type="button"
-                aria-pressed={filters.colors.includes(color.name)}
-                className={cn(
-                  sfChip.base,
-                  filters.colors.includes(color.name) ? sfChip.active : sfChip.rest,
-                )}
-                onClick={() => onUpdate({ colors: toggleValue(filters.colors, color.name) })}
-              >
-                <span
-                  aria-hidden="true"
-                  className="inline-block size-4 rounded-full border border-sf-edge-strong"
-                  style={{ backgroundColor: color.hex }}
-                />
-                {color.name}
-              </button>
-            ))}
-          </div>
+          <ul className="grid grid-cols-2 gap-x-2 gap-y-1">
+            {facets.colors.map((color) => {
+              const selected = filters.colors.includes(color.name);
+              return (
+                <li key={color.name}>
+                  <button
+                    type="button"
+                    aria-pressed={filters.colors.includes(color.name)}
+                    className="flex min-h-11 w-full items-center gap-2 rounded-sf px-1 text-start text-sf-caption transition-colors duration-200 hover:bg-sf-muted/60"
+                    onClick={() => onUpdate({ colors: toggleValue(filters.colors, color.name) })}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'inline-flex size-8 shrink-0 items-center justify-center rounded-sf-pill border transition-all duration-200',
+                        selected
+                          ? 'border-sf-ink ring-1 ring-sf-ink ring-offset-2 ring-offset-sf-surface'
+                          : 'border-sf-edge-strong hover:border-sf-ink',
+                      )}
+                    >
+                      <span
+                        className="block size-5 rounded-sf-pill"
+                        style={{ backgroundColor: color.hex }}
+                      />
+                    </span>
+                    <span
+                      className={cn(
+                        'break-words',
+                        selected ? 'font-semibold text-sf-ink' : 'text-sf-ink-muted',
+                      )}
+                    >
+                      {color.name}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </FilterSection>
       ) : null}
 
@@ -384,7 +412,7 @@ function FilterFields({
                 }
               />
             )}
-            <p id={fieldId('price-bounds')} className="text-sf-caption text-sf-ink-muted">
+            <p id={fieldId('price-bounds')} className="text-[0.6875rem] leading-relaxed text-sf-ink-muted">
               کم‌ترین و بیش‌ترین قیمت منتشرشده: {formatToman(facets.minPrice)} تا{' '}
               {formatToman(facets.maxPrice)}
             </p>
@@ -394,7 +422,7 @@ function FilterFields({
 
       <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 border-t border-sf-edge pt-4">
         <span className="flex flex-col gap-0.5">
-          <span className="text-sf-caption font-medium text-sf-ink">فقط کالاهای موجود</span>
+          <span className="text-sf-caption font-semibold text-sf-ink">فقط کالاهای موجود</span>
           <span className="text-[0.6875rem] text-sf-ink-muted">
             کالاهای ناموجود از فهرست پنهان می‌شوند.
           </span>
@@ -402,23 +430,28 @@ function FilterFields({
         <input
           type="checkbox"
           name="onlyAvailable"
-          className="sf-checkbox"
+          role="switch"
+          className="sf-switch"
           checked={filters.onlyAvailable}
           autoComplete="off"
           onChange={(event) => onUpdate({ onlyAvailable: event.target.checked })}
         />
       </label>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-sf-edge pt-4 text-sf-caption text-sf-ink-muted">
-        <span>
-          فیلترهای فعال: <span className="text-sf-ink">{formatCountFa(activeCount)}</span>
-        </span>
-        {activeCount > 0 ? (
-          <button type="button" className="sf-link min-h-12 text-sf-caption" onClick={onClearAll}>
+      {activeCount > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-sf-edge pt-4 text-sf-caption text-sf-ink-muted">
+          <span>
+            فیلترهای فعال: <span className="text-sf-ink">{formatCountFa(activeCount)}</span>
+          </span>
+          <button
+            type="button"
+            className="sf-link min-h-12 text-sf-caption font-medium"
+            onClick={onClearAll}
+          >
             پاک کردن فیلترها
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -427,10 +460,13 @@ export function CatalogBrowser({
   cards,
   categories,
   initialFilters,
+  popularSlugs,
 }: {
   cards: StorefrontProductCard[];
   categories: StorefrontCategory[];
   initialFilters: CatalogFilters;
+  /** Best-seller slugs (most popular first), used by the «محبوب‌ترین» sort. */
+  popularSlugs: string[];
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -464,7 +500,10 @@ export function CatalogBrowser({
   const [minSlider, setMinSlider] = useState(() => initialFilters.minPrice ?? 0);
   const [maxSlider, setMaxSlider] = useState(() => initialFilters.maxPrice ?? ceiling);
 
-  const filtered = useMemo(() => applyFilters(cards, filters), [cards, filters]);
+  const filtered = useMemo(
+    () => applyFilters(cards, filters, popularSlugs),
+    [cards, filters, popularSlugs],
+  );
   const visible = paginate(filtered, page, CATALOG_PAGE_SIZE);
   const activeCount = countActiveFilters(filters);
 
@@ -605,6 +644,12 @@ export function CatalogBrowser({
     });
   }
 
+  const statusText = isPending
+    ? 'در حال به‌روزرسانی نتایج…'
+    : visible.total === 0
+      ? 'محصولی با این فیلترها پیدا نشد.'
+      : `نمایش ${formatCountFa(visible.items.length)} از ${formatCountFa(visible.total)} محصول`;
+
   return (
     <div className="mt-10 flex flex-col gap-8 lg:flex-row lg:items-start">
       <div className="flex flex-wrap items-center gap-3 lg:hidden">
@@ -625,24 +670,26 @@ export function CatalogBrowser({
               </span>
             ) : null}
           </span>
-          {filtersOpen ? (
-            <Minus aria-hidden="true" size={16} />
-          ) : (
-            <Plus aria-hidden="true" size={16} />
-          )}
+          <ChevronDown
+            aria-hidden="true"
+            size={16}
+            className={cn('transition-transform duration-300', filtersOpen && 'rotate-180')}
+          />
         </button>
         {activeCount > 0 ? (
-          <button type="button" className="sf-link min-h-12 text-sf-caption" onClick={clearAll}>
-            پاک کردن فیلترها
+          <button
+            type="button"
+            className="sf-link min-h-12 text-sf-caption"
+            onClick={clearAll}
+          >
+            پاک کردن همه
           </button>
         ) : null}
       </div>
 
       <form
         aria-label="فیلترهای فهرست محصولات"
-        className={cn(
-          'sf-scroll hidden w-full flex-col gap-5 overscroll-contain lg:sticky lg:top-28 lg:flex lg:max-h-[calc(100dvh-8rem)] lg:w-80 lg:shrink-0 lg:self-start lg:overflow-y-auto lg:rounded-sf-lg lg:border lg:border-sf-edge lg:bg-sf-surface lg:p-5 lg:shadow-sf-soft',
-        )}
+        className="sf-scroll hidden w-full flex-col gap-5 overscroll-contain lg:sticky lg:top-28 lg:flex lg:max-h-[calc(100dvh-8rem)] lg:w-72 lg:shrink-0 lg:self-start lg:overflow-y-auto lg:rounded-sf-lg lg:border lg:border-sf-edge lg:bg-sf-surface lg:p-5 lg:shadow-sf-soft"
         onSubmit={(event) => event.preventDefault()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -671,9 +718,9 @@ export function CatalogBrowser({
         />
       </form>
 
-      {/* Mobile sheet: a modal Radix dialog provides focus trapping, Escape and
-          focus return to the trigger. The apply button stays pinned to the
-          sheet's bottom edge while the controls scroll underneath it. */}
+      {/* Mobile slide-over: a modal Radix dialog provides the overlay, focus
+          trapping, Escape and focus return to the trigger. The action bar stays
+          pinned to the sheet's bottom edge while the controls scroll above it. */}
       <Modal
         open={filtersOpen}
         onOpenChange={setFiltersOpen}
@@ -717,28 +764,72 @@ export function CatalogBrowser({
             onMaxSliderChange={changeMaxSlider}
           />
           <div className="sticky bottom-0 z-10 -mx-5 border-t border-sf-edge bg-sf-surface px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 sm:-mx-6 sm:px-6">
-            <button
-              type="button"
-              className={cn(sfButton.primary, 'w-full')}
-              onClick={() => setFiltersOpen(false)}
-            >
-              نمایش {formatCountFa(visible.total)} محصول
-            </button>
+            <div className="flex items-center gap-3">
+              <p className="shrink-0 text-sf-caption text-sf-ink-muted">
+                {formatCountFa(visible.total)} محصول
+              </p>
+              <button
+                type="button"
+                className={cn(sfButton.primary, 'min-h-12 flex-1')}
+                onClick={() => setFiltersOpen(false)}
+              >
+                اعمال فیلتر
+              </button>
+            </div>
           </div>
         </form>
       </Modal>
 
       <div className="min-w-0 flex-1" aria-busy={isPending}>
         <h2 className="sr-only">نتایج محصولات</h2>
+
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-sf-edge pb-4">
+          <div className="min-w-0">
+            <p className="text-[0.75rem] text-sf-ink-muted">دستهٔ فعال</p>
+            <p className="mt-0.5 break-words text-sm font-semibold text-sf-ink">
+              {filters.category ?? 'همهٔ دسته‌ها'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <p role="status" className="text-sf-caption text-sf-ink-muted">
+              {statusText}
+            </p>
+            <div className="relative">
+              <label htmlFor="catalog-sort" className="sr-only">
+                ترتیب نمایش
+              </label>
+              <select
+                id="catalog-sort"
+                name="sort"
+                className={cn(sfField, 'min-h-11 w-40 appearance-none pe-9 text-sf-caption')}
+                value={filters.sort}
+                autoComplete="off"
+                onChange={(event) => update({ sort: event.target.value as CatalogSort })}
+              >
+                {CATALOG_SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                size={15}
+                className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-sf-ink-muted"
+              />
+            </div>
+          </div>
+        </div>
+
         {activeTags.length > 0 ? (
-          <ul aria-label="فیلترهای فعال" className="mb-4 flex flex-wrap items-center gap-2">
+          <ul aria-label="فیلترهای فعال" className="mt-4 flex flex-wrap items-center gap-2">
             {activeTags.map((tag) => (
               <li key={tag.key}>
                 <button
                   type="button"
                   aria-label={`حذف فیلتر ${tag.label}`}
                   className={cn(
-                    'inline-flex min-h-12 items-center gap-1.5 rounded-sf-pill border border-sf-edge-strong/70 bg-sf-surface px-3 text-[0.75rem] text-sf-ink transition-[transform,opacity,border-color,background-color] duration-150 hover:border-sf-ink hover:bg-sf-muted',
+                    'inline-flex min-h-11 items-center gap-1.5 rounded-sf-pill border border-sf-edge-strong/70 bg-sf-surface px-3 text-[0.75rem] text-sf-ink transition-[transform,opacity,border-color,background-color] duration-150 hover:border-sf-ink hover:bg-sf-muted',
                     dismissing === tag.key && 'scale-90 opacity-0',
                   )}
                   onClick={() => dismissTag(tag)}
@@ -751,22 +842,14 @@ export function CatalogBrowser({
             <li>
               <button
                 type="button"
-                className="inline-flex min-h-12 min-w-12 items-center px-1 text-[0.75rem] text-sf-ink-muted underline underline-offset-4 hover:text-sf-ink"
+                className="inline-flex min-h-11 min-w-12 items-center px-1 text-[0.75rem] text-sf-ink-muted underline underline-offset-4 hover:text-sf-ink"
                 onClick={clearAll}
               >
-                پاک کردن همه
+                حذف فیلترها
               </button>
             </li>
           </ul>
         ) : null}
-
-        <p role="status" className="text-sf-caption text-sf-ink-muted">
-          {isPending
-            ? 'در حال به‌روزرسانی نتایج…'
-            : visible.total === 0
-              ? 'محصولی با این فیلترها پیدا نشد.'
-              : `${formatCountFa(visible.total)} محصول، نمایش ${formatCountFa(visible.items.length)} مورد`}
-        </p>
 
         {isPending ? (
           <ProductGridSkeleton
@@ -774,19 +857,27 @@ export function CatalogBrowser({
             announce={false}
           />
         ) : visible.items.length === 0 ? (
-          <div className="mt-6 rounded-sf-lg border border-sf-edge bg-sf-surface p-8 shadow-sf-soft">
-            <p className="font-display text-xl font-semibold text-sf-ink">نتیجه‌ای پیدا نشد</p>
+          <div className="mt-8 flex flex-col items-center rounded-sf-lg border border-sf-edge bg-sf-surface px-6 py-14 text-center">
+            <span
+              aria-hidden="true"
+              className="flex size-16 items-center justify-center rounded-sf-pill bg-sf-muted text-sf-ink-muted"
+            >
+              <SearchX size={26} strokeWidth={1.25} />
+            </span>
+            <p className="mt-4 font-display text-xl font-bold text-sf-ink">
+              نتیجه‌ای پیدا نشد
+            </p>
             <p className="mt-2 max-w-md text-sf-caption leading-relaxed text-sf-ink-muted">
               هیچ محصولی با این ترکیب فیلترها مطابقت ندارد. یکی از فیلترها را بردارید یا همه را پاک
               کنید.
             </p>
-            <button type="button" className={cn(sfButton.primary, 'mt-5')} onClick={clearAll}>
+            <button type="button" className={cn(sfButton.primary, 'mt-6')} onClick={clearAll}>
               پاک کردن فیلترها
             </button>
           </div>
         ) : (
           <>
-            <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 md:grid-cols-3">
+            <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-3">
               {visible.items.map((card) => (
                 <li key={card.id}>
                   <ProductCard card={card} />
@@ -794,18 +885,20 @@ export function CatalogBrowser({
               ))}
             </ul>
             {visible.hasMore ? (
-              <div className="mt-12">
+              <div className="mt-12 flex flex-col items-center gap-2">
                 <button
                   type="button"
-                  className={sfButton.primary}
+                  className={sfButton.quiet}
                   onClick={() => setPage((current) => current + 1)}
                 >
-                  نمایش محصولات بیشتر ({formatCountFa(visible.total - visible.items.length)} مورد
-                  باقی‌مانده)
+                  بارگذاری بیشتر
                 </button>
+                <p className="text-[0.75rem] text-sf-ink-muted">
+                  {formatCountFa(visible.total - visible.items.length)} محصول دیگر
+                </p>
               </div>
             ) : visible.total > CATALOG_PAGE_SIZE ? (
-              <p className="mt-10 text-sf-caption text-sf-ink-muted">
+              <p className="mt-10 text-center text-sf-caption text-sf-ink-muted">
                 همهٔ محصولات نمایش داده شد.
               </p>
             ) : null}

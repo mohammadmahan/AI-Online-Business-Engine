@@ -79,6 +79,7 @@ export const PAYMENT_STATUS_TONE: Record<
 };
 
 export const CATALOG_SORT_OPTIONS: Array<{ value: CatalogSort; label: string }> = [
+  { value: 'popular', label: 'محبوب‌ترین' },
   { value: 'newest', label: 'جدیدترین' },
   { value: 'price-asc', label: 'ارزان‌ترین' },
   { value: 'price-desc', label: 'گران‌ترین' },

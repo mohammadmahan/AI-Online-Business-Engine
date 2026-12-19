@@ -82,7 +82,7 @@ try {
   const heading = page.locator('main h1');
   check(await heading.isVisible(), 'the product heading is visible');
   const headingFont = await heading.evaluate((el) => getComputedStyle(el).fontFamily);
-  check(headingFont.toLowerCase().includes('naskh'), 'the heading uses the editorial display face', headingFont);
+  check(headingFont.toLowerCase().includes('vazirmatn'), 'the heading uses the primary Persian face', headingFont);
 
   const heroCount = await page.locator('main article img').count();
   if (heroCount > 0) {

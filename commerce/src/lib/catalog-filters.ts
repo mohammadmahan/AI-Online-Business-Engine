@@ -165,6 +165,9 @@ export function countActiveFilters(filters: CatalogFilters): number {
 export function applyFilters(
   cards: StorefrontProductCard[],
   filters: CatalogFilters,
+  /** Slugs ranked by shipped quantity (most popular first). Optional so the
+   *  pure filter tests keep their old call shape. */
+  popularOrder: readonly string[] = [],
 ): StorefrontProductCard[] {
   const query = normaliseSearchText(filters.query);
 
@@ -204,6 +207,16 @@ export function applyFilters(
 
   return [...filtered].sort((left, right) => {
     switch (filters.sort) {
+      case 'popular': {
+        const leftRank = popularOrder.indexOf(left.slug);
+        const rightRank = popularOrder.indexOf(right.slug);
+        const leftKey = leftRank === -1 ? Number.MAX_SAFE_INTEGER : leftRank;
+        const rightKey = rightRank === -1 ? Number.MAX_SAFE_INTEGER : rightRank;
+        if (leftKey !== rightKey) {
+          return leftKey - rightKey;
+        }
+        return right.createdAt.getTime() - left.createdAt.getTime();
+      }
       case 'price-asc':
         return left.effectivePrice - right.effectivePrice;
       case 'price-desc':

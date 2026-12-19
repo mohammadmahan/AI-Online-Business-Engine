@@ -121,7 +121,7 @@ export interface CatalogFilters {
   sort: CatalogSort;
 }
 
-export type CatalogSort = 'newest' | 'price-asc' | 'price-desc';
+export type CatalogSort = 'popular' | 'newest' | 'price-asc' | 'price-desc';
 
 export const EMPTY_CATALOG_FILTERS: CatalogFilters = {
   category: null,

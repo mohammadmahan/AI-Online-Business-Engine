@@ -142,7 +142,9 @@ try {
   // ---- overlay click restores the opener -----------------------------------------
   await trigger.click();
   await page.locator('[role="dialog"]').waitFor({ state: 'visible' });
-  await page.locator('div.fixed.inset-0.z-40').click({ position: { x: 5, y: 5 } });
+  // The drawer is pinned to the inline-end edge (left in RTL), so click the
+  // part of the overlay that is actually exposed on the opposite side.
+  await page.locator('div.fixed.inset-0.z-40').click({ position: { x: 385, y: 5 } });
   await page.locator('[role="dialog"]').waitFor({ state: 'detached' });
   await waitForCartTriggerFocus();
   info = await activeInfo();
@@ -208,6 +210,8 @@ try {
   await page.setViewportSize({ width: 320, height: 800 });
   await trigger.click();
   await page.locator('[role="dialog"]').waitFor({ state: 'visible' });
+  // Measure after the slide-in animation settles, not mid-transform.
+  await page.waitForTimeout(400);
   const narrow = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,

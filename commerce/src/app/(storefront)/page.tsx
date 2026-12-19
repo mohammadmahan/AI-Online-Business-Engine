@@ -1,12 +1,26 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Gem,
+  Headphones,
+  Layers,
+  RotateCcw,
+  Scissors,
+  ShieldCheck,
+  Shirt,
+  ShoppingBag,
+  Sparkles,
+  Tag,
+  Truck,
+  Watch,
+} from 'lucide-react';
 import Link from 'next/link';
 
 import { FashionHero } from '@/components/storefront/fashion-hero';
 import { HomeCatalogSkeleton } from '@/components/storefront/home-catalog-skeleton';
-import { HomeProductRow } from '@/components/storefront/home-product-row';
-import { sfButton } from '@/components/storefront/storefront-primitives';
+import { HomeFeaturedTabs } from '@/components/storefront/home-featured-tabs';
 import { StorefrontUnavailable } from '@/components/storefront/storefront-unavailable';
 import type { StorefrontProductCard } from '@/contracts/storefront';
 import { formatCountFa } from '@/lib/format';
@@ -15,7 +29,6 @@ import {
   buildHomeCollections,
   categoryCircleHref,
 } from '@/lib/storefront-home';
-import { cn } from '@/lib/utils';
 import { getRepository } from '@/server/db-context';
 import {
   listBestSellers,
@@ -24,12 +37,13 @@ import {
 } from '@/server/services/storefront';
 
 /**
- * D-172 §3.1 — the storefront homepage.
+ * D-172 §3.1 — the storefront homepage, eShop One layout.
  *
- * A server component: it reads the published catalog once and renders the
- * homepage prototype composition: a split editorial hero, a curated collection
- * first, the category showcase and quiet 4:5 product rows. Every row is derived
- * from real data and HIDES ITSELF when it has nothing to show:
+ * A server component: it reads the published catalog once and renders the hero
+ * banner, the trust-badge bar, the real category tiles with their counts, the
+ * tabbed featured product grid (4:5 cards), the seasonal promo banners and the
+ * four-column footer. Every catalog-driven section hides itself when it has
+ * nothing to show:
  *
  *  - «منتخب فصل» is a curated pick from published products (real slugs);
  *  - «جدیدها» is the newest published products (the read path's own order);
@@ -37,9 +51,8 @@ import {
  *    discount price — a "featured" badge is never invented;
  *  - «پرفروش‌ها» is quantity shipped, cancelled orders excluded.
  *
- * With an empty catalog the page says so and offers nothing else, rather than
- * rendering rows of placeholders. With no configured connection it refuses to
- * render an empty shop at all (D-171 §2.2).
+ * With an empty catalog the page says so and offers nothing else. With no
+ * configured connection it refuses to render an empty shop at all (D-171 §2.2).
  */
 
 export const metadata: Metadata = {
@@ -62,6 +75,18 @@ const CURATED_SLUGS = [
 
 const CURATED_SIZE = 4;
 
+const SOLID_CTA =
+  'inline-flex min-h-12 items-center justify-center gap-2 rounded-sf bg-sf-inverse px-7 py-3 text-sf-caption font-semibold text-sf-ink-inverse shadow-sf-soft transition-all duration-300 hover:bg-sf-inverse-hover active:scale-[0.98]';
+
+const TRUST_BADGES = [
+  { icon: Truck, title: 'ارسال سریع', note: 'به سراسر ایران' },
+  { icon: ShieldCheck, title: 'پرداخت امن', note: 'مبلغ روی سرور بررسی می‌شود' },
+  { icon: Headphones, title: 'پشتیبانی ۲۴/۷', note: 'پاسخ‌گویی در همهٔ ساعت‌ها' },
+  { icon: RotateCcw, title: 'ضمانت ۷ روزه', note: 'بازگشت کالا تا ۷ روز' },
+] as const;
+
+const CATEGORY_ICONS = [Shirt, Sparkles, Layers, Gem, ShoppingBag, Tag, Scissors, Watch] as const;
+
 function selectCurated(cards: StorefrontProductCard[]): StorefrontProductCard[] {
   const bySlug = new Map(cards.map((card) => [card.slug, card]));
   const picked: StorefrontProductCard[] = [];
@@ -76,6 +101,98 @@ function selectCurated(cards: StorefrontProductCard[]): StorefrontProductCard[] 
     }
   }
   return picked.slice(0, CURATED_SIZE);
+}
+
+function TrustBadges() {
+  return (
+    <section aria-label="مزایای خرید" className="mt-8 sm:mt-10">
+      <ul className="sf-home-trust grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4">
+        {TRUST_BADGES.map((badge) => (
+          <li key={badge.title} className="flex items-center justify-center gap-3 sm:justify-start">
+            <badge.icon
+              aria-hidden="true"
+              size={28}
+              strokeWidth={1.25}
+              className="shrink-0 text-sf-ink"
+            />
+            <span className="flex min-w-0 flex-col">
+              <span className="text-sm font-bold leading-5 text-sf-ink">{badge.title}</span>
+              <span className="text-xs leading-relaxed text-sf-ink-muted">{badge.note}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function PromoBanners() {
+  return (
+    <section aria-labelledby="storefront-promos-title" className="mt-14 sm:mt-20">
+      <p className="sf-eyebrow font-medium">پیشنهادهای ویژه</p>
+      <h2
+        id="storefront-promos-title"
+        className="mt-1 font-display text-[clamp(1.5rem,1.15rem+1.2vw,2rem)] font-semibold leading-[1.35] text-sf-ink"
+      >
+        پیشنهادهای فصلی
+      </h2>
+      <div aria-hidden="true" className="sf-home-rule mt-5" />
+
+      <div className="mt-6 grid gap-4 md:grid-cols-12 md:gap-5">
+        <article className="sf-home-on-dark relative flex min-h-[20rem] flex-col justify-end gap-5 overflow-hidden rounded-sf-lg p-6 sm:p-9 md:col-span-7">
+          {/* eslint-disable-next-line @next/next/no-img-element -- local static editorial photo; next/image would add a second loader for one asset. */}
+          <img
+            src="/editorial/lookbook.jpg"
+            alt=""
+            aria-hidden="true"
+            width={1392}
+            height={752}
+            loading="lazy"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+          <div aria-hidden="true" className="sf-home-promo-veil" />
+          <div className="relative z-10 max-w-md">
+            <p className="sf-eyebrow font-semibold text-sf-accent-light">جشنوارهٔ پایان فصل</p>
+            <h3 className="mt-2 font-display text-3xl font-bold leading-[1.35] text-sf-ink-inverse sm:text-4xl">
+              تا ۵۰٪ تخفیف روی منتخب‌ها
+            </h3>
+            <p className="mt-3 text-sf-caption leading-relaxed text-sf-ink-inverse/85">
+              محصولاتی که قیمت تخفیف‌دار فعال دارند؛ اندازه و رنگ را انتخاب کنید و موجودی را پیش
+              از ثبت ببینید.
+            </p>
+          </div>
+          <p className="relative z-10">
+            <Link
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-sf border border-sf-ink-inverse/70 bg-transparent px-7 py-3 text-sf-caption font-semibold text-sf-ink-inverse transition-all duration-300 hover:bg-sf-ink-inverse hover:text-sf-inverse"
+              href="/catalog"
+            >
+              دیدن تخفیف‌ها
+              <ArrowLeft aria-hidden="true" size={16} />
+            </Link>
+          </p>
+        </article>
+
+        <article className="sf-home-promo-soft relative flex min-h-[20rem] flex-col justify-between gap-6 overflow-hidden rounded-sf-lg p-6 sm:p-9 md:col-span-5">
+          <div>
+            <p className="sf-eyebrow font-semibold text-sf-accent">کالکشن پاییز ۱۴۰۶</p>
+            <h3 className="mt-2 font-display text-2xl font-bold leading-[1.4] text-sf-ink sm:text-3xl">
+              پالتو و مانتوی فصل، برای روزهای سرد
+            </h3>
+            <p className="mt-3 max-w-md text-sf-caption leading-relaxed text-sf-ink-muted">
+              انتخاب‌شده از پارچه‌های گرم و رنگ‌های آرام؛ اندازه را انتخاب کنید و موجودی را پیش از
+              ثبت ببینید.
+            </p>
+          </div>
+          <p>
+            <Link className={SOLID_CTA} href={categoryCircleHref('پالتو')}>
+              دیدن کالکشن پالتو
+              <ArrowLeft aria-hidden="true" size={16} />
+            </Link>
+          </p>
+        </article>
+      </div>
+    </section>
+  );
 }
 
 type StorefrontRepository = NonNullable<ReturnType<typeof getRepository>>;
@@ -93,6 +210,7 @@ export default function StorefrontHomePage() {
   return (
     <div className="sf-home">
       <FashionHero />
+      <TrustBadges />
       {/* The hero paints at once; the catalog section streams in behind a
           geometry-matched skeleton while the published catalog is read. */}
       <Suspense fallback={<HomeCatalogSkeleton />}>
@@ -112,127 +230,84 @@ async function HomeCatalog({ repository }: { repository: StorefrontRepository })
   const collections = buildHomeCollections({ cards, bestSellers });
   const curated = selectCurated(cards);
 
+  if (collections.isEmpty) {
+    return (
+      <div className="mt-12 border border-sf-edge bg-sf-surface p-6 text-sf-caption leading-relaxed text-sf-ink-muted">
+        هنوز محصول منتشرشده‌ای در فروشگاه وجود ندارد. پس از انتشار محصول در پنل مدیریت، در همین صفحه
+        نمایش داده می‌شود.
+      </div>
+    );
+  }
+
   return (
     <>
-      {collections.isEmpty ? (
-        <div className="mt-12 border border-sf-edge bg-sf-surface p-6 text-sf-caption leading-relaxed text-sf-ink-muted">
-          هنوز محصول منتشرشده‌ای در فروشگاه وجود ندارد. پس از انتشار محصول در پنل مدیریت، در همین صفحه
-          نمایش داده می‌شود.
-        </div>
-      ) : (
-        <>
-          <HomeProductRow
-            id="storefront-curated"
-            title="منتخب فصل"
-            description="چند قلم انتخاب‌شده از محصولات منتشرشدهٔ فروشگاه."
-            cards={curated}
-            layout="grid"
-            action="همهٔ محصولات"
-          />
-
-          {categories.length > 0 ? (
-            <section aria-labelledby="storefront-categories" className="mt-16 sm:mt-20">
-              <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-                <div>
-                  <p className="sf-eyebrow font-medium">مجموعه‌ها</p>
-                  <h2
-                    id="storefront-categories"
-                    className="mt-2 font-display text-[clamp(1.5rem,1.15rem+1.2vw,2.15rem)] font-semibold leading-[1.35] text-sf-ink"
-                  >
-                    دسته‌بندی‌ها
-                  </h2>
-                </div>
-                <Link className="sf-link inline-flex min-h-12 items-center gap-1.5 text-sf-caption" href="/catalog">
-                  همهٔ مجموعه‌ها
-                  <ArrowUpRight aria-hidden="true" size={14} />
-                </Link>
-              </div>
-              <div aria-hidden="true" className="sf-rule-gold mt-6" />
-
-              <ul className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 md:auto-rows-[minmax(10.5rem,auto)] md:grid-cols-4">
-                {categories.map((category, index) => {
-                  const feature = index === 0;
-                  return (
-                    <li
-                      key={category.slug}
-                      className={cn(
-                        feature && 'col-span-2 row-span-2',
-                        !feature && index === 1 && 'col-span-2',
-                        !feature && index > 1 && 'col-span-1',
-                      )}
-                    >
-                      <Link
-                        href={categoryCircleHref(category.name)}
-                        className={cn(
-                          'sf-tile group h-full text-sf-ink',
-                          feature ? 'min-h-[19rem] md:min-h-[22rem]' : 'min-h-[10.5rem]',
-                        )}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            'pointer-events-none absolute -top-4 end-2 select-none font-display font-semibold leading-none text-sf-ink/[0.06] transition-colors duration-500 group-hover:text-sf-ink-inverse/10 group-focus-visible:text-sf-ink-inverse/10',
-                            feature ? 'text-[10rem]' : 'text-[7rem]',
-                          )}
-                        >
-                          {category.name.slice(0, 1)}
-                        </span>
-                        <span className="flex items-end justify-between gap-3">
-                          <span className="flex flex-col gap-1">
-                            <span
-                              className={cn(
-                                'font-display font-semibold leading-tight text-sf-ink transition-colors group-hover:text-sf-ink-inverse group-focus-visible:text-sf-ink-inverse',
-                                feature ? 'text-[clamp(1.75rem,1.2rem+2vw,3rem)]' : 'text-xl sm:text-2xl',
-                              )}
-                            >
-                              {category.name}
-                            </span>
-                            <span className="sf-tile-muted text-sf-caption text-sf-ink-muted">
-                              {formatCountFa(category.productCount)} محصول
-                            </span>
-                          </span>
-                          <ArrowUpRight
-                            aria-hidden="true"
-                            size={feature ? 22 : 16}
-                            className="shrink-0 text-sf-ink-muted transition-[transform,color] duration-500 group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-sf-ink-inverse motion-reduce:transform-none group-focus-visible:text-sf-ink-inverse"
-                          />
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ) : null}
-
-          <HomeProductRow
-            id="storefront-new-arrivals"
-            title="جدیدها"
-            description="تازه‌ترین محصولات منتشرشده در فروشگاه."
-            cards={collections.newArrivals}
-          />
-
-          <HomeProductRow
-            id="storefront-discounted"
-            title="پیشنهادهای تخفیف‌دار"
-            description="محصولاتی که قیمت تخفیف‌دار فعال دارند."
-            cards={collections.discounted}
-          />
-
-          <HomeProductRow
-            id="storefront-best-sellers"
-            title="پرفروش‌ها"
-            description="بر پایهٔ تعداد فروخته‌شده؛ سفارش‌های لغوشده حساب نمی‌شوند."
-            cards={bestSellers}
-          />
-
-          <p className="mt-14">
-            <Link className={sfButton.primary} href="/catalog">
-              دیدن همهٔ محصولات با فیلتر اندازه، رنگ و قیمت
+      {categories.length > 0 ? (
+        <section
+          aria-labelledby="storefront-categories-title"
+          id="storefront-categories"
+          className="mt-12 scroll-mt-32 sm:mt-16"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+            <div>
+              <p className="sf-eyebrow font-medium">مجموعه‌ها</p>
+              <h2
+                id="storefront-categories-title"
+                className="mt-1 font-display text-[clamp(1.5rem,1.15rem+1.2vw,2rem)] font-semibold leading-[1.35] text-sf-ink"
+              >
+                دسته‌بندی‌ها
+              </h2>
+            </div>
+            <Link
+              className="sf-link inline-flex min-h-12 items-center gap-1.5 text-sf-caption"
+              href="/catalog"
+            >
+              همهٔ مجموعه‌ها
+              <ArrowUpRight aria-hidden="true" size={14} />
             </Link>
-          </p>
-        </>
-      )}
+          </div>
+          <div aria-hidden="true" className="sf-home-rule mt-5" />
+
+          <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
+            {categories.map((category, index) => {
+              const Icon = CATEGORY_ICONS[index % CATEGORY_ICONS.length] ?? Shirt;
+              return (
+                <li key={category.slug}>
+                  <Link
+                    href={categoryCircleHref(category.name)}
+                    className="group flex flex-col items-center gap-3 text-center"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="flex size-16 shrink-0 items-center justify-center rounded-sf-pill bg-sf-muted text-sf-ink transition-colors duration-300 group-hover:bg-sf-inverse group-hover:text-sf-ink-inverse"
+                    >
+                      <Icon size={24} strokeWidth={1.25} />
+                    </span>
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="break-words text-sm font-medium leading-6 text-sf-ink">
+                        {category.name}
+                      </span>
+                      <span className="text-xs text-sf-ink-muted">
+                        {formatCountFa(category.productCount)} محصول
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
+      <HomeFeaturedTabs
+        tabs={[
+          { id: 'curated', label: 'منتخب فصل', cards: curated },
+          { id: 'new-arrivals', label: 'جدیدها', cards: collections.newArrivals },
+          { id: 'discounted', label: 'تخفیف‌دار', cards: collections.discounted },
+          { id: 'best-sellers', label: 'پرفروش‌ها', cards: bestSellers },
+        ]}
+      />
+
+      <PromoBanners />
     </>
   );
 }

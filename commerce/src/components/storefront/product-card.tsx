@@ -1,21 +1,19 @@
 import Link from 'next/link';
 
 import type { StorefrontProductCard } from '@/contracts/storefront';
-import { formatToman } from '@/lib/format';
-import { STOCK_LEVEL_LABELS } from '@/lib/storefront-display';
-import { cn } from '@/lib/utils';
+import { formatCountFa, formatToman } from '@/lib/format';
 
 import { ProductCardActions } from './product-card-actions';
 
 /**
- * D-172 §3.1/§3.2 / D-177 Step 5 — the quiet editorial product card.
+ * eShop One storefront product card (catalog grid, related rail).
  *
- * Shares the homepage card's language: one consistent 3:4 image frame with an
- * explicit 600×800 size, no card frame or shadow, category and discount as a
- * quiet caption line, the title in the Persian display face, and price, stock
- * and sizes as plain readable text. Wishlist and quick-view stay available as
- * 48px floating controls over the image; colour dots belong to the product page,
- * not the card.
+ * Shares the homepage card's language: one borderless 4:5 image frame on a
+ * neutral placeholder, a tiny pill discount badge when the product carries a
+ * real discount price, an unavailable tag when it cannot be bought, and clean
+ * type beneath — muted category, medium-weight title, accent current price
+ * beside the light struck-through original price. Wishlist and quick-view
+ * actions float over the image and fade in on hover or focus.
  *
  * It shows only what the public read model carries: a stock LEVEL (never a
  * quantity), the sizes the published variants actually have, and the resolved
@@ -26,10 +24,14 @@ import { ProductCardActions } from './product-card-actions';
  */
 export function ProductCard({ card }: { card: StorefrontProductCard }) {
   const available = card.availability === 'IN';
+  const discountPercent =
+    card.hasDiscount && card.basePrice > 0
+      ? Math.round(((card.basePrice - card.effectivePrice) / card.basePrice) * 100)
+      : 0;
 
   return (
     <article className="sf-piece group flex h-full flex-col">
-      <div className="sf-piece-media">
+      <div className="relative overflow-hidden rounded-sf bg-sf-muted">
         <Link
           href={`/products/${card.slug}`}
           className="block overflow-hidden"
@@ -42,12 +44,12 @@ export function ProductCard({ card }: { card: StorefrontProductCard }) {
               src={card.primaryImageUrl}
               alt=""
               width={600}
-              height={800}
+              height={750}
               loading="lazy"
-              className="aspect-[3/4] w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-focus-within:scale-[1.03] motion-reduce:transform-none"
+              className="aspect-[4/5] w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-focus-within:scale-[1.03] motion-reduce:transform-none"
             />
           ) : (
-            <span className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-2 bg-sf-muted text-[0.75rem] text-sf-ink-muted">
+            <span className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 bg-sf-muted text-[0.75rem] text-sf-ink-muted">
               <span
                 aria-hidden="true"
                 className="font-display text-5xl leading-none text-sf-ink/10"
@@ -59,18 +61,25 @@ export function ProductCard({ card }: { card: StorefrontProductCard }) {
           )}
         </Link>
 
+        {discountPercent > 0 ? (
+          <span className="sf-sale-badge absolute top-3 start-3 z-10">
+            {formatCountFa(discountPercent)}٪ تخفیف
+          </span>
+        ) : null}
+
+        {!available ? (
+          <span className="absolute top-3 end-3 z-10 rounded-sf-pill bg-sf-inverse/85 px-2 py-0.5 text-[0.625rem] font-semibold text-sf-ink-inverse">
+            ناموجود
+          </span>
+        ) : null}
+
         <ProductCardActions card={card} />
       </div>
 
-      <div className="flex flex-1 flex-col gap-1 pt-3.5">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.75rem] text-sf-ink-muted">
-          <span>{card.categoryName}</span>
-          {card.hasDiscount ? (
-            <span className="font-semibold text-sf-accent">تخفیف</span>
-          ) : null}
-        </p>
+      <div className="flex flex-1 flex-col gap-1 pt-3">
+        <p className="sf-eyebrow text-[0.6875rem] text-sf-ink-muted">{card.categoryName}</p>
 
-        <h3 className="break-words font-display text-[1.0625rem] font-semibold leading-[1.6] text-sf-ink sm:text-lg">
+        <h3 className="break-words text-sm font-semibold leading-6 text-sf-ink sm:text-base">
           <Link
             href={`/products/${card.slug}`}
             className="sf-link -my-2 inline-flex min-h-11 items-center py-2"
@@ -79,34 +88,16 @@ export function ProductCard({ card }: { card: StorefrontProductCard }) {
           </Link>
         </h3>
 
-        <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className="font-display text-base font-bold leading-tight text-sf-ink sm:text-[1.0625rem]">
+        <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className="text-sm font-semibold leading-tight text-sf-accent sm:text-base">
             {formatToman(card.effectivePrice)}
           </span>
           {card.hasDiscount ? (
-            <s className="text-[0.75rem] text-sf-ink-muted decoration-sf-edge-strong">
+            <s className="text-xs text-sf-ink-muted decoration-sf-edge-strong">
               {formatToman(card.basePrice)}
             </s>
           ) : null}
         </p>
-
-        <div className="mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-2 text-[0.75rem] text-sf-ink-muted">
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className={cn(
-                'size-1.5 rounded-full',
-                available ? 'bg-sf-accent' : 'bg-sf-edge-strong',
-              )}
-            />
-            {STOCK_LEVEL_LABELS[card.availability]}
-          </span>
-          {card.sizes.length > 0 ? (
-            <span className="break-words">
-              سایز: <span className="sf-code">{card.sizes.join(' · ')}</span>
-            </span>
-          ) : null}
-        </div>
       </div>
     </article>
   );

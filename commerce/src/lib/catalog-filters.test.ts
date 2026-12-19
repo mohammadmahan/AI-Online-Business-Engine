@@ -171,6 +171,22 @@ describe('filtering (§3.2)', () => {
     );
   });
 
+  it('sorts by the supplied best-seller ranking, with unranked products after ranked ones', () => {
+    assert.deepEqual(
+      applyFilters(CATALOG, { ...EMPTY_CATALOG_FILTERS, sort: 'popular' }, [
+        'shalvar-jean',
+        'manto-katan',
+      ]).map((c) => c.slug),
+      ['shalvar-jean', 'manto-katan'],
+    );
+    assert.deepEqual(
+      applyFilters(CATALOG, { ...EMPTY_CATALOG_FILTERS, sort: 'popular' }, ['manto-katan']).map(
+        (c) => c.slug,
+      )[0],
+      'manto-katan',
+    );
+  });
+
   it('counts only the filters that are actually set', () => {
     assert.equal(countActiveFilters(EMPTY_CATALOG_FILTERS), 0);
     assert.equal(

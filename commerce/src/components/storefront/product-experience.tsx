@@ -1,6 +1,6 @@
 'use client';
 
-import { Ruler, ShoppingBag } from 'lucide-react';
+import { Heart, Minus, Plus, Ruler, Share2, ShoppingBag } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { StorefrontProductDetail } from '@/contracts/storefront';
@@ -27,8 +27,9 @@ import {
   sizeOptions,
   toCartLine,
 } from '@/lib/variant-selection';
+import { toggleWishlist, useWishlist } from '@/lib/wishlist-store';
 import { Modal } from '@/components/ui/dialog';
-import { sfButton, sfChip, sfField } from '@/components/storefront/storefront-primitives';
+import { sfButton, sfChip } from '@/components/storefront/storefront-primitives';
 import { cn } from '@/lib/utils';
 
 import { useCart } from './cart-provider';
@@ -59,15 +60,18 @@ import { ProductGallery } from './product-gallery';
  * to the boutique's low-stock threshold. That reduces — never guarantees — an
  * oversell; the write path re-reads the real quantity inside its transaction.
  *
- * Phase 2C (D-177): editorial treatment only. The gallery is 4:5, the buy box
- * speaks in ink/hairline chips, the level indicator is a Persian status badge
- * with a tone dot (never colour alone), and the CTA is the ink storefront button. The
- * size-chart modal is the ONLY modal on this page switched to the storefront
- * chrome, and it restores focus to its trigger on close; the shared panel default
- * is untouched.
+ * eShop One layout: two columns from 1024px (media stage beside the buy box),
+ * circular colour swatches with a ring, pill size buttons, an inline size-guide
+ * link with a ruler icon, a minus/plus quantity stepper paired with the dark CTA,
+ * quiet wishlist and share actions, and the phone sticky buy bar that appears
+ * when the inline CTA scrolls out of view. The size-chart modal is the ONLY
+ * modal on this page switched to the storefront chrome; it restores focus to its
+ * trigger on close.
  */
 export function ProductExperience({ product }: { product: StorefrontProductDetail }) {
   const { add, openCart } = useCart();
+  const savedIds = useWishlist();
+  const saved = savedIds.includes(product.id);
 
   const colors = useMemo(() => colorOptions(product.variants), [product.variants]);
   const [selectedColor, setSelectedColor] = useState<string | null>(() =>
@@ -77,6 +81,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
   const [quantity, setQuantity] = useState(1);
   const [sizeChartOpen, setSizeChartOpen] = useState(false);
   const [cartNotice, setCartNotice] = useState<string | null>(null);
+  const [shareNotice, setShareNotice] = useState<string | null>(null);
   /** D-177 Step 2 — the stage shows either the photo gallery or the 360° turn. */
   const [imageView, setImageView] = useState<'gallery' | 'spin'>('gallery');
   /** Only real product-specific frames enable the 360° tab. */
@@ -103,6 +108,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
   const canAdd = canAddVariant(selectedVariant);
   const price = selectionPrice(product, selectedVariant);
   const chartRow = selectedSize === null ? null : sizeChartRow(selectedSize);
+  const shownQuantity = Math.min(quantity, Math.max(cap, 1));
 
   useEffect(() => {
     const button = addButtonRef.current;
@@ -143,7 +149,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
     if (!selectedVariant) {
       return;
     }
-    const added = add(toCartLine(product, selectedVariant, quantity));
+    const added = add(toCartLine(product, selectedVariant, shownQuantity));
     if (!added) {
       // The basket already holds MAX_DISTINCT_LINES variants; say so rather than
       // letting the click disappear.
@@ -156,25 +162,33 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
     openCart();
   }
 
+  async function shareProduct() {
+    const url = window.location.href;
+    try {
+      if (typeof navigator.share === 'function') {
+        await navigator.share({ title: product.title, url });
+        setShareNotice(null);
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setShareNotice('پیوند محصول کپی شد.');
+    } catch {
+      setShareNotice('اشتراک‌گذاری انجام نشد.');
+    }
+  }
+
   return (
-    <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-14">
-      <div className="flex flex-col gap-4">
+    <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-12 xl:gap-16">
+      <div className="flex min-w-0 flex-col gap-4">
         {/* The 360° view is offered only when real turntable frames exist for
             this product. Without them the stage shows the gallery alone, and
             the purchase controls below never move. */}
         {hasSpin ? (
-          <div
-            role="group"
-            aria-label="نمای تصویر محصول"
-            className="flex flex-wrap items-center gap-2"
-          >
+          <div role="group" aria-label="نمای تصویر محصول" className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               aria-pressed={activeView === 'gallery'}
-              className={cn(
-                sfChip.base,
-                activeView === 'gallery' ? sfChip.active : sfChip.rest,
-              )}
+              className={cn(sfChip.base, activeView === 'gallery' ? sfChip.active : sfChip.rest)}
               onClick={() => setImageView('gallery')}
             >
               گالری تصاویر
@@ -209,21 +223,38 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
         )}
       </div>
 
-      <div className="flex flex-col gap-8">
+      <div className="flex min-w-0 flex-col gap-7">
         <div className="flex flex-col gap-3">
-          <p className="flex flex-wrap items-baseline gap-3">
-            <span className="font-display text-sf-title font-semibold text-sf-ink">
+          <p className="sf-eyebrow font-medium text-sf-ink-muted">
+            {product.categoryName}
+            {product.fabricType ? (
+              <>
+                <span aria-hidden="true" className="mx-1.5 text-sf-edge-strong">
+                  /
+                </span>
+                {product.fabricType}
+              </>
+            ) : null}
+          </p>
+          <h1 className="break-words font-display text-sf-title font-semibold leading-[1.3] text-sf-ink">
+            {product.title}
+          </h1>
+
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="font-display text-2xl font-bold leading-none text-sf-accent sm:text-[1.75rem]">
               {formatToman(price)}
             </span>
             {product.hasDiscount ? (
-              <s className="text-sf-caption text-sf-ink-muted">{formatToman(product.basePrice)}</s>
+              <s className="text-sf-caption text-sf-ink-muted decoration-sf-edge-strong">
+                {formatToman(product.basePrice)}
+              </s>
             ) : null}
-          </p>
+          </div>
 
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sf-caption text-sf-ink">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">
             <span
               className={cn(
-                'inline-flex items-center gap-2 rounded-sf-pill border px-2.5 py-1 text-[0.75rem] font-medium',
+                'inline-flex items-center gap-1.5 rounded-sf-pill border px-3 py-1 text-[0.75rem] font-medium',
                 level === 'IN'
                   ? 'border-sf-accent/40 bg-sf-accent/10 text-sf-ink'
                   : level === 'LOW'
@@ -234,22 +265,24 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
               <span
                 aria-hidden="true"
                 className={cn(
-                  'size-2 rounded-full',
+                  'size-1.5 rounded-sf-pill',
                   level === 'IN'
                     ? 'bg-sf-accent'
                     : level === 'LOW'
-                      ? 'bg-sf-edge-strong'
-                      : 'bg-sf-ink-muted',
+                      ? 'bg-sf-ink-muted'
+                      : 'bg-sf-edge-strong',
                 )}
               />
               {STOCK_LEVEL_LABELS[level]}
             </span>
             {selectedVariant === null ? (
-              <span className="text-sf-ink-muted">یک اندازه انتخاب کنید.</span>
+              <span className="text-sf-caption text-sf-ink-muted">یک اندازه انتخاب کنید.</span>
             ) : selectedVariant.level === 'OUT' ? (
-              <span className="text-sf-ink-muted">این ترکیب رنگ و اندازه موجود نیست.</span>
+              <span className="text-sf-caption text-sf-ink-muted">
+                این ترکیب رنگ و اندازه موجود نیست.
+              </span>
             ) : selectedVariant.level === 'LOW' ? (
-              <span className="text-sf-ink-muted">
+              <span className="text-sf-caption text-sf-ink-muted">
                 از این ترکیب فقط تعداد کمی باقی مانده است.
               </span>
             ) : null}
@@ -257,8 +290,16 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
         </div>
 
         <fieldset className="flex flex-col gap-3">
-          <legend className="text-sf-caption font-medium text-sf-ink">رنگ</legend>
-          <div className="flex flex-wrap gap-2">
+          <legend className="sr-only">رنگ</legend>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span aria-hidden="true" className="text-sf-caption font-medium text-sf-ink">
+              رنگ
+            </span>
+            {selectedColor === null ? null : (
+              <span className="text-sf-caption text-sf-ink-muted">{selectedColor}</span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
             {colors.map((color) => {
               const isSelected = selectedColor === color.name;
               const sellable = color.sellable;
@@ -267,13 +308,15 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
                   key={color.name}
                   type="button"
                   aria-pressed={isSelected}
+                  aria-label={sellable ? color.name : `${color.name} — ناموجود`}
                   disabled={!sellable}
-                  title={sellable ? undefined : 'این رنگ ناموجود است'}
+                  title={sellable ? color.name : 'این رنگ ناموجود است'}
                   className={cn(
-                    sfChip.base,
-                    isSelected ? sfChip.active : sfChip.rest,
-                    !sellable &&
-                      'disabled:cursor-not-allowed disabled:border-sf-edge disabled:bg-sf-canvas disabled:text-sf-ink-muted',
+                    'inline-flex size-11 items-center justify-center rounded-sf-pill border transition-all duration-200',
+                    isSelected
+                      ? 'border-sf-ink ring-1 ring-sf-ink ring-offset-2 ring-offset-sf-canvas'
+                      : 'border-transparent hover:border-sf-edge-strong',
+                    !sellable && 'cursor-not-allowed opacity-40',
                   )}
                   onClick={() => {
                     setSelectedColor(color.name);
@@ -283,11 +326,9 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
                 >
                   <span
                     aria-hidden="true"
-                    className="inline-block size-4 rounded-full border border-sf-edge-strong"
+                    className="block size-8 rounded-sf-pill border border-sf-edge-strong"
                     style={{ backgroundColor: color.hex }}
                   />
-                  {color.name}
-                  {sellable ? null : ' — ناموجود'}
                 </button>
               );
             })}
@@ -309,11 +350,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
               راهنمای اندازه
             </button>
           </div>
-          <div
-            role="group"
-            aria-labelledby="pdp-size-label"
-            className="flex flex-wrap gap-2"
-          >
+          <div role="group" aria-labelledby="pdp-size-label" className="flex flex-wrap gap-2">
             {sizes.map(({ size, variant, available }) => (
               <button
                 key={size}
@@ -322,10 +359,12 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
                 disabled={!available}
                 title={available ? undefined : 'این اندازه برای رنگ انتخابی ناموجود است'}
                 className={cn(
-                  sfChip.base,
-                  selectedSize === size ? sfChip.active : sfChip.rest,
+                  'inline-flex min-h-12 min-w-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-sf-pill border px-4 text-sf-caption transition-[background-color,border-color,color] duration-200',
+                  selectedSize === size
+                    ? 'border-sf-ink bg-sf-ink text-sf-ink-inverse hover:bg-sf-ink'
+                    : 'border-sf-edge-strong bg-transparent text-sf-ink hover:border-sf-ink hover:bg-sf-surface',
                   !available &&
-                    'disabled:cursor-not-allowed disabled:border-sf-edge disabled:bg-sf-canvas disabled:text-sf-ink-muted',
+                    'disabled:cursor-not-allowed disabled:border-sf-edge disabled:bg-sf-canvas disabled:text-sf-ink-muted disabled:opacity-60',
                 )}
                 onClick={() => {
                   setSelectedSize(size);
@@ -343,51 +382,98 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
           </div>
         </div>
 
-        {cap > 0 ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <label htmlFor="pdp-quantity" className="text-sf-caption text-sf-ink">
-              تعداد
-            </label>
-            <select
-              id="pdp-quantity"
-              name="quantity"
-              className={cn(sfField, 'w-24')}
-              value={Math.min(quantity, cap)}
-              autoComplete="off"
-              onChange={(event) => setQuantity(Number(event.target.value))}
-            >
-              {Array.from({ length: cap }, (_, index) => index + 1).map((value) => (
-                <option key={value} value={value}>
-                  {formatCountFa(value)}
-                </option>
-              ))}
-            </select>
-            {level === 'LOW' ? (
-              <span className="text-sf-caption text-sf-ink-muted">
-                حداکثر {formatCountFa(cap)} عدد از این ترکیب قابل سفارش است.
-              </span>
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            {cap > 0 ? (
+              <div className="flex shrink-0 items-center self-start rounded-sf-pill border border-sf-edge-strong bg-sf-surface sm:self-auto">
+                <button
+                  type="button"
+                  className="sf-stepper-button disabled:opacity-30"
+                  aria-label="کاهش تعداد"
+                  disabled={shownQuantity <= 1}
+                  onClick={() => setQuantity(Math.max(1, shownQuantity - 1))}
+                >
+                  <Minus aria-hidden="true" size={16} />
+                </button>
+                <label htmlFor="pdp-quantity" className="sr-only">
+                  تعداد
+                </label>
+                <select
+                  id="pdp-quantity"
+                  name="quantity"
+                  className="h-12 w-14 appearance-none bg-transparent text-center text-sf-caption font-semibold text-sf-ink outline-none"
+                  value={shownQuantity}
+                  autoComplete="off"
+                  onChange={(event) => setQuantity(Number(event.target.value))}
+                >
+                  {Array.from({ length: cap }, (_, index) => index + 1).map((value) => (
+                    <option key={value} value={value}>
+                      {formatCountFa(value)}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="sf-stepper-button disabled:opacity-30"
+                  aria-label="افزایش تعداد"
+                  disabled={shownQuantity >= cap}
+                  onClick={() => setQuantity(Math.min(cap, shownQuantity + 1))}
+                >
+                  <Plus aria-hidden="true" size={16} />
+                </button>
+              </div>
             ) : null}
-          </div>
-        ) : null}
 
-        <button
-          ref={addButtonRef}
-          type="button"
-          className={cn(sfButton.primary, 'w-full disabled:opacity-40')}
-          disabled={!canAdd}
-          onClick={addToCart}
-        >
-          <ShoppingBag aria-hidden="true" size={16} />
-          افزودن به سبد خرید
-        </button>
-        {cartNotice === null ? null : (
-          <p
-            role="status"
-            className="border-s-2 border-sf-ink ps-3 text-sf-caption font-medium text-sf-ink"
+            <button
+              ref={addButtonRef}
+              type="button"
+              className={cn(sfButton.primary, 'min-h-12 w-full flex-1 disabled:opacity-40')}
+              disabled={!canAdd}
+              onClick={addToCart}
+            >
+              <ShoppingBag aria-hidden="true" size={16} />
+              افزودن به سبد خرید
+            </button>
+          </div>
+          {level === 'LOW' && cap > 0 ? (
+            <p className="text-sf-caption text-sf-ink-muted">
+              حداکثر {formatCountFa(cap)} عدد از این ترکیب قابل سفارش است.
+            </p>
+          ) : null}
+          {cartNotice === null ? null : (
+            <p
+              role="status"
+              className="border-s-2 border-sf-ink ps-3 text-sf-caption font-medium text-sf-ink"
+            >
+              {cartNotice}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={saved}
+            className="inline-flex min-h-11 items-center gap-2 rounded-sf-pill border border-sf-edge-strong bg-transparent px-4 text-sf-caption font-medium text-sf-ink transition-colors duration-200 hover:border-sf-ink hover:bg-sf-surface"
+            onClick={() => toggleWishlist(product.id)}
           >
-            {cartNotice}
-          </p>
-        )}
+            <Heart aria-hidden="true" size={15} fill={saved ? 'currentColor' : 'none'} />
+            {saved ? 'در علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
+          </button>
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center gap-2 rounded-sf-pill border border-sf-edge-strong bg-transparent px-4 text-sf-caption font-medium text-sf-ink transition-colors duration-200 hover:border-sf-ink hover:bg-sf-surface"
+            onClick={() => void shareProduct()}
+          >
+            <Share2 aria-hidden="true" size={15} />
+            اشتراک‌گذاری
+          </button>
+          {shareNotice === null ? null : (
+            <span role="status" className="text-sf-caption text-sf-ink-muted">
+              {shareNotice}
+            </span>
+          )}
+        </div>
 
         <Modal
           open={sizeChartOpen}

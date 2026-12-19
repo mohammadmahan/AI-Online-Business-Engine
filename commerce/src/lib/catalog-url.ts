@@ -9,7 +9,7 @@ import { EMPTY_CATALOG_FILTERS } from '@/contracts/storefront';
  * the same search, sort, facets and price bounds on first paint.
  */
 
-const SORTS: readonly CatalogSort[] = ['newest', 'price-asc', 'price-desc'];
+const SORTS: readonly CatalogSort[] = ['popular', 'newest', 'price-asc', 'price-desc'];
 
 function unique(values: string[]): string[] {
   return [...new Set(values)];

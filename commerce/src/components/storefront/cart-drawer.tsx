@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowLeft, ShieldCheck, ShoppingBag } from 'lucide-react';
 import Link from 'next/link';
 import { useRef } from 'react';
 
@@ -15,23 +16,27 @@ import { CartDrawerSkeleton } from './cart-skeleton';
 import { useCart } from './cart-provider';
 
 /**
- * D-172 §3.4 / D-177 Step 5 / Step 4 audit — the slide-over cart drawer.
+ * D-172 §3.4 / D-177 Step 5 / eShop One — the slide-over cart drawer.
  *
  * Radix's dialog primitive supplies the focus trap, escape handling, overlay
  * dismissal and focus return, so the drawer is usable with a keyboard and a
  * screen reader rather than merely looking modal. The storefront chrome slides
- * in from the inline-end edge (left in RTL) with a matching backdrop fade, and
- * both respect `prefers-reduced-motion`.
+ * in from the inline-end edge (left in RTL, beside the header cart trigger) over
+ * a blurred backdrop, and both respect `prefers-reduced-motion`.
  *
- * The shared `CartLineItem` renders the same 4:5 editorial row and 48px
- * controls as `/cart`. Quantities are stepped with real buttons (a number input
- * with spinner arrows is unusable on a phone), and each control's accessible
- * name says which line it affects. Every accessible name, role, heading level,
- * live region, focus target and cart action is unchanged. The subtotal is still
- * explicitly display-only: totals are computed on the server at checkout.
+ * The drawer is a flex column: the item list scrolls inside itself while the
+ * order summary footer (items count, display-only subtotal, notes, the dark
+ * checkout CTA and the trust line) stays pinned to the bottom edge. A coupon or
+ * discount is never invented here — no promo is applied in the cart store, and
+ * the coupon is verified by the server on the checkout form.
+ *
+ * The shared `CartLineItem` renders the same 4:5 row and 48px controls as
+ * `/cart`. Every accessible name, role, heading level, live region, focus target
+ * and cart action is unchanged. The subtotal is still explicitly display-only:
+ * totals are computed on the server at checkout.
  */
 export function CartDrawer() {
-  const { isOpen, openCart, closeCart, lines, subtotal, hydrated } = useCart();
+  const { isOpen, openCart, closeCart, lines, count, subtotal, hydrated } = useCart();
   /**
    * The element that had focus when the drawer opened (the header button in the
    * normal case, the PDP add button when adding opens the basket).
@@ -94,12 +99,15 @@ export function CartDrawer() {
     });
   };
 
+  const title =
+    hydrated && count > 0 ? `سبد خرید (${formatCountFa(count)} کالا)` : 'سبد خرید';
+
   return (
     <Modal
       open={isOpen}
       onOpenChange={handleOpenChange}
-      title="سبد خرید"
-      description="تعداد هر قلم را می‌توانید همین‌جا تغییر دهید. مبلغ نهایی در مرحلهٔ پرداخت روی سرور محاسبه می‌شود."
+      title={title}
+      description="اقلام انتخابی شما؛ تعداد هر قلم را می‌توانید همین‌جا تغییر دهید."
       surface="storefront"
       layout="drawer"
       onOpenAutoFocus={rememberOpener}
@@ -108,25 +116,30 @@ export function CartDrawer() {
       {!hydrated ? (
         <CartDrawerSkeleton />
       ) : lines.length === 0 ? (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col items-center gap-2 border-y border-sf-edge px-4 py-8 text-center">
-            <p className="font-display text-xl font-semibold text-sf-ink">سبد خرید خالی است</p>
+        <div data-cart-empty className="flex flex-col items-center gap-4 px-2 py-10 text-center">
+          <span
+            aria-hidden="true"
+            className="flex size-16 items-center justify-center rounded-sf-pill bg-sf-muted text-sf-ink-muted"
+          >
+            <ShoppingBag size={26} strokeWidth={1.25} />
+          </span>
+          <div className="flex flex-col gap-1.5">
+            <p className="font-display text-lg font-bold text-sf-ink">سبد خرید خالی است</p>
             <p className="max-w-xs text-sf-caption leading-relaxed text-sf-ink-muted">
-              از فهرست محصولات یک رنگ و اندازه انتخاب کنید.
+              از فهرست محصولات یک رنگ و اندازه انتخاب کنید تا اینجا دیده شود.
             </p>
           </div>
-          <Link className={cn(sfButton.primary, 'w-full')} href="/catalog" onClick={closeCart}>
+          <Link
+            className={cn(sfButton.primary, 'mt-1 w-full')}
+            href="/catalog"
+            onClick={closeCart}
+          >
             رفتن به فهرست محصولات
           </Link>
         </div>
       ) : (
-        <div className="flex flex-col gap-5">
-          <div className="flex items-center justify-between gap-3 border-b border-sf-ink pb-2 text-[0.625rem] font-medium text-sf-ink-muted">
-            <span>شرح</span>
-            <span>مبلغ</span>
-          </div>
-
-          <ul className="sf-scroll flex max-h-[min(46vh,26rem)] flex-col gap-0 overflow-y-auto pe-1">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <ul className="sf-scroll -mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1">
             {lines.map((line) => (
               <CartLineItem
                 key={line.variantId}
@@ -137,39 +150,43 @@ export function CartDrawer() {
             ))}
           </ul>
 
-          <div className="sf-receipt mt-1 p-5 pt-6">
-            <p className="sf-eyebrow-latin text-center text-[0.625rem] text-sf-ink-muted">
-              Boutique Receipt
-            </p>
-            <dl className="mt-4 flex items-baseline justify-between gap-4 text-sf-caption">
-              <dt className="text-sf-ink-muted">تعداد اقلام</dt>
-              <dd className="sf-code text-[0.75rem] text-sf-ink">
-                {formatCountFa(lines.length)}
-              </dd>
+          {/* Pinned summary footer: full-bleed inside the drawer's side padding,
+              clear of the home indicator via the safe-area inset. */}
+          <div className="-mx-6 -mb-[calc(1.5rem+env(safe-area-inset-bottom))] mt-4 shrink-0 border-t border-sf-edge bg-sf-surface px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:-mx-7 sm:-mb-[calc(1.75rem+env(safe-area-inset-bottom))] sm:px-7 sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+            <dl className="flex flex-col gap-2 text-sf-caption">
+              <div className="flex items-center justify-between gap-4">
+                <dt className="text-sf-ink-muted">تعداد اقلام</dt>
+                <dd className="sf-code text-[0.75rem] text-sf-ink">
+                  {formatCountFa(lines.length)}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-sf-ink-muted">
+                  جمع کالاها{' '}
+                  <span className="text-[0.6875rem] text-sf-ink-muted">(نمایشی)</span>
+                </dt>
+                <dd className="whitespace-nowrap font-display text-xl font-bold text-sf-ink">
+                  {formatToman(subtotal)}
+                </dd>
+              </div>
             </dl>
-            <div className="sf-receipt-rule mt-3" />
-            {/* On a phone the label and the display-face total do not fit one
-                row, and the amount split «تومان» onto its own line. Stack them
-                and keep the amount unbroken. */}
-            <dl className="mt-3 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-              <dt className="text-sf-caption text-sf-ink-muted">جمع کالاها (نمایشی)</dt>
-              <dd className="whitespace-nowrap font-display text-sf-title font-semibold text-sf-ink">
-                {formatToman(subtotal)}
-              </dd>
-            </dl>
-            <div className="mt-3 border-b-4 border-double border-sf-ink/25" />
-            <p className="mt-3 text-sf-caption leading-relaxed text-sf-ink-muted">
-              هزینهٔ ارسال، تخفیف و مبلغ نهایی پس از بررسی سبد روی سرور محاسبه می‌شود.
+            <p className="mt-2 text-[0.6875rem] leading-relaxed text-sf-ink-muted">
+              هزینهٔ ارسال و کد تخفیف در مرحلهٔ پرداخت روی سرور بررسی می‌شود.
             </p>
             <Link
-              className={cn(sfButton.primary, 'mt-4 w-full')}
+              className={cn(sfButton.primary, 'mt-3 w-full')}
               href="/checkout"
               onClick={closeCart}
             >
-              ادامهٔ خرید و پرداخت
+              تکمیل خرید
+              <ArrowLeft aria-hidden="true" size={16} />
             </Link>
+            <p className="mt-2.5 flex items-center justify-center gap-1.5 text-[0.6875rem] text-sf-ink-muted">
+              <ShieldCheck aria-hidden="true" size={13} className="text-sf-accent" />
+              ضمانت بازگشت ۷ روزه · پرداخت امن
+            </p>
             <Link
-              className="sf-link mt-2 inline-flex min-h-12 w-full items-center justify-center text-sf-caption font-medium"
+              className="sf-link mt-0.5 inline-flex min-h-11 w-full items-center justify-center text-sf-caption font-medium"
               href="/cart"
               onClick={closeCart}
             >

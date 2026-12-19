@@ -1,6 +1,7 @@
 'use client';
 
 import * as RadixDialog from '@radix-ui/react-dialog';
+import { X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
@@ -93,16 +94,18 @@ const SURFACE = {
   },
   storefront: {
     overlay:
-      'sf-modal-overlay fixed inset-0 z-40 bg-sf-inverse/40 backdrop-blur-[2px] overscroll-contain',
+      'sf-modal-overlay fixed inset-0 z-40 bg-sf-inverse/45 backdrop-blur-sm overscroll-contain',
     content:
       // The centred dialog is fixed and capped to the viewport: a full basket
       // must scroll inside itself instead of pushing the checkout CTA off-screen.
       'sf-modal-content fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100dvw-1rem))] max-w-[calc(100dvw-1rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-sf-lg border border-sf-edge bg-sf-surface/97 p-6 text-sf-ink shadow-sf-float backdrop-blur-2xl sm:p-7',
     // Slide-over drawer for the cart: pinned to the inline-end edge (left in
-    // RTL, beside the header cart trigger), full dynamic viewport height,
-    // scrolling inside itself, with safe-area padding for notched phones.
+    // RTL, beside the header cart trigger), full dynamic viewport height. It is
+    // a flex column so the item list scrolls inside itself while the drawer's
+    // summary footer stays pinned to the bottom edge. Safe-area padding clears
+    // notched phones.
     drawer:
-      'sf-drawer fixed inset-y-0 end-0 z-50 h-dvh max-h-dvh w-[min(28rem,calc(100dvw-0.75rem))] overflow-y-auto overscroll-contain border-s border-sf-edge bg-sf-surface/97 px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] text-sf-ink shadow-sf-float backdrop-blur-2xl sm:px-7 sm:pb-[calc(1.75rem+env(safe-area-inset-bottom))] sm:pt-[max(1.75rem,env(safe-area-inset-top))]',
+      'sf-drawer fixed inset-y-0 end-0 z-50 flex h-dvh max-h-dvh w-[min(28rem,calc(100dvw-0.75rem))] flex-col overflow-hidden overscroll-contain border-s border-sf-edge bg-sf-surface/97 px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] text-sf-ink shadow-sf-float backdrop-blur-2xl sm:px-7 sm:pb-[calc(1.75rem+env(safe-area-inset-bottom))] sm:pt-[max(1.75rem,env(safe-area-inset-top))]',
     // Bottom sheet chrome for the phone filter panel: full visual-viewport
     // width minus a small gutter, pinned to the bottom edge, scrolling inside
     // itself with overscroll containment. Radix still owns the focus trap.
@@ -113,7 +116,7 @@ const SURFACE = {
     title: 'pe-12 font-display text-sf-title font-semibold leading-snug text-sf-ink',
     description: 'mt-1.5 text-sf-caption leading-relaxed text-sf-ink-muted',
     close:
-      'absolute end-4 top-[max(1rem,env(safe-area-inset-top))] inline-flex min-h-12 min-w-12 items-center justify-center rounded-sf border border-sf-edge-strong bg-sf-surface/70 px-3 py-2 text-sf-caption text-sf-ink backdrop-blur-sm transition-[background-color,border-color] hover:border-sf-ink hover:bg-sf-muted',
+      'absolute end-4 top-[max(1rem,env(safe-area-inset-top))] inline-flex min-h-12 min-w-12 items-center justify-center rounded-sf-pill border border-sf-edge bg-sf-surface/80 text-sf-ink backdrop-blur-sm transition-[background-color,border-color] duration-200 hover:border-sf-ink hover:bg-sf-muted',
   },
 } as const;
 
@@ -163,6 +166,8 @@ export function Modal({
         ? SURFACE.storefront.drawer
         : chrome.content;
   const contentRef = useRef<HTMLDivElement>(null);
+  const isStorefront = surface === 'storefront';
+  const isStorefrontDrawer = isStorefront && layout === 'drawer';
 
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange} modal={modal}>
@@ -198,9 +203,11 @@ export function Modal({
               {description}
             </RadixDialog.Description>
           ) : null}
-          <div className="mt-4">{children}</div>
+          <div className={isStorefrontDrawer ? 'mt-4 flex min-h-0 flex-1 flex-col' : 'mt-4'}>
+            {children}
+          </div>
           <RadixDialog.Close aria-label="بستن" className={chrome.close}>
-            بستن
+            {isStorefront ? <X aria-hidden="true" size={18} /> : 'بستن'}
           </RadixDialog.Close>
         </RadixDialog.Content>
       </RadixDialog.Portal>

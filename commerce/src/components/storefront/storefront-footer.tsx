@@ -1,35 +1,120 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Headphones, RotateCcw, ShieldCheck, Truck } from 'lucide-react';
+
+import { categoryCircleHref } from '@/lib/storefront-home';
+
+const QUICK_LINKS = [
+  { href: '/', label: 'صفحهٔ اصلی' },
+  { href: '/catalog', label: 'همهٔ محصولات' },
+  { href: '/orders/track', label: 'پیگیری سفارش' },
+  { href: '/cart', label: 'سبد خرید' },
+] as const;
+
+const CATEGORY_LINKS = ['مانتو', 'شومیز', 'پالتو', 'شال و روسری'] as const;
+
+const SERVICE_FACTS = [
+  { icon: Truck, label: 'ارسال سریع به سراسر ایران' },
+  { icon: ShieldCheck, label: 'پرداخت امن' },
+  { icon: Headphones, label: 'پشتیبانی ۲۴ ساعته' },
+  { icon: RotateCcw, label: 'ضمانت بازگشت ۷ روزه' },
+] as const;
 
 /**
- * Storefront footer.
+ * eShop One storefront footer: four columns on desktop, two on phones.
  *
  * Only the product detail page has a phone purchase bar fixed to the bottom
  * edge, so only there does the footer reserve space (`pb-28`). Every other page
- * keeps the ordinary `pb-10` rhythm and does not end with a stray gap.
+ * keeps the ordinary rhythm.
  */
 export function StorefrontFooter() {
   const pathname = usePathname();
   const isProductDetail = pathname?.startsWith('/products/') ?? false;
 
   return (
-    <footer className="mt-16 border-t border-sf-edge">
+    <footer className="mt-16 border-t border-sf-edge bg-sf-surface">
       <div
-        className={`mx-auto flex w-full max-w-6xl flex-col gap-4 px-5 pt-10 sm:px-8 sm:flex-row sm:items-start sm:justify-between ${
+        className={`mx-auto w-full max-w-6xl px-5 pt-12 sm:px-8 ${
           isProductDetail ? 'pb-28 lg:pb-10' : 'pb-10'
         }`}
       >
-        <div>
-          <p className="font-display text-lg font-semibold text-sf-ink">فروشگاه پوشاک</p>
-          <p className="mt-1 text-sf-caption text-sf-ink-muted">
-            انتخاب رنگ و اندازه، بررسی موجودی و ثبت سفارش در یک مرحله.
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-4">
+          <div className="col-span-2 md:col-span-1">
+            <Link href="/" className="inline-flex items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="flex size-10 items-center justify-center rounded-sf bg-sf-inverse font-display text-lg font-bold text-sf-ink-inverse"
+              >
+                پ
+              </span>
+              <span className="font-display text-lg font-semibold text-sf-ink">فروشگاه پوشاک</span>
+            </Link>
+            <p className="mt-3 max-w-xs text-sf-caption leading-relaxed text-sf-ink-muted">
+              انتخاب رنگ و اندازه، بررسی موجودی و ثبت سفارش در یک مرحله.
+            </p>
+          </div>
+
+          <nav aria-labelledby="footer-quick-links">
+            <h2 id="footer-quick-links" className="text-sm font-bold text-sf-ink">
+              دسترسی سریع
+            </h2>
+            <ul className="mt-3 flex flex-col gap-1">
+              {QUICK_LINKS.map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className="inline-flex min-h-9 items-center text-sf-caption text-sf-ink-muted transition-colors hover:text-sf-ink"
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <nav aria-labelledby="footer-categories">
+            <h2 id="footer-categories" className="text-sm font-bold text-sf-ink">
+              دسته‌بندی‌ها
+            </h2>
+            <ul className="mt-3 flex flex-col gap-1">
+              {CATEGORY_LINKS.map((name) => (
+                <li key={name}>
+                  <Link
+                    href={categoryCircleHref(name)}
+                    className="inline-flex min-h-9 items-center text-sf-caption text-sf-ink-muted transition-colors hover:text-sf-ink"
+                  >
+                    {name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <div>
+            <h2 className="text-sm font-bold text-sf-ink">خدمات مشتریان</h2>
+            <ul className="mt-3 flex flex-col gap-2">
+              {SERVICE_FACTS.map((fact) => (
+                <li
+                  key={fact.label}
+                  className="flex items-start gap-2 text-sf-caption leading-relaxed text-sf-ink-muted"
+                >
+                  <fact.icon aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-sf-accent" />
+                  {fact.label}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div className="mt-10 flex flex-col gap-2 border-t border-sf-edge pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[0.75rem] text-sf-ink-muted">© فروشگاه پوشاک — همهٔ حقوق محفوظ است.</p>
+          <p className="max-w-xl text-[0.75rem] leading-relaxed text-sf-ink-muted">
+            پرداخت آنلاین هنوز متصل نیست؛ سفارش‌ها با وضعیت «در انتظار پرداخت» ثبت می‌شوند و توسط
+            فروشگاه بررسی می‌گردند.
           </p>
         </div>
-        <p className="max-w-md text-sf-caption leading-relaxed text-sf-ink-muted">
-          پرداخت آنلاین هنوز متصل نیست؛ سفارش‌ها با وضعیت «در انتظار پرداخت» ثبت می‌شوند و توسط
-          فروشگاه بررسی می‌گردند.
-        </p>
       </div>
     </footer>
   );

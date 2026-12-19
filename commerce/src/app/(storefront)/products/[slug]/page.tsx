@@ -1,11 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { ChevronLeft } from 'lucide-react';
 
+import {
+  ProductDetailsTabs,
+  type ProductSpec,
+} from '@/components/storefront/product-details-tabs';
 import { ProductExperience } from '@/components/storefront/product-experience';
 import { ProductRail } from '@/components/storefront/product-rail';
 import { SectionEyebrow } from '@/components/storefront/storefront-primitives';
 import { StorefrontUnavailable } from '@/components/storefront/storefront-unavailable';
+import { categoryCircleHref } from '@/lib/storefront-home';
 import { getRepository } from '@/server/db-context';
 import { getPublishedProduct, listPublishedProducts } from '@/server/services/storefront';
 
@@ -31,10 +37,11 @@ import { getPublishedProduct, listPublishedProducts } from '@/server/services/st
  * correct title, which is a trade this page accepts rather than shipping an
  * untitled product page.
  *
- * Phase 2C (D-177): the shell is editorial — link breadcrumb, eyebrow, display
- * face, hairline section rules and prose/spacing on the `--sf-*` layer. The
- * purchase controls still come BEFORE the long description in document order, so
- * a phone does not have to scroll through the story to reach the CTA.
+ * eShop One layout: a quiet breadcrumb (home → category → product), the
+ * two-column purchase split rendered by `ProductExperience`, and the tabbed
+ * details section (description / specifications / shipping and returns) below
+ * it. The purchase controls still come BEFORE the long description in document
+ * order, so a phone does not have to scroll through the story to reach the CTA.
  */
 
 export const dynamic = 'force-dynamic';
@@ -102,69 +109,50 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     .map((paragraph) => paragraph.trim())
     .filter((paragraph) => paragraph.length > 0);
 
+  const specs: ProductSpec[] = [
+    { label: 'دسته‌بندی', value: product.categoryName },
+    { label: 'پارچه', value: product.fabricType },
+    { label: 'فصل', value: product.season },
+    {
+      label: 'سایزهای موجود',
+      value: product.sizes.length > 0 ? product.sizes.join(' · ') : 'ثبت نشده است.',
+    },
+    {
+      label: 'نگه‌داری و شست‌وشو',
+      value: product.careInstructions ?? 'توضیحی ثبت نشده است.',
+    },
+  ].filter((spec) => spec.value.trim().length > 0);
+
   return (
     <article>
-      <nav aria-label="مسیر صفحه" className="text-sf-caption text-sf-ink-muted">
-        <Link href="/" className="sf-link inline-flex min-h-12 min-w-12 items-center justify-center">
+      <nav
+        aria-label="مسیر صفحه"
+        className="flex flex-wrap items-center gap-x-0.5 text-sf-caption text-sf-ink-muted"
+      >
+        <Link href="/" className="sf-link inline-flex min-h-12 items-center px-1">
           خانه
         </Link>
-        <span aria-hidden="true"> / </span>
-        <Link href="/catalog" className="sf-link inline-flex min-h-12 items-center">
-          همهٔ محصولات
+        <ChevronLeft aria-hidden="true" size={14} className="shrink-0 text-sf-edge-strong" />
+        <Link
+          href={categoryCircleHref(product.categoryName)}
+          className="sf-link inline-flex min-h-12 items-center px-1"
+        >
+          {product.categoryName || 'همهٔ محصولات'}
         </Link>
-        <span aria-hidden="true"> / </span>
-        <span className="break-words text-sf-ink">{product.title}</span>
-      </nav>
-
-      <header className="mt-6 border-b border-sf-edge pb-8">
-        <SectionEyebrow>
-          {product.categoryName} · {product.fabricType} · {product.season}
-        </SectionEyebrow>
-        <h1 className="mt-3 max-w-3xl break-words font-display text-sf-title font-semibold leading-[1.25] text-sf-ink">
+        <ChevronLeft aria-hidden="true" size={14} className="shrink-0 text-sf-edge-strong" />
+        <span aria-current="page" className="break-words px-1 text-sf-ink">
           {product.title}
-        </h1>
-      </header>
+        </span>
+      </nav>
 
       <ProductExperience product={product} />
 
-      <section aria-labelledby="pdp-description" className="mt-16 border-t border-sf-edge pt-10">
-        <h2
-          id="pdp-description"
-          className="font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
-        >
-          توضیحات
-        </h2>
-        {paragraphs.length === 0 ? (
-          <p className="mt-3 max-w-2xl text-sf-body leading-relaxed text-sf-ink-muted">
-            برای این محصول توضیحی ثبت نشده است.
-          </p>
-        ) : (
-          paragraphs.map((paragraph, index) => (
-            <p
-              key={index}
-              className="mt-3 max-w-2xl whitespace-pre-line text-sf-body leading-relaxed text-sf-ink"
-            >
-              {paragraph}
-            </p>
-          ))
-        )}
-
-        <dl className="mt-10 grid gap-6 border-t border-sf-edge pt-6 sm:grid-cols-3">
-          <div>
-            <dt className="text-sf-caption text-sf-ink-muted">پارچه</dt>
-            <dd className="mt-1 text-sf-body text-sf-ink">{product.fabricType}</dd>
-          </div>
-          <div>
-            <dt className="text-sf-caption text-sf-ink-muted">فصل</dt>
-            <dd className="mt-1 text-sf-body text-sf-ink">{product.season}</dd>
-          </div>
-          <div>
-            <dt className="text-sf-caption text-sf-ink-muted">نگه‌داری و شست‌وشو</dt>
-            <dd className="mt-1 text-sf-body text-sf-ink">
-              {product.careInstructions ?? 'توضیحی ثبت نشده است.'}
-            </dd>
-          </div>
-        </dl>
+      <section
+        id="pdp-description"
+        aria-label="جزئیات محصول"
+        className="mt-14 border-t border-sf-edge pt-6 sm:mt-16"
+      >
+        <ProductDetailsTabs paragraphs={paragraphs} specs={specs} />
       </section>
 
       <ProductRail

@@ -1,5 +1,14 @@
 'use client';
 
+import {
+  ArrowLeft,
+  Banknote,
+  CreditCard,
+  Lock,
+  RotateCcw,
+  ShieldCheck,
+  ShoppingBag,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -16,7 +25,7 @@ import {
   type CheckoutFieldErrors,
   submitCheckout,
 } from '@/lib/checkout-submit';
-import { MAX_LINE_QUANTITY, computeCheckoutTotals } from '@/lib/checkout-rules';
+import { computeCheckoutTotals } from '@/lib/checkout-rules';
 import { fieldA11y } from '@/lib/field-a11y';
 import { formatCountFa, formatToman } from '@/lib/format';
 import { IRAN_PROVINCES, citiesOf, composeShippingAddress } from '@/lib/iran-address';
@@ -118,6 +127,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
   const [address, setAddress] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [couponCode, setCouponCode] = useState('');
+  const [couponNotice, setCouponNotice] = useState<string | null>(null);
   const [shippingMethodId, setShippingMethodId] = useState(DEFAULT_SHIPPING_METHOD_ID);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<CheckoutFieldErrors>({});
@@ -196,8 +206,14 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
     return (
       <section
         aria-labelledby="checkout-empty-title"
-        className="mt-8 mx-auto flex max-w-2xl flex-col items-start gap-4 rounded-sf-lg border border-sf-edge bg-sf-surface p-6 shadow-sf-card sm:p-8"
+        className="mx-auto mt-8 flex max-w-xl flex-col items-center gap-3 rounded-sf-lg border border-sf-edge bg-sf-surface px-6 py-12 text-center shadow-sf-soft sm:px-10"
       >
+        <span
+          aria-hidden="true"
+          className="flex size-14 items-center justify-center rounded-sf-pill bg-sf-surface-muted text-sf-ink-muted"
+        >
+          <ShoppingBag size={22} strokeWidth={1.5} />
+        </span>
         <SectionEyebrow>سبد خرید</SectionEyebrow>
         <h2
           id="checkout-empty-title"
@@ -205,13 +221,27 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
         >
           سبد خرید خالی است
         </h2>
-        <p className="text-sf-body leading-relaxed text-sf-ink-muted">
+        <p className="max-w-sm text-sf-body leading-relaxed text-sf-ink-muted">
           برای ثبت سفارش ابتدا یک محصول، رنگ و اندازه انتخاب کنید.
         </p>
-        <Link className={sfButton.primary} href="/catalog">
+        <Link className={cn(sfButton.primary, 'mt-3')} href="/catalog">
           رفتن به فهرست محصولات
         </Link>
       </section>
+    );
+  }
+
+  /**
+   * Inline coupon button: the code is verified only on the server at order
+   * placement, so this never claims a discount. It says when the code will be
+   * checked and leaves `couponCode` untouched for the existing submit payload.
+   */
+  function handleCouponApply() {
+    const code = couponCode.trim();
+    setCouponNotice(
+      code === ''
+        ? 'ابتدا کد تخفیف را وارد کنید.'
+        : `کد تخفیف «${code}» هنگام ثبت نهایی روی سرور بررسی و اعمال می‌شود.`,
     );
   }
 
@@ -226,6 +256,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
     setNotes([]);
     setResult(null);
     setSubmitError(null);
+    setCouponNotice(null);
 
     // Validate the customer fields BEFORE the shipping pre-check. With an empty
     // address there is no eligible carrier, and the old carrier-first guard
@@ -330,25 +361,26 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
   }
 
   return (
-    <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-14">
+    <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-10">
       <section
         aria-labelledby="checkout-customer-title"
         className="min-w-0 rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-soft sm:p-8"
       >
         <header className="border-b border-sf-edge pb-5">
-          <SectionEyebrow>اطلاعات گیرنده</SectionEyebrow>
+          <SectionEyebrow>مرحلهٔ ۲ از ۳ · اطلاعات ارسال</SectionEyebrow>
           <h2
             id="checkout-customer-title"
-            className="mt-2 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
+            className="mt-2 font-display text-2xl font-bold leading-[1.35] text-sf-ink"
           >
-            اطلاعات گیرنده
+            اطلاعات ارسال
           </h2>
           <p className="mt-2 max-w-2xl text-sf-caption leading-relaxed text-sf-ink-muted">
-            شمارهٔ موبایل و نشانی دقیق پستی. این اطلاعات فقط برای همین سفارش استفاده می‌شود.
+            نام گیرنده، شمارهٔ موبایل و نشانی دقیق پستی. این اطلاعات فقط برای همین سفارش استفاده می‌شود.
           </p>
         </header>
 
         <form
+          id="checkout-form"
           aria-label="فرم تسویهٔ خرید"
           className="mt-6 flex flex-col gap-6"
           onSubmit={(event) => {
@@ -514,123 +546,204 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
               />
             </CheckoutField>
 
-            <CheckoutField
-              label="کد تخفیف"
-              htmlFor="checkout-coupon"
-              hint="اختیاری — اعتبار کد روی سرور بررسی می‌شود"
-            >
-              <input
-                id="checkout-coupon"
-                name="couponCode"
-                className={cn(sfField, 'sf-code')}
-                dir="ltr"
-                autoComplete="off"
-                value={couponCode}
-                onChange={(event) => setCouponCode(event.target.value.toUpperCase())}
-              />
-            </CheckoutField>
+            <div className="flex min-w-0 flex-col gap-2">
+              <CheckoutField
+                label="کد تخفیف"
+                htmlFor="checkout-coupon"
+                hint="اختیاری — اعتبار کد هنگام ثبت نهایی روی سرور بررسی می‌شود"
+              >
+                <div className="flex items-stretch gap-2">
+                  <input
+                    id="checkout-coupon"
+                    name="couponCode"
+                    className={cn(sfField, 'sf-code min-w-0 flex-1')}
+                    dir="ltr"
+                    autoComplete="off"
+                    placeholder="WELCOME15"
+                    value={couponCode}
+                    onChange={(event) => {
+                      setCouponCode(event.target.value.toUpperCase());
+                      setCouponNotice(null);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className={cn(sfButton.quiet, 'shrink-0 px-4')}
+                    onClick={handleCouponApply}
+                  >
+                    اعمال
+                  </button>
+                </div>
+              </CheckoutField>
+              {couponNotice !== null ? (
+                <p role="status" className="text-sf-caption leading-relaxed text-sf-ink-muted">
+                  {couponNotice}
+                </p>
+              ) : null}
+            </div>
           </div>
 
           <fieldset className="flex flex-col gap-3">
-            <legend className="text-sf-caption font-medium text-sf-ink">روش ارسال</legend>
+            <legend className="font-display text-sf-caption font-semibold text-sf-ink">روش ارسال</legend>
             {eligible.length === 0 ? (
-              <p className="border border-sf-edge bg-sf-surface p-4 text-sf-caption leading-relaxed text-sf-ink-muted">
+              <p className="rounded-sf-lg border border-sf-edge bg-sf-surface p-4 text-sf-caption leading-relaxed text-sf-ink-muted">
                 {NO_ELIGIBLE_CARRIER_MESSAGE}
               </p>
             ) : (
-              eligible.map((option) => (
-                <label
-                  key={option.carrierId}
-                  className={cn(
-                    'flex cursor-pointer items-start gap-3 rounded-sf-lg border p-3 text-sf-caption text-sf-ink transition-[border-color,background-color,box-shadow] duration-200 sm:p-4',
-                    selectedCarrierId === option.carrierId
-                      ? 'border-sf-ink bg-sf-surface shadow-sf-card'
-                      : 'border-sf-edge bg-sf-surface hover:border-sf-edge-strong hover:bg-sf-muted/40',
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="checkout-shipping"
-                    className="sf-radio mt-0.5 shrink-0 cursor-pointer"
-                    value={option.carrierId}
-                    checked={selectedCarrierId === option.carrierId}
-                    onChange={() => setShippingMethodId(option.carrierId)}
-                  />
-                  <span>
-                    <span className="font-medium">{option.carrierName}</span>
-                    <span className="sf-code mt-1 block text-sf-caption text-sf-ink-muted">
-                      {option.amount === 0 ? 'هزینه با گیرنده' : formatToman(option.amount)}
+              eligible.map((option) => {
+                const active = selectedCarrierId === option.carrierId;
+                return (
+                  <label
+                    key={option.carrierId}
+                    className={cn(
+                      'flex cursor-pointer items-start gap-3 rounded-sf-lg border p-3 text-sf-caption text-sf-ink transition-[border-color,background-color,box-shadow] duration-200 sm:p-4',
+                      active
+                        ? 'border-sf-ink bg-sf-surface shadow-sf-card ring-1 ring-sf-ink/15'
+                        : 'border-sf-edge bg-sf-surface hover:border-sf-edge-strong hover:bg-sf-muted/40',
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="checkout-shipping"
+                      className="sf-radio mt-0.5 shrink-0 cursor-pointer"
+                      value={option.carrierId}
+                      checked={active}
+                      onChange={() => setShippingMethodId(option.carrierId)}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <span className="font-display text-sm font-semibold text-sf-ink">
+                          {option.carrierName}
+                        </span>
+                        <span className="sf-code shrink-0 text-sf-caption font-semibold text-sf-ink">
+                          {option.amount === 0 ? 'هزینه با گیرنده' : formatToman(option.amount)}
+                        </span>
+                      </span>
+                      <span className="mt-1 block leading-relaxed text-sf-ink-muted">
+                        {option.deliveryEstimate.label}
+                        {option.capabilities.pickupPoint ? ' · تحویل در نقطهٔ تحویل' : ''}
+                      </span>
                     </span>
-                    <span className="mt-1 block text-sf-caption text-sf-ink-muted">
-                      {option.deliveryEstimate.label}
-                      {option.capabilities.pickupPoint ? ' · تحویل در نقطهٔ تحویل' : ''}
-                    </span>
-                  </span>
-                </label>
-              ))
+                  </label>
+                );
+              })
             )}
           </fieldset>
 
-          <div>
-            <button
-              type="submit"
-              className={cn(
-                sfButton.primary,
-                'w-full transition-transform duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 disabled:hover:scale-100 sm:w-auto',
-              )}
-              disabled={busy || eligible.length === 0}
-              aria-busy={busy}
-            >
-              {busy ? 'در حال ثبت سفارش…' : 'ثبت سفارش'}
-            </button>
-          </div>
+          {/* Payment follows the selected carrier on the server (local courier is
+              cash on delivery; other carriers go through the gateway). Shown as
+              a read-only active card so no client choice can drift from that rule. */}
+          <fieldset className="flex flex-col gap-3">
+            <legend className="font-display text-sf-caption font-semibold text-sf-ink">روش پرداخت</legend>
+            {selected ? (
+              <>
+                <label className="flex cursor-default items-start gap-3 rounded-sf-lg border border-sf-ink bg-sf-surface p-4 text-sf-caption text-sf-ink shadow-sf-card ring-1 ring-sf-ink/15">
+                  <input
+                    type="radio"
+                    name="checkout-payment"
+                    className="sf-radio mt-0.5 shrink-0"
+                    value={selected.cashOnDelivery ? 'CASH_ON_DELIVERY' : 'ONLINE'}
+                    checked
+                    readOnly
+                    disabled
+                    aria-describedby="checkout-payment-hint"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2 font-display text-sm font-semibold text-sf-ink">
+                      {selected.cashOnDelivery ? (
+                        <Banknote aria-hidden="true" size={16} strokeWidth={1.5} />
+                      ) : (
+                        <CreditCard aria-hidden="true" size={16} strokeWidth={1.5} />
+                      )}
+                      {selected.cashOnDelivery ? 'پرداخت هنگام تحویل' : 'پرداخت آنلاین'}
+                    </span>
+                    <span
+                      id="checkout-payment-hint"
+                      className="mt-1 block leading-relaxed text-sf-ink-muted"
+                    >
+                      {selected.cashOnDelivery
+                        ? 'مبلغ سفارش هنگام تحویل به مأمور ارسال پرداخت می‌شود؛ پرداخت آنلاین انجام نمی‌شود.'
+                        : 'درگاه پرداخت آنلاین هنوز متصل نیست؛ سفارش با وضعیت «در انتظار پرداخت» ثبت می‌شود و هیچ مبلغی اکنون دریافت نمی‌شود.'}
+                    </span>
+                  </span>
+                </label>
+                <p className="text-sf-caption leading-relaxed text-sf-ink-muted">
+                  روش پرداخت بر اساس روش ارسال انتخاب‌شده تعیین می‌شود.
+                </p>
+              </>
+            ) : (
+              <p className="rounded-sf-lg border border-sf-edge bg-sf-surface p-4 text-sf-caption leading-relaxed text-sf-ink-muted">
+                روش پرداخت پس از انتخاب روش ارسال نمایش داده می‌شود.
+              </p>
+            )}
+          </fieldset>
         </form>
       </section>
 
-      <div className="min-w-0 flex flex-col gap-6 lg:sticky lg:top-28">
+      <aside className="min-w-0 flex flex-col gap-6 lg:sticky lg:top-28">
         <section
           aria-labelledby="checkout-summary-title"
           className="min-w-0 rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-card sm:p-6"
         >
-          <header>
-            <SectionEyebrow>خلاصهٔ سفارش</SectionEyebrow>
-            <h2
-              id="checkout-summary-title"
-              className="mt-2 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
-            >
-              سبد خرید
-            </h2>
-            <p className="mt-2 text-sf-caption leading-relaxed text-sf-ink-muted">
-              هر قلم در یک سطر، با قیمت سرور.
-            </p>
+          <header className="flex items-start justify-between gap-3">
+            <div>
+              <SectionEyebrow>خلاصهٔ سفارش</SectionEyebrow>
+              <h2
+                id="checkout-summary-title"
+                className="mt-2 font-display text-2xl font-bold leading-[1.35] text-sf-ink"
+              >
+                سبد خرید
+              </h2>
+            </div>
+            <span className="mt-1 shrink-0 rounded-sf-pill border border-sf-edge bg-sf-canvas px-2.5 py-1 text-[0.6875rem] text-sf-ink-muted">
+              تعداد: <span className="sf-code text-sf-ink">{formatCountFa(totalQuantity)}</span>
+            </span>
           </header>
 
-          <ul className="mt-5 border-t border-sf-edge">
+          <ul className="mt-4 flex flex-col border-t border-sf-edge" aria-label="اقلام سفارش">
             {lines.map((line) => (
               <li
                 key={line.variantId}
-                className="flex items-start justify-between gap-3 border-b border-sf-edge py-3"
+                className="flex items-start gap-3 border-b border-sf-edge py-3"
               >
-                <span className="min-w-0 break-words text-sf-caption text-sf-ink">
-                  {line.productTitle}
-                  <span className="mt-1 block text-sf-caption text-sf-ink-muted">
-                    {line.colorName} · اندازه <span className="sf-code">{line.size}</span> · تعداد{' '}
-                    <span className="sf-code">{formatCountFa(line.quantity)}</span>{' '}
-                    {/* The limit note stays in one piece: on a phone it used to
-                        break between «(حداکثر» and its number. */}
-                    <span className="whitespace-nowrap">
-                      (حداکثر <span className="sf-code">{formatCountFa(MAX_LINE_QUANTITY)}</span>)
-                    </span>
+                {line.imageUrl ? (
+                  <span className="block w-14 shrink-0 overflow-hidden rounded-sf bg-sf-muted sm:w-16">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- the media host is an open owner decision (D-172 G-5); same call as the cart row. */}
+                    <img
+                      src={line.imageUrl}
+                      alt=""
+                      width={160}
+                      height={200}
+                      loading="lazy"
+                      decoding="async"
+                      className="aspect-[4/5] w-full object-cover"
+                    />
                   </span>
-                </span>
-                <span className="shrink-0 text-sf-caption text-sf-ink">
-                  {formatToman(line.unitPrice * line.quantity)}
-                </span>
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="flex aspect-[4/5] w-14 shrink-0 items-center justify-center rounded-sf bg-sf-muted text-sf-ink-muted sm:w-16"
+                  >
+                    <ShoppingBag size={16} strokeWidth={1.5} />
+                  </span>
+                )}
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <p className="break-words font-display text-sm font-semibold leading-snug text-sf-ink">
+                    {line.productTitle}
+                  </p>
+                  <p className="text-[0.75rem] leading-relaxed text-sf-ink-muted">
+                    {line.colorName} · اندازه <span className="sf-code">{line.size}</span> · تعداد{' '}
+                    <span className="sf-code">{formatCountFa(line.quantity)}</span>
+                  </p>
+                  <p className="sf-code text-sf-caption font-semibold text-sf-ink">
+                    {formatToman(line.unitPrice * line.quantity)}
+                  </p>
+                </div>
               </li>
             ))}
           </ul>
 
-          <dl className="mt-4 flex flex-col gap-2 text-sf-caption">
+          <dl className="mt-4 flex flex-col gap-2.5 text-sf-caption">
             <div className="flex items-center justify-between gap-4">
               <dt className="text-sf-ink-muted">{CHECKOUT_TOTAL_LABELS.subtotal}</dt>
               <dd className="text-sf-ink">{formatToman(preview.subtotal)}</dd>
@@ -639,14 +752,57 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
               <dt className="text-sf-ink-muted">{CHECKOUT_TOTAL_LABELS.shipping}</dt>
               <dd className="text-sf-ink">{formatToman(preview.shipping)}</dd>
             </div>
-            <div className="flex items-center justify-between gap-4 border-t border-sf-edge pt-3">
-              <dt className="font-medium text-sf-ink">{CHECKOUT_TOTAL_LABELS.total}</dt>
-              <dd className="font-semibold text-sf-ink">{formatToman(preview.total)}</dd>
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-sf-ink-muted">{CHECKOUT_TOTAL_LABELS.discount}</dt>
+              <dd className="text-sf-ink-muted">
+                {couponCode.trim() === '' ? '—' : 'پس از بررسی سرور'}
+              </dd>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-4 border-t border-sf-edge pt-3">
+              <dt className="font-display text-sm font-semibold text-sf-ink">
+                {CHECKOUT_TOTAL_LABELS.total}
+              </dt>
+              <dd className="font-display text-lg font-bold text-sf-ink">
+                {formatToman(preview.total)}
+              </dd>
             </div>
           </dl>
-          <p className="mt-3 text-sf-caption leading-relaxed text-sf-ink-muted">
-            تخفیف کد تخفیف پس از بررسی روی سرور اعمال می‌شود و در همین صفحه نمایش داده خواهد شد.
+          <p className="mt-3 text-[0.75rem] leading-relaxed text-sf-ink-muted">
+            هزینهٔ ارسال بر اساس روش انتخاب‌شده و کد تخفیف پس از بررسی روی سرور محاسبه می‌شود.
           </p>
+
+          <button
+            type="submit"
+            form="checkout-form"
+            className={cn(sfButton.primary, 'mt-5 w-full disabled:opacity-60')}
+            disabled={busy || eligible.length === 0}
+            aria-busy={busy}
+            aria-label="ثبت سفارش"
+          >
+            {busy ? (
+              'در حال ثبت سفارش…'
+            ) : (
+              <>
+                ثبت نهایی و پرداخت
+                <ArrowLeft aria-hidden="true" size={16} />
+              </>
+            )}
+          </button>
+
+          <ul className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[0.75rem] text-sf-ink-muted">
+            <li className="inline-flex items-center gap-1.5">
+              <ShieldCheck aria-hidden="true" size={15} strokeWidth={1.5} className="text-sf-accent" />
+              پرداخت امن
+            </li>
+            <li className="inline-flex items-center gap-1.5">
+              <Lock aria-hidden="true" size={14} strokeWidth={1.5} className="text-sf-accent" />
+              اطلاعات شما محفوظ است
+            </li>
+            <li className="inline-flex items-center gap-1.5">
+              <RotateCcw aria-hidden="true" size={14} strokeWidth={1.5} className="text-sf-accent" />
+              بازگشت ۷ روزه
+            </li>
+          </ul>
         </section>
 
         {notes.map((note) => (
@@ -673,7 +829,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
             با ثبت سفارش، سفارش شما با وضعیت «در انتظار پرداخت» برای بررسی فروشگاه ثبت می‌شود.
           </p>
         ) : null}
-      </div>
+      </aside>
     </div>
   );
 }
@@ -704,7 +860,7 @@ function CheckoutSuccess({ result, phoneNumber }: { result: OrderPlaced; phoneNu
         <SectionEyebrow>نتیجهٔ سفارش</SectionEyebrow>
         <h2
           id="checkout-result-title"
-          className="mt-2 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
+          className="mt-2 font-display text-2xl font-bold leading-[1.35] text-sf-ink"
         >
           سفارش ثبت شد
         </h2>
@@ -799,15 +955,23 @@ function CheckoutField({
   required?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={htmlFor} className="text-sf-caption font-medium text-sf-ink">
+    <div className="flex flex-col gap-1.5">
+      <label
+        htmlFor={htmlFor}
+        className="font-display text-sf-caption font-semibold leading-normal text-sf-ink"
+      >
         {label}
-        {required ? <span aria-hidden="true"> *</span> : null}
+        {required ? (
+          <span aria-hidden="true" className="text-sf-accent">
+            {' '}
+            *
+          </span>
+        ) : null}
       </label>
       {children}
       {hint ? <p className="text-sf-caption leading-relaxed text-sf-ink-muted">{hint}</p> : null}
       {error ? (
-        <p id={errorId} className="text-sf-caption font-medium text-sf-accent" role="alert">
+        <p id={errorId} className="text-sf-caption font-semibold text-sf-accent" role="alert">
           {error}
         </p>
       ) : null}

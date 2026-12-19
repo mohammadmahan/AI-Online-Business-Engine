@@ -8,11 +8,11 @@ import { cn } from '@/lib/utils';
  * carries a single Persian status line for assistive technology instead of
  * twenty invisible boxes.
  *
- * The geometry is the quiet editorial card's: a 3:4 image block, category line,
- * display-face title line, price line and stock line, with the catalog's
- * `grid-cols-2` phone rhythm and `md:grid-cols-3` tablet/desktop rhythm. A
- * skeleton with a different crop or border would shift the grid on load, which
- * is the defect this shape prevents.
+ * The geometry is the borderless eShop One card: a 4:5 image block, category
+ * line, title line and price line, with two columns on phone and tablet and
+ * three columns from the desktop rail breakpoint (`lg`). A skeleton with a
+ * different crop or border would shift the grid on load, which is the defect
+ * this shape prevents.
  */
 /** One animated placeholder block on the storefront's muted token.
  * The shared panel Skeleton hard-codes the panel's cool muted fill; using it here
@@ -45,15 +45,14 @@ export function ProductGridSkeleton({
           در حال بارگذاری محصولات…
         </p>
       ) : null}
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 md:grid-cols-3">
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-3">
         {Array.from({ length: count }, (_, index) => (
           <li key={index} className="flex h-full flex-col">
-            <Block className="aspect-[3/4] w-full rounded-sf" />
-            <div className="flex flex-1 flex-col gap-2 pt-3.5">
+            <Block className="aspect-[4/5] w-full rounded-sf" />
+            <div className="flex flex-1 flex-col gap-2 pt-3">
               <Block className="h-3 w-1/3" />
               <Block className="h-5 w-3/4" />
               <Block className="mt-1 h-4 w-1/2" />
-              <Block className="mt-auto h-3 w-2/3" />
             </div>
           </li>
         ))}

@@ -238,20 +238,21 @@ describe('D-172 §3 storefront visual system', () => {
     assert.match(browser, /aria-controls=\{filterPanelId\}/);
     assert.match(
       browser,
-      /grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 md:grid-cols-3/,
+      /grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-3/,
       'the real grid and the skeleton share one 2/3-column geometry',
     );
   });
 
-  it('keeps the catalog card on the quiet 3:4 editorial pattern', () => {
+  it('keeps the catalog card on the borderless 4:5 eShop One pattern', () => {
     const card = readFileSync(
       resolve(process.cwd(), 'src/components/storefront/product-card.tsx'),
       'utf8',
     );
-    assert.match(card, /aspect-\[3\/4\]/, 'the catalog image uses the shared 3:4 card crop');
+    assert.match(card, /aspect-\[4\/5\]/, 'the catalog image uses the shared 4:5 card crop');
     assert.match(card, /width=\{600\}/);
-    assert.match(card, /height=\{800\}/);
-    assert.doesNotMatch(card, /aspect-\[4\/5\]/, 'the catalog card must not drift back to 4:5');
+    assert.match(card, /height=\{750\}/);
+    assert.doesNotMatch(card, /aspect-\[3\/4\]/, 'the catalog card must not drift back to 3:4');
+    assert.match(card, /sf-sale-badge/, 'discounts use the tiny pill sale badge');
     assert.doesNotMatch(card, /rounded-sf-lg|shadow-sf-(soft|card)/, 'the card is quiet, not a framed tile');
   });
 
@@ -264,7 +265,11 @@ describe('D-172 §3 storefront visual system', () => {
     assert.match(browser, /aria-busy=\{isPending\}/, 'the results panel exposes its busy state');
     assert.match(browser, /ProductGridSkeleton/, 'filter updates hold the product skeleton');
     assert.match(browser, /در حال به‌روزرسانی نتایج…/, 'the update has a Persian live status');
-    assert.match(browser, /applyFilters\(cards, filters\)/, 'filtering stays client-side and instant');
+    assert.match(
+      browser,
+      /applyFilters\(cards, filters, popularSlugs\)/,
+      'filtering stays client-side and instant',
+    );
     assert.match(browser, /paginate\(filtered, page, CATALOG_PAGE_SIZE\)/, 'pagination stays intact');
   });
 
@@ -280,20 +285,20 @@ describe('D-172 §3 storefront visual system', () => {
     assert.match(browser, /aria-label="فیلترهای فهرست محصولات"/);
     assert.match(browser, /aria-describedby="catalog-price-bounds"/);
     // Filtering still runs in the browser over the published cards.
-    assert.match(browser, /applyFilters\(cards, filters\)/);
+    assert.match(browser, /applyFilters\(cards, filters, popularSlugs\)/);
   });
 
-  it('shapes the grid skeleton like the quiet 3:4 editorial card', () => {
+  it('shapes the grid skeleton like the borderless 4:5 catalog card', () => {
     const skeleton = readFileSync(
       resolve(process.cwd(), 'src/components/storefront/product-grid-skeleton.tsx'),
       'utf8',
     );
-    assert.match(skeleton, /aspect-\[3\/4\]/, 'the image block matches the card crop');
-    assert.doesNotMatch(skeleton, /aspect-\[4\/5\]/, 'the skeleton must not drift back to 4:5');
+    assert.match(skeleton, /aspect-\[4\/5\]/, 'the image block matches the card crop');
+    assert.doesNotMatch(skeleton, /aspect-\[3\/4\]/, 'the skeleton must not drift back to 3:4');
     assert.match(
       skeleton,
-      /grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 md:grid-cols-3/,
-      'the grid rhythm matches the catalog: two-up phone, three-up tablet and desktop',
+      /grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-3/,
+      'the grid rhythm matches the catalog: two-up on phone/tablet, three-up on desktop',
     );
     assert.doesNotMatch(skeleton, /\bcp-[a-z]|--radius-cp|bg-surface-muted/);
     assert.match(skeleton, /bg-sf-muted/);
@@ -493,6 +498,24 @@ describe('D-172 §3 storefront visual system', () => {
     assert.match(css, /width: 2\.75rem;[\s\S]*height: 2\.75rem;/, 'the radio target is 44px');
     assert.match(form, /PAYMENT_STATUS_LABELS\[result\.payment\.status\]/, 'fail-closed payment reporting is untouched');
     assert.match(form, /submitCheckout\(/, 'the submission pipeline is untouched');
+  });
+
+  it('keeps every heading on the primary Persian face', () => {
+    assert.match(
+      CSS,
+      /--font-display:\s*[\s\S]{0,160}?var\(--font-vazirmatn\)/,
+      'font-display resolves to the self-hosted Vazirmatn face',
+    );
+    assert.doesNotMatch(
+      CSS,
+      /--font-display:[^;]*Times New Roman/,
+      'font-display must not fall back to a system serif face',
+    );
+    assert.match(
+      CSS,
+      /h1,\s*h2,\s*h3,\s*h4,\s*h5,\s*h6\s*\{[^}]*font-family:\s*var\(--font-sans\)/,
+      'base headings inherit the primary Persian font explicitly',
+    );
   });
 
   it('encodes direction nowhere in the storefront tokens', () => {

@@ -102,6 +102,20 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Headings inherit the primary Persian face (Vazirmatn) instead of the
+     browser's serif/sans default. Component weight and line-height utilities
+     (font-semibold, font-bold, leading-*) still override these defaults. */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-sans);
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
   :focus-visible {
     outline: 2px solid var(--cp-focus);
     outline-offset: 2px;
@@ -194,19 +208,21 @@
  *    switch (src/lib/document.ts).
  */
 :root {
-  /* Obsidian ink on alabaster paper: the luxury core. */
-  --sf-canvas: #f2ede4;
-  --sf-surface: #fbf7f0;
-  --sf-surface-muted: #e7dfd2;
-  --sf-ink: #14110d;
-  --sf-ink-muted: #635a4f;
-  --sf-edge: #dcd1c0;
-  --sf-edge-strong: #ac9a82;
-  /* Dark bronze: the only accent, and dark enough to carry text at AA (6.4:1). */
-  --sf-accent: #6b5324;
-  --sf-accent-light: #e0c28a;
-  --sf-inverse: #0e0c0a;
-  --sf-ink-inverse: #f8f3ea;
+  /* eShop One core: warm neutral paper, pure white cards and sharp dark ink.
+     Every pairing below clears WCAG 2.2 AA (measured in storefront-theme.test). */
+  --sf-canvas: #f8f9fa;
+  --sf-surface: #ffffff;
+  --sf-surface-muted: #f1f3f5;
+  --sf-ink: #111827;
+  --sf-ink-muted: #4b5563;
+  --sf-edge: #e5e7eb;
+  --sf-edge-strong: #9ca3af;
+  /* Soft discount accent: warm amber-brown, AA at 4.76:1 on the page. */
+  --sf-accent: #b45309;
+  --sf-accent-light: #fcd34d;
+  --sf-inverse: #111827;
+  --sf-inverse-hover: #1f2937;
+  --sf-ink-inverse: #f9fafb;
 
   /*
    * Depth, glass and motion.
@@ -250,12 +266,15 @@
   --color-sf-accent-light: var(--sf-accent-light);
   --color-sf-border: var(--sf-edge);
   --color-sf-inverse: var(--sf-inverse);
+  --color-sf-inverse-hover: var(--sf-inverse-hover);
   --color-sf-ink-inverse: var(--sf-ink-inverse);
   --color-sf-stone: var(--sf-stone);
 
-  /* Editorial display face (Noto Naskh Arabic, self-hosted by next/font);
-     Vazirmatn stays the body face for legibility in prose and numerals. */
-  --font-display: var(--font-editorial), 'Noto Naskh Arabic', 'Times New Roman', serif;
+  /* Display headings use the primary Persian face (Vazirmatn, self-hosted by
+     next/font) so no heading falls back to a system serif or sans face. */
+  --font-display:
+    var(--font-vazirmatn), Vazirmatn, system-ui, -apple-system, 'Segoe UI',
+    Tahoma, sans-serif;
 
   --text-sf-hero: clamp(2.5rem, 1.1rem + 5.6vw, 6rem);
   --text-sf-mega: clamp(3.25rem, 1.5rem + 8vw, 9rem);
@@ -736,51 +755,21 @@
    * Studio showcase for the 360 turntable: a lit plinth, an inner frame and
    * cinematic corner marks. The stage inside still owns the drag and the keys.
    */
+  /* Quiet 360 stage: the same hairline 4:5 frame as the photo gallery, so the
+     two views read as one media stage when the toggle switches between them. */
   .sf-studio {
     position: relative;
     border: 1px solid var(--sf-edge);
-    border-radius: var(--radius-sf-xl);
-    background:
-      radial-gradient(120% 80% at 50% 0%, var(--sf-surface) 0%, transparent 60%),
-      linear-gradient(180deg, var(--sf-surface) 0%, var(--sf-stone) 100%);
-    box-shadow: var(--sf-shadow-studio);
-    padding: clamp(0.75rem, 0.4rem + 1vw, 1.5rem);
+    border-radius: var(--radius-sf-lg);
+    background-color: var(--sf-surface-muted);
+    padding: 0;
   }
 
   .sf-studio-inner {
     position: relative;
     overflow: hidden;
-    border: 1px solid color-mix(in srgb, var(--sf-edge-strong) 55%, transparent);
     border-radius: var(--radius-sf-lg);
-    background: radial-gradient(
-      90% 70% at 50% 12%,
-      var(--sf-surface) 0%,
-      var(--sf-surface-muted) 100%
-    );
-    padding: clamp(0.35rem, 0.2rem + 0.6vw, 0.75rem);
-  }
-
-  .sf-studio::before,
-  .sf-studio::after {
-    content: '';
-    position: absolute;
-    width: 1.25rem;
-    height: 1.25rem;
-    border-color: color-mix(in srgb, var(--sf-accent) 70%, transparent);
-    border-style: solid;
-    pointer-events: none;
-  }
-
-  .sf-studio::before {
-    inset-block-start: 0.5rem;
-    inset-inline-start: 0.5rem;
-    border-width: 1px 0 0 1px;
-  }
-
-  .sf-studio::after {
-    inset-block-end: 0.5rem;
-    inset-inline-end: 0.5rem;
-    border-width: 0 1px 1px 0;
+    background-color: var(--sf-surface-muted);
   }
 
   /* Fullscreen 360 studio: fills the viewport and covers the masthead (z-40)
@@ -981,6 +970,51 @@
     background-size: 1.5rem 1.5rem;
   }
 
+  /* Editorial switch (the in-stock filter): a real checkbox with a 48x28 track.
+     The knob moves with `inset-inline-start`, so RTL and LTR read the same. */
+  .sf-switch {
+    appearance: none;
+    flex: none;
+    position: relative;
+    width: 3rem;
+    height: 1.75rem;
+    border: 1px solid var(--sf-edge-strong);
+    border-radius: var(--radius-sf-pill);
+    background-color: var(--sf-muted);
+    cursor: pointer;
+    transition:
+      background-color var(--sf-duration-fast) var(--sf-ease),
+      border-color var(--sf-duration-fast) var(--sf-ease);
+  }
+
+  .sf-switch::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    inset-inline-start: 0.1875rem;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 1px solid var(--sf-edge-strong);
+    border-radius: var(--radius-sf-pill);
+    background-color: var(--sf-surface);
+    transform: translateY(-50%);
+    transition:
+      inset-inline-start var(--sf-duration-fast) var(--sf-ease),
+      background-color var(--sf-duration-fast) var(--sf-ease),
+      border-color var(--sf-duration-fast) var(--sf-ease);
+  }
+
+  .sf-switch:checked {
+    border-color: var(--sf-ink);
+    background-color: var(--sf-ink);
+  }
+
+  .sf-switch:checked::after {
+    inset-inline-start: calc(100% - 1.4375rem);
+    border-color: var(--sf-ink-inverse);
+    background-color: var(--sf-ink-inverse);
+  }
+
   /* Tactile incrementor: the disc presses in, the pressed state is a real ring. */
   .sf-stepper {
     display: inline-flex;
@@ -1109,33 +1143,28 @@
     background-color: var(--sf-edge-strong);
   }
 
-  /* Homepage editorial prototype — scoped to `.sf-home` only. Warm ivory and
-     charcoal base with one accent sampled from the campaign photograph
-     (travertine wall / camel coat): a terracotta that clears AA on ivory. */
+  /* Homepage — eShop One layout, scoped to `.sf-home` only. Warm neutral
+     surfaces, sharp dark CTA and one soft discount accent. */
   .sf-home {
-    --home-accent-ink: #8a4a26;
-    --home-accent-soft: #e0b387;
-    --home-charcoal: #171512;
-    --home-ivory: #f6f0e6;
+    --home-accent-ink: #b45309;
+    --home-accent-soft: #fcd34d;
+    --home-accent-wash: #fef3c7;
+    --home-charcoal: #111827;
+    --home-ivory: #f8f9fa;
   }
 
+  /* Full-bleed hero banner: no frame, no radius; the image sits edge to edge. */
   .sf-home-hero {
     overflow: hidden;
-    border: 1px solid var(--home-charcoal);
-    border-radius: var(--radius-sf-lg);
-    background-color: var(--home-charcoal);
-    box-shadow: var(--sf-shadow-card);
+    background-color: var(--sf-surface);
   }
 
-  .sf-home-hero-panel {
-    background-color: var(--home-charcoal);
-    color: var(--home-ivory);
-  }
-
-  /* The global storefront focus ring is warm ink; on the charcoal panel it
-     switches to ivory so keyboard focus stays visible. */
-  .sf-home-hero-panel :focus-visible {
-    outline-color: var(--sf-ink-inverse);
+  /* Trust bar: thin, borderless; a hairline divider between items from 640px. */
+  @media (min-width: 640px) {
+    .sf-home-trust > li + li {
+      border-inline-start: 1px solid var(--sf-edge);
+      padding-inline-start: 1.5rem;
+    }
   }
 
   .sf-home-accent-ink {
@@ -1150,18 +1179,64 @@
     height: 1px;
     background: linear-gradient(
       to left,
-      var(--home-accent-ink),
-      color-mix(in srgb, var(--home-accent-ink) 12%, transparent)
+      color-mix(in srgb, var(--sf-ink) 18%, transparent),
+      transparent
     );
   }
 
-  .sf-home-hero .sf-home-rule {
+  /* Discount badge on a product card: a tiny pill, AA white on accent. Uses a
+     token, so it works on the homepage, the catalog and the related rail. */
+  .sf-sale-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sf-pill);
+    background-color: var(--sf-accent);
+    color: var(--sf-ink-inverse);
+    padding: 0.15rem 0.55rem;
+    font-size: 0.625rem;
+    font-weight: 700;
+    line-height: 1.6;
+  }
+
+  /* Dark gradient veil at the inline-start edge of a photo promo banner. */
+  .sf-home-promo-veil {
+    position: absolute;
+    inset: 0;
     background: linear-gradient(
       to left,
-      var(--home-accent-soft),
-      color-mix(in srgb, var(--home-accent-soft) 12%, transparent)
+      color-mix(in srgb, var(--sf-inverse) 86%, transparent) 0%,
+      color-mix(in srgb, var(--sf-inverse) 58%, transparent) 48%,
+      color-mix(in srgb, var(--sf-inverse) 18%, transparent) 100%
     );
   }
+
+  .sf-home-on-dark :focus-visible {
+    outline-color: var(--sf-ink-inverse);
+  }
+
+  /* Promo banner surfaces: one warm, one sharp dark. */
+  .sf-home-promo-soft {
+    background:
+      radial-gradient(
+        90% 120% at 100% 0%,
+        color-mix(in srgb, var(--home-accent-soft) 42%, transparent) 0%,
+        transparent 62%
+      ),
+      linear-gradient(135deg, var(--sf-surface) 0%, var(--sf-surface-muted) 100%);
+  }
+
+  .sf-home-promo-dark {
+    background:
+      radial-gradient(
+        85% 120% at 0% 100%,
+        color-mix(in srgb, var(--sf-accent) 52%, transparent) 0%,
+        transparent 66%
+      ),
+      linear-gradient(135deg, var(--home-charcoal) 0%, var(--sf-inverse) 100%);
+    color: var(--sf-ink-inverse);
+  }
+
 
   .sf-home-hero-caption {
     position: absolute;
@@ -1169,9 +1244,9 @@
     inset-inline-start: 1rem;
     display: inline-flex;
     align-items: center;
-    border: 1px solid color-mix(in srgb, var(--home-ivory) 35%, transparent);
+    border: 1px solid color-mix(in srgb, var(--sf-ink-inverse) 35%, transparent);
     border-radius: var(--radius-sf-pill);
-    background-color: color-mix(in srgb, var(--home-charcoal) 78%, transparent);
+    background-color: color-mix(in srgb, var(--home-charcoal) 72%, transparent);
     padding: 0.4rem 0.85rem;
     color: var(--sf-ink-inverse);
     font-size: 0.6875rem;
