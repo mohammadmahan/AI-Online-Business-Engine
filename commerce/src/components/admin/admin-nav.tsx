@@ -24,13 +24,23 @@ const NAV = [
   { href: '/admin/assistant', label: 'دستیار هوش مصنوعی' },
 ] as const;
 
-function isActive(pathname: string, href: string): boolean {
+/**
+ * `سفارش‌ها` and its sub-pages (`/orders/[id]/slip`) light up together, and the
+ * product sub-pages (`/products/[id]/edit`, `/products/[id]/images`) belong to
+ * the `افزودن محصول` item, the panel's only product destination. Without that
+ * second rule a merchant editing a product sees no current section at all
+ * (D-198 Milestone 3, E-10). Exported so the mapping is unit tested.
+ */
+export function isActive(pathname: string, href: string): boolean {
   if (pathname === href) {
     return true;
   }
-  // Section links light up for their own sub-pages; «افزودن محصول» is an exact
-  // destination, so editing a product does not mark it as current.
-  return href !== '/admin' && href !== '/admin/products/new' && pathname.startsWith(`${href}/`);
+  if (href === '/admin/products/new') {
+    // Exact match is already handled above; this covers the edit and gallery
+    // pages, which are the same product surface.
+    return pathname.startsWith('/admin/products/');
+  }
+  return href !== '/admin' && pathname.startsWith(`${href}/`);
 }
 
 export function AdminNav() {

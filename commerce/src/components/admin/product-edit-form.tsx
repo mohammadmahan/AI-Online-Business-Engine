@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { ProductUpdatePayload } from '@/contracts/catalog';
 import {
@@ -9,6 +9,7 @@ import {
   normalizeMetaDescription,
   sanitizeCopyText,
 } from '@/lib/copy-text';
+import { firstInvalidFieldId, focusFieldById } from '@/lib/form-focus';
 import {
   PRODUCT_STATUSES,
   PRODUCT_STATUS_LABELS,
@@ -58,6 +59,25 @@ export interface ProductEditCategoryOption {
 
 type Issue = { field: string; message: string };
 
+/**
+ * D-198 Milestone 3 (E-07) — the server's field names → the ids this form
+ * renders. A refusal names a contract field, and only a table like this can turn
+ * it into the input that has to receive focus after the errors are committed.
+ */
+export const EDIT_FIELD_IDS: Readonly<Record<string, string>> = {
+  title: 'edit-title',
+  slug: 'edit-slug',
+  categoryId: 'edit-category',
+  status: 'edit-status',
+  basePrice: 'edit-base-price',
+  discountPrice: 'edit-discount-price',
+  fabricType: 'edit-fabric',
+  season: 'edit-season',
+  descriptionRaw: 'edit-raw',
+  metaDescription: 'edit-meta-description',
+  careInstructions: 'edit-care',
+};
+
 type Result =
   | { kind: 'idle' }
   | { kind: 'busy' }
@@ -99,6 +119,21 @@ export function ProductEditForm({
   const issues = result.kind === 'error' ? result.issues : [];
   const issueFor = (field: string): string | undefined =>
     issues.find((entry) => entry.field === field)?.message;
+
+  /**
+   * E-07 — set when a refusal arrives, consumed once the errors are in the DOM.
+   * Without it focus stayed on `<body>` and a keyboard user had to tab from the
+   * top of the form to reach the field the server named first.
+   */
+  const pendingFocus = useRef<string | null>(null);
+  useEffect(() => {
+    if (result.kind !== 'error') {
+      return;
+    }
+    const target = pendingFocus.current;
+    pendingFocus.current = null;
+    focusFieldById(target);
+  }, [result]);
 
   /** Any edit clears the previous refusal so a fixed field stops shouting. */
   function resetOnEdit() {
@@ -150,10 +185,14 @@ export function ProductEditForm({
       setResult({ kind: 'ok' });
       return;
     }
+    const nextIssues =
+      response.issues ?? (response.field ? [{ field: response.field, message: response.message }] : []);
+    // E-07 — focus the first refused field once React has committed its error.
+    pendingFocus.current = firstInvalidFieldId(nextIssues, EDIT_FIELD_IDS);
     setResult({
       kind: 'error',
       message: response.message,
-      issues: response.issues ?? (response.field ? [{ field: response.field, message: response.message }] : []),
+      issues: nextIssues,
     });
   }
 

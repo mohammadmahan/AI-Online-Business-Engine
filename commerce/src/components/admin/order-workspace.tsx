@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 import type { OrderListItem } from '@/server/repository';
 import { setTrackingCodeAction, transitionOrderAction } from '@/server/actions/orders';
 import { Modal } from '@/components/ui/dialog';
+import { useOpenerFocusReturn } from '@/components/ui/use-opener-focus';
 import { Badge, Card, CardHeader, Table, Td, Th, buttonClass, inputClass } from '@/components/ui/primitives';
 
 /**
@@ -71,6 +72,10 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
   const [trackingValue, setTrackingValue] = useState('');
   const [trackingError, setTrackingError] = useState<string | null>(null);
   const trackingInputRef = useRef<HTMLInputElement>(null);
+  // E-03 — both dialogs are opened from a row button rather than a Radix
+  // trigger, so each remembers its own opener and restores it on close.
+  const statusFocus = useOpenerFocusReturn();
+  const trackingFocus = useOpenerFocusReturn();
   // A status change is confirmed before it is written: every transition in this
   // lifecycle is one-way, and the roadmap requires a confirmation on every
   // irreversible action (roadmap §UI/UX → merchant-panel-specific).
@@ -293,6 +298,7 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
             : `${transitionConfirmation(pendingChange.status).title} — سفارش ${pendingChange.reference}`
         }
         description="تغییر وضعیت سفارش پس از تأیید ثبت می‌شود."
+        {...statusFocus}
       >
         {pendingChange === null ? null : (
           <>
@@ -341,6 +347,7 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
         }}
         title="ثبت کد رهگیری پستی"
         description="کد رهگیری ۸ تا ۲۴ نویسهٔ لاتین، رقم یا خط تیره است."
+        {...trackingFocus}
       >
         <label className="text-cp-label font-medium text-ink" htmlFor="tracking-code">
           کد رهگیری

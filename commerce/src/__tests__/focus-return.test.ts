@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { canRestoreFocus, focusStorefrontLandmark, resolveFocusReturn } from '../lib/focus-return';
+import {
+  canRestoreFocus,
+  focusOpenerOnClose,
+  focusStorefrontLandmark,
+  resolveFocusReturn,
+} from '../lib/focus-return';
 import type { FocusCandidate } from '../lib/focus-return';
 
 /**
@@ -150,5 +155,39 @@ describe('D-177 §Phase 2A final focus destination', () => {
     assert.equal(focusStorefrontLandmark(hidden.root), null);
     const absent = { querySelector: () => null } as unknown as ParentNode;
     assert.equal(focusStorefrontLandmark(absent), null);
+  });
+});
+
+/**
+ * D-198 Milestone 3 (E-03) — the admin dialogs' focus return.
+ *
+ * Radix only restores focus to a real `Dialog.Trigger`; the order workspace opens
+ * its dialogs from row buttons, so they hand the opener back themselves. These
+ * cases pin what the close handler may and may not claim.
+ */
+describe('D-198 E-03 admin dialog focus return', () => {
+  it('returns focus to a still-focusable opener and takes over from Radix', () => {
+    let prevented = 0;
+    let focused = 0;
+    const opener = candidate({ focus: () => void (focused += 1) });
+    const restored = focusOpenerOnClose({ preventDefault: () => void (prevented += 1) }, opener);
+    assert.equal(restored, true);
+    assert.equal(focused, 1);
+    assert.equal(prevented, 1, 'the default must be prevented or Radix drops focus on body');
+  });
+
+  it('leaves Radix alone when the opener is gone, hidden or disabled', () => {
+    for (const [why, opener] of [
+      ['absent', null],
+      ['disconnected', candidate({ isConnected: false })],
+      ['disabled', candidate({ hasAttribute: (name: string) => name === 'disabled' })],
+      ['hidden', candidate({ getClientRects: () => ({ length: 0 }) })],
+      ['not tabbable', candidate({ tabIndex: -1 })],
+    ] as const) {
+      let prevented = 0;
+      const restored = focusOpenerOnClose({ preventDefault: () => void (prevented += 1) }, opener);
+      assert.equal(restored, false, `${why}: nothing was restored`);
+      assert.equal(prevented, 0, `${why}: the default behaviour stays with Radix`);
+    }
   });
 });

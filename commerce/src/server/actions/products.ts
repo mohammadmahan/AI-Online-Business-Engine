@@ -43,6 +43,7 @@ export async function createProductAction(
       code: 'MEDIA_NOT_CONFIGURED',
       message: MEDIA_NOT_CONFIGURED_MESSAGE,
       field: 'images',
+      issues: [{ field: 'images', message: MEDIA_NOT_CONFIGURED_MESSAGE }],
     };
     return failure;
   }
@@ -55,6 +56,9 @@ export async function createProductAction(
         code: 'VALIDATION_ERROR' as const,
         message: created.message,
         field: created.issues[0]?.field,
+        // E-05 — the create form marks every refused field, not only the first,
+        // so the whole list travels. `field` stays for callers that read one.
+        issues: created.issues,
       };
     }
     return {

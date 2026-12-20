@@ -1,6 +1,7 @@
 'use client';
 
-import { useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 
 import { Banner, Card, CardHeader, buttonClass, inputClass } from '@/components/ui/primitives';
 import {
@@ -190,6 +191,92 @@ function PostRow({
 }
 
 /** Pure presentation surface (no hooks): renderable in tests without a DOM. */
+/**
+ * D-198 Milestone 3 (E-08) — the unsaved-edit confirmation.
+ *
+ * It is an inline, NON-modal `alertdialog` beside the apply button: the rest of
+ * the page stays reachable, so `aria-modal="false"` is stated rather than implied.
+ * Two things were missing before: nothing moved focus into the confirmation, and
+ * Escape did nothing, so a keyboard user could neither hear it announced nor
+ * dismiss it without finding the cancel button. Focus lands on «انصراف» — the
+ * answer that changes nothing — and returns to the apply button afterwards.
+ */
+function ApplyConfirm({
+  confirm,
+  returnFocusTo,
+}: {
+  confirm: ApplyToProductConfirm;
+  returnFocusTo: RefObject<HTMLButtonElement | null>;
+}) {
+  const nodeRef = useRef<HTMLDivElement>(null);
+  // The parent re-renders with a fresh `confirm` object; keep the LATEST cancel
+  // handler in a ref so the key listener installed at mount never goes stale.
+  const cancelHandler = useRef(confirm.onCancel);
+  useEffect(() => {
+    cancelHandler.current = confirm.onCancel;
+  });
+
+  useEffect(() => {
+    const node = nodeRef.current;
+    node?.querySelector<HTMLButtonElement>('[data-apply-confirm-cancel]')?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') {
+        return;
+      }
+      event.preventDefault();
+      cancelHandler.current();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    const opener = returnFocusTo.current;
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      if (opener !== null && opener.isConnected) {
+        opener.focus();
+      }
+    };
+  }, [returnFocusTo]);
+
+  return (
+    <div
+      ref={nodeRef}
+      role="alertdialog"
+      aria-modal="false"
+      aria-labelledby="apply-confirm-title"
+      aria-describedby="apply-confirm-body"
+      className="grid gap-2 rounded-cp border border-danger/40 bg-surface p-3"
+      data-apply-confirm
+    >
+      <p id="apply-confirm-title" className="text-cp-label font-semibold text-ink">
+        ویرایش ذخیره‌نشده جایگزین می‌شود
+      </p>
+      <p id="apply-confirm-body" className="text-cp-body text-ink">
+        این فیلدها در فرم تغییر کرده‌اند و هنوز ذخیره نشده‌اند:{' '}
+        <span data-apply-confirm-fields>{confirm.fieldNames}</span>. با اعمال، متن تولیدشده جای آن‌ها
+        را می‌گیرد.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className={buttonClass.primary}
+          data-apply-confirm-yes
+          onClick={confirm.onConfirm}
+        >
+          با این حال اعمال کن
+        </button>
+        <button
+          type="button"
+          className={buttonClass.neutral}
+          data-apply-confirm-cancel
+          onClick={confirm.onCancel}
+        >
+          انصراف
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function CopyPreviewView({
   productTitle,
   state,
@@ -202,6 +289,8 @@ export function CopyPreviewView({
 }: CopyPreviewViewProps) {
   const busy = state.kind === 'busy';
   const sections = state.kind === 'ready' ? sectionsFor(state.result) : [];
+  // E-08 — where focus goes when the confirmation is dismissed.
+  const applyButtonRef = useRef<HTMLButtonElement>(null);
 
   return (
     <Card>
@@ -356,6 +445,7 @@ export function CopyPreviewView({
             {applyToProduct !== undefined ? (
               <div className="grid gap-2 rounded-cp border border-edge bg-surface-muted p-3">
                 <button
+                  ref={applyButtonRef}
                   type="button"
                   className={buttonClass.primary}
                   data-apply-product
@@ -372,45 +462,10 @@ export function CopyPreviewView({
                   تصویرها تغییر نمی‌کنند.
                 </p>
                 {applyToProduct.confirm !== undefined ? (
-                  <div
-                    role="alertdialog"
-                    aria-labelledby="apply-confirm-title"
-                    aria-describedby="apply-confirm-body"
-                    className="grid gap-2 rounded-cp border border-danger/40 bg-surface p-3"
-                    data-apply-confirm
-                  >
-                    <p
-                      id="apply-confirm-title"
-                      className="text-cp-label font-semibold text-ink"
-                    >
-                      ویرایش ذخیره‌نشده جایگزین می‌شود
-                    </p>
-                    <p id="apply-confirm-body" className="text-cp-body text-ink">
-                      این فیلدها در فرم تغییر کرده‌اند و هنوز ذخیره نشده‌اند:{' '}
-                      <span data-apply-confirm-fields>
-                        {applyToProduct.confirm.fieldNames}
-                      </span>
-                      . با اعمال، متن تولیدشده جای آن‌ها را می‌گیرد.
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        className={buttonClass.primary}
-                        data-apply-confirm-yes
-                        onClick={applyToProduct.confirm.onConfirm}
-                      >
-                        با این حال اعمال کن
-                      </button>
-                      <button
-                        type="button"
-                        className={buttonClass.neutral}
-                        data-apply-confirm-cancel
-                        onClick={applyToProduct.confirm.onCancel}
-                      >
-                        انصراف
-                      </button>
-                    </div>
-                  </div>
+                  <ApplyConfirm
+                    confirm={applyToProduct.confirm}
+                    returnFocusTo={applyButtonRef}
+                  />
                 ) : null}
                 {applyToProduct.state.kind === 'done' ? (
                   <Banner tone="success" title="روی محصول اعمال شد">

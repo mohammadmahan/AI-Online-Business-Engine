@@ -1,8 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { ProductCreatePayload, ProductImagePayload, VariantPayload } from '@/contracts/catalog';
+import { fieldA11y } from '@/lib/field-a11y';
+import { firstInvalidFieldId, focusFieldById } from '@/lib/form-focus';
 import { formatCountFa } from '@/lib/format';
 import { createProductAction } from '@/server/actions/products';
 import { Banner, Card, CardHeader, Field, buttonClass, inputClass } from '@/components/ui/primitives';
@@ -25,6 +27,24 @@ export interface CategoryOption {
   id: string;
   name: string;
 }
+
+/**
+ * D-198 Milestone 3 (E-05) — the server's field names → the ids this form
+ * renders. `variants` and `images` have no single input: their refusals are
+ * announced in the card that owns them, which is why they are absent here.
+ */
+export const CREATE_FIELD_IDS: Readonly<Record<string, string>> = {
+  title: 'title',
+  slug: 'slug',
+  categoryId: 'category',
+  status: 'status',
+  basePrice: 'base-price',
+  discountPrice: 'discount-price',
+  fabricType: 'fabric',
+  season: 'season',
+  descriptionRaw: 'raw',
+  careInstructions: 'care',
+};
 
 export function ProductIngestionForm({
   categories,
@@ -56,8 +76,28 @@ export function ProductIngestionForm({
     | { kind: 'idle' }
     | { kind: 'busy' }
     | { kind: 'ok'; productId: string; variants: number }
-    | { kind: 'error'; message: string; field?: string }
+    | { kind: 'error'; message: string; field?: string; issues: Array<{ field: string; message: string }> }
   >({ kind: 'idle' });
+
+  const issues = result.kind === 'error' ? result.issues : [];
+  const issueFor = (field: string): string | undefined =>
+    issues.find((entry) => entry.field === field)?.message;
+  const a11yFor = (field: string) => fieldA11y(issueFor(field), `${field}-error`);
+
+  /**
+   * E-05 — set when a refusal arrives, consumed once the errors are in the DOM.
+   * Before this, focus stayed on `<body>` and the whole form's refusal was one
+   * summary line with a raw machine field name in it.
+   */
+  const pendingFocus = useRef<string | null>(null);
+  useEffect(() => {
+    if (result.kind !== 'error') {
+      return;
+    }
+    const target = pendingFocus.current;
+    pendingFocus.current = null;
+    focusFieldById(target);
+  }, [result]);
 
   function suggestSlug() {
     const candidate = title
@@ -68,10 +108,13 @@ export function ProductIngestionForm({
       .replace(/-+/g, '-')
       .replace(/^-|-$/g, '');
     if (candidate.length === 0) {
+      const message = 'برای عنوان فارسی، نشانی را دستی وارد کنید (حروف کوچک لاتین، عدد و خط تیره).';
+      pendingFocus.current = 'slug';
       setResult({
         kind: 'error',
-        message: 'برای عنوان فارسی، نشانی را دستی وارد کنید (حروف کوچک لاتین، عدد و خط تیره).',
+        message,
         field: 'slug',
+        issues: [{ field: 'slug', message }],
       });
       return;
     }
@@ -162,7 +205,12 @@ export function ProductIngestionForm({
     if (pending.length > 0 && !mediaUploadBlocked) {
       const uploaded = await uploadPendingImages();
       if (!uploaded.ok) {
-        setResult({ kind: 'error', message: uploaded.message, field: 'images' });
+        setResult({
+          kind: 'error',
+          message: uploaded.message,
+          field: 'images',
+          issues: [{ field: 'images', message: uploaded.message }],
+        });
         return;
       }
       finalImages = uploaded.images;
@@ -202,13 +250,29 @@ export function ProductIngestionForm({
       setMatrixSession((session) => session + 1);
       return;
     }
-    setResult({ kind: 'error', message: response.message, field: response.field });
+    const nextIssues =
+      response.issues ?? (response.field ? [{ field: response.field, message: response.message }] : []);
+    pendingFocus.current = firstInvalidFieldId(nextIssues, CREATE_FIELD_IDS);
+    setResult({ kind: 'error', message: response.message, field: response.field, issues: nextIssues });
   }
 
   const skuPrefix = (slug || 'SKU').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
   return (
-    <div className="flex flex-col gap-4">
+    /*
+      E-05 — a real <form>: Enter in any field submits, and every refused field is
+      marked where it is. The machine field name is kept in the summary only when
+      the refusal names something with no input of its own (`variants`, `images`,
+      `spinFrames`), which the owning card announces itself.
+    */
+    <form
+      className="flex flex-col gap-4"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
       {result.kind === 'ok' ? (
         <Banner tone="success" title="محصول ثبت شد">
           شناسهٔ محصول: <span className="cp-code">{result.productId}</span> —{' '}
@@ -219,7 +283,7 @@ export function ProductIngestionForm({
       {result.kind === 'error' ? (
         <Banner tone="danger" title="ثبت محصول انجام نشد">
           {result.message}
-          {result.field ? (
+          {result.field && CREATE_FIELD_IDS[result.field] === undefined ? (
             <span className="cp-code"> [{result.field}]</span>
           ) : null}
         </Banner>
@@ -231,22 +295,37 @@ export function ProductIngestionForm({
           description="فیلدهای ستاره‌دار الزامی‌اند. قیمت‌ها به تومان و عدد صحیح وارد می‌شوند."
         />
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label="عنوان محصول" htmlFor="title" required>
+          <Field
+            label="عنوان محصول"
+            htmlFor="title"
+            required
+            error={issueFor('title')}
+            errorId="title-error"
+          >
             <input
               id="title"
               className={inputClass}
               value={title}
+              {...a11yFor('title').inputProps}
               onChange={(event) => setTitle(event.target.value)}
               placeholder="مثال: مانتو کتی لنین بهاره"
             />
           </Field>
-          <Field label="نشانی محصول (slug)" htmlFor="slug" required hint="حروف کوچک لاتین، عدد و خط تیره">
+          <Field
+            label="نشانی محصول (slug)"
+            htmlFor="slug"
+            required
+            hint="حروف کوچک لاتین، عدد و خط تیره"
+            error={issueFor('slug')}
+            errorId="slug-error"
+          >
             <span className="flex gap-2">
               <input
                 id="slug"
                 className={inputClass}
                 dir="ltr"
                 value={slug}
+                {...a11yFor('slug').inputProps}
                 onChange={(event) => {
                   setSlug(event.target.value);
                   setSpinFrames([]);
@@ -258,11 +337,18 @@ export function ProductIngestionForm({
               </button>
             </span>
           </Field>
-          <Field label="دسته" htmlFor="category" required>
+          <Field
+            label="دسته"
+            htmlFor="category"
+            required
+            error={issueFor('categoryId')}
+            errorId="categoryId-error"
+          >
             <select
               id="category"
               className={inputClass}
               value={categoryId}
+              {...a11yFor('categoryId').inputProps}
               onChange={(event) => setCategoryId(event.target.value)}
             >
               {categories.length === 0 ? <option value="">دسته‌ای ثبت نشده است</option> : null}
@@ -273,72 +359,120 @@ export function ProductIngestionForm({
               ))}
             </select>
           </Field>
-          <Field label="وضعیت انتشار" htmlFor="status">
+          <Field
+            label="وضعیت انتشار"
+            htmlFor="status"
+            error={issueFor('status')}
+            errorId="status-error"
+          >
             <select
               id="status"
               className={inputClass}
               value={status}
+              {...a11yFor('status').inputProps}
               onChange={(event) => setStatus(event.target.value === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT')}
             >
               <option value="DRAFT">پیش‌نویس (DRAFT)</option>
               <option value="PUBLISHED">منتشرشده (PUBLISHED)</option>
             </select>
           </Field>
-          <Field label="قیمت پایه (تومان)" htmlFor="base-price" required>
+          <Field
+            label="قیمت پایه (تومان)"
+            htmlFor="base-price"
+            required
+            error={issueFor('basePrice')}
+            errorId="basePrice-error"
+          >
             <input
               id="base-price"
               type="number"
               min={0}
               className={inputClass}
               value={basePrice}
+              {...a11yFor('basePrice').inputProps}
               onChange={(event) => setBasePrice(event.target.value === '' ? '' : Number(event.target.value))}
             />
           </Field>
-          <Field label="قیمت تخفیف‌دار (تومان)" htmlFor="discount-price" hint="اختیاری">
+          <Field
+            label="قیمت تخفیف‌دار (تومان)"
+            htmlFor="discount-price"
+            hint="اختیاری"
+            error={issueFor('discountPrice')}
+            errorId="discountPrice-error"
+          >
             <input
               id="discount-price"
               type="number"
               min={0}
               className={inputClass}
               value={discountPrice}
+              {...a11yFor('discountPrice').inputProps}
               onChange={(event) =>
                 setDiscountPrice(event.target.value === '' ? '' : Number(event.target.value))
               }
             />
           </Field>
-          <Field label="نوع پارچه" htmlFor="fabric" required>
+          <Field
+            label="نوع پارچه"
+            htmlFor="fabric"
+            required
+            error={issueFor('fabricType')}
+            errorId="fabricType-error"
+          >
             <input
               id="fabric"
               className={inputClass}
               value={fabricType}
+              {...a11yFor('fabricType').inputProps}
               onChange={(event) => setFabricType(event.target.value)}
               placeholder="مثال: لنین، کرپ، مازراتی"
             />
           </Field>
-          <Field label="فصل" htmlFor="season" required>
+          <Field
+            label="فصل"
+            htmlFor="season"
+            required
+            error={issueFor('season')}
+            errorId="season-error"
+          >
             <input
               id="season"
               className={inputClass}
               value={season}
+              {...a11yFor('season').inputProps}
               onChange={(event) => setSeason(event.target.value)}
               placeholder="مثال: بهاره، تابستانه"
             />
           </Field>
-          <Field label="توضیح خام (ورودی موتور هوش مصنوعی)" htmlFor="raw" required>
+          <Field
+            label="توضیح خام (ورودی موتور هوش مصنوعی)"
+            htmlFor="raw"
+            required
+            error={issueFor('descriptionRaw')}
+            errorId="descriptionRaw-error"
+          >
             <textarea
               id="raw"
               rows={4}
               className={inputClass}
               value={descriptionRaw}
+              {...a11yFor('descriptionRaw').inputProps}
               onChange={(event) => setDescriptionRaw(event.target.value)}
               placeholder="توضیح خودتان را بنویسید یا متن یادداشت صوتی را اینجا بگذارید."
             />
           </Field>
-          <Field label="راهنمای نگهداری" htmlFor="care" hint="اختیاری">
+          <Field
+            label="راهنمای نگهداری"
+            htmlFor="care"
+            hint="اختیاری"
+            error={issueFor('careInstructions')}
+            errorId="careInstructions-error"
+          >
             <input
               id="care"
               className={inputClass}
               value={careInstructions}
+              {...a11yFor('careInstructions').inputProps}
               onChange={(event) => setCareInstructions(event.target.value)}
             />
           </Field>
@@ -356,6 +490,11 @@ export function ProductIngestionForm({
           rows={rows}
           onRowsChange={setRows}
         />
+        {issueFor('variants') ? (
+          <p id="variants-error" role="alert" className="text-cp-caption font-medium text-danger">
+            {issueFor('variants')}
+          </p>
+        ) : null}
       </Card>
 
       <Card>
@@ -367,6 +506,11 @@ export function ProductIngestionForm({
           pending={pending}
           pendingChange={setPending}
         />
+        {issueFor('images') ? (
+          <p id="images-error" role="alert" className="text-cp-caption font-medium text-danger">
+            {issueFor('images')}
+          </p>
+        ) : null}
       </Card>
 
       <Card>
@@ -381,21 +525,21 @@ export function ProductIngestionForm({
           uploadBlocked={mediaUploadBlocked}
           onFramesChange={setSpinFrames}
         />
+        {issueFor('spinFrames') ? (
+          <p id="spinFrames-error" role="alert" className="text-cp-caption font-medium text-danger">
+            {issueFor('spinFrames')}
+          </p>
+        ) : null}
       </Card>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          className={buttonClass.primary}
-          onClick={() => void submit()}
-          disabled={result.kind === 'busy'}
-        >
+        <button type="submit" className={buttonClass.primary} disabled={result.kind === 'busy'}>
           {result.kind === 'busy' ? 'در حال ثبت…' : 'ثبت محصول'}
         </button>
         <span className="text-cp-caption text-ink-muted">
           {formatCountFa(rows.length)} ترکیب آمادهٔ ثبت · {formatCountFa(images.length)} تصویر پیوست
         </span>
       </div>
-    </div>
+    </form>
   );
 }

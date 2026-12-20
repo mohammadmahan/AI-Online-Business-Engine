@@ -48,6 +48,27 @@ export function resolveFocusReturn<T extends FocusCandidate>(
 }
 
 /**
+ * D-198 Milestone 3 (E-03) — returning focus to the control that opened an
+ * ADMIN dialog.
+ *
+ * The admin dialogs are opened by a button inside a table row, not by a Radix
+ * `Dialog.Trigger`, so Radix has no trigger to restore and drops focus on
+ * `<body>` when the dialog closes. The dialog remembers its opener and asks this
+ * inside Radix's `onCloseAutoFocus`. `false` means the opener can no longer take
+ * focus, so the caller leaves Radix's own behaviour alone instead of pretending
+ * to have restored something.
+ */
+export function focusOpenerOnClose(
+  event: { preventDefault(): void },
+  opener: FocusCandidate | null | undefined,
+): boolean {
+  if (!opener || !canRestoreFocus(opener)) return false;
+  event.preventDefault();
+  opener.focus();
+  return true;
+}
+
+/**
  * The last resort: the storefront's main landmark or its heading.
  *
  * Used only when BOTH the opener and the header cart trigger are gone, so focus
