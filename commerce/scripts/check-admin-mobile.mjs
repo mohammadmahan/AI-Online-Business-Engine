@@ -25,8 +25,13 @@ const chromePath =
     ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
     : '/usr/bin/google-chrome');
 
-if (!username || !password) {
-  console.error('FAIL ADMIN_USERNAME and ADMIN_PASSWORD are required');
+// A development server also renders the dev-only quick-login button. That path
+// needs no credential, which is what makes this check runnable against a local
+// demo instance whose password hash the checker does not know.
+const useQuickLogin = process.argv.includes('--quick');
+
+if (!useQuickLogin && (!username || !password)) {
+  console.error('FAIL ADMIN_USERNAME and ADMIN_PASSWORD are required (or pass --quick)');
   process.exit(2);
 }
 
@@ -39,13 +44,19 @@ try {
   const page = await context.newPage();
 
   await page.goto(`${base}/admin/login`, { waitUntil: 'networkidle' });
-  const userField = page.getByLabel('نام کاربری');
-  await userField.click();
-  await userField.pressSequentially(username);
-  const passwordField = page.getByLabel('گذرواژه');
-  await passwordField.click();
-  await passwordField.pressSequentially(password);
-  await page.getByRole('button', { name: 'ورود' }).click();
+  if (useQuickLogin) {
+    await page.getByRole('button', { name: /ورود سریع/ }).click();
+  } else {
+    const userField = page.getByLabel('نام کاربری');
+    await userField.click();
+    await userField.pressSequentially(username);
+    const passwordField = page.getByLabel('گذرواژه');
+    await passwordField.click();
+    await passwordField.pressSequentially(password);
+    // `exact` because the quick-login button's accessible name also starts with
+    // «ورود»; without it the locator is ambiguous.
+    await page.getByRole('button', { name: 'ورود', exact: true }).click();
+  }
   await page.waitForFunction(() => location.pathname === '/admin', null, { timeout: 20_000 });
 
   for (const width of widths) {

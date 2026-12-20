@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { ORDER_STATUS_ROWS, buildAnalyticsOverview } from '@/lib/analytics-rules';
+import {
+  ORDER_STATUS_ROWS,
+  buildActivityWindow,
+  buildAnalyticsOverview,
+  computeTrend,
+} from '@/lib/analytics-rules';
 import type { InventoryRow, OrderListItem, TopSellingProduct } from '@/server/repository';
 
 /**
@@ -163,5 +168,135 @@ describe('D-198 A9 — low stock and top sellers', () => {
     const overview = buildAnalyticsOverview({ orders: [], inventory: [], topSellers: sellers });
     assert.equal(overview.topSellers.length, 5);
     assert.equal(overview.topSellers[0]?.quantity, 10);
+  });
+});
+
+/**
+ * D-198 Milestone 3 (redesign) — the activity window and its deltas.
+ *
+ * A trend badge is a claim, so these cases pin the three things that make it
+ * honest: whole-day buckets that never overlap, a previous window of the same
+ * length, and no percentage at all on a base too small to mean anything.
+ */
+function orderOn(createdAt: Date, overrides: Partial<OrderListItem> = {}): OrderListItem {
+  return {
+    id: `o-${createdAt.getTime()}-${Math.round(createdAt.getMilliseconds())}`,
+    customerName: 'مشتری آزمون',
+    customerPhone: '09120000000',
+    status: 'PAID',
+    paymentMethod: 'ONLINE',
+    totalAmount: 1_000_000,
+    discountAmount: 0,
+    shippingAmount: 0,
+    carrierId: null,
+    carrierName: null,
+    trackingCode: null,
+    itemCount: 1,
+    createdAt,
+    ...overrides,
+  };
+}
+
+describe('buildActivityWindow — trailing whole days', () => {
+  const now = new Date(2026, 11, 20, 15, 30);
+
+  it('buckets by local day, oldest first, ending today', () => {
+    const window = buildActivityWindow(
+      [
+        orderOn(new Date(2026, 11, 20, 9, 0)),
+        orderOn(new Date(2026, 11, 20, 11, 0)),
+        orderOn(new Date(2026, 11, 18, 8, 0)),
+      ],
+      { now, days: 7 },
+    );
+    assert.equal(window.days.length, 7);
+    assert.equal(window.current.orders, 3);
+    assert.equal(window.days[6]?.orders, 2, 'today holds both of today’s orders');
+    assert.equal(window.days[4]?.orders, 1);
+    assert.equal(window.peak?.orders, 2);
+  });
+
+  it('counts revenue only from revenue-bearing statuses', () => {
+    const window = buildActivityWindow(
+      [
+        orderOn(new Date(2026, 11, 20, 9, 0), { status: 'PAID', totalAmount: 2_000_000 }),
+        orderOn(new Date(2026, 11, 19, 9, 0), { status: 'CANCELLED', totalAmount: 9_000_000 }),
+        orderOn(new Date(2026, 11, 19, 10, 0), { status: 'REFUNDED', totalAmount: 9_000_000 }),
+      ],
+      { now, days: 7 },
+    );
+    assert.equal(window.current.orders, 3, 'every order counts in the volume');
+    assert.equal(window.current.revenue, 2_000_000, 'only the paid one is revenue');
+  });
+
+  it('compares against the same number of days immediately before', () => {
+    const window = buildActivityWindow(
+      [
+        orderOn(new Date(2026, 11, 20, 9, 0)),
+        // Previous window: 7 days before today, through yesterday-6.
+        orderOn(new Date(2026, 11, 13, 9, 0)),
+        orderOn(new Date(2026, 11, 12, 9, 0)),
+      ],
+      { now, days: 7 },
+    );
+    assert.equal(window.current.orders, 1);
+    assert.equal(window.previous.orders, 2);
+  });
+
+  it('ignores orders outside the window instead of clamping them in', () => {
+    const window = buildActivityWindow(
+      [
+        orderOn(new Date(2026, 10, 1, 9, 0)),
+        orderOn(new Date(2027, 0, 5, 9, 0)),
+        orderOn(new Date(2026, 11, 20, 9, 0)),
+      ],
+      { now, days: 7 },
+    );
+    assert.equal(window.current.orders, 1);
+    assert.equal(window.previous.orders, 0);
+  });
+
+  it('reports no peak on an empty window', () => {
+    const window = buildActivityWindow([], { now, days: 7 });
+    assert.equal(window.peak, null);
+    assert.equal(window.current.orders, 0);
+    assert.equal(window.current.revenue, 0);
+  });
+});
+
+describe('computeTrend — a delta that refuses to shout', () => {
+  it('gives no percentage when the base is too small, and keeps the value', () => {
+    const trend = computeTrend(9, 1);
+    assert.deepEqual(trend, { direction: 'insufficient', percent: null, previous: 1 });
+  });
+
+  it('computes a real percentage once the base clears the floor', () => {
+    assert.deepEqual(computeTrend(12, 10), { direction: 'up', percent: 20, previous: 10 });
+    assert.deepEqual(computeTrend(8, 10), { direction: 'down', percent: -20, previous: 10 });
+  });
+
+  it('calls an unchanged value flat rather than up', () => {
+    assert.deepEqual(computeTrend(10, 10), { direction: 'flat', percent: 0, previous: 10 });
+  });
+});
+
+describe('computeTrend — the base is not always the compared value', () => {
+  it('suppresses a revenue delta when last week held too few orders', () => {
+    // Money can be compared, but only on enough orders to mean something.
+    const trend = computeTrend(40_000_000, 1_000_000, 2);
+    assert.equal(trend.direction, 'insufficient');
+    assert.equal(trend.percent, null);
+    assert.equal(trend.previous, 1_000_000);
+  });
+
+  it('reports a revenue delta once the order base clears the floor', () => {
+    const trend = computeTrend(4_000_000, 2_000_000, 9);
+    assert.deepEqual(trend, { direction: 'up', percent: 100, previous: 2_000_000 });
+  });
+
+  it('refuses to divide by a zero previous value even on a large base', () => {
+    const trend = computeTrend(5_000_000, 0, 12);
+    assert.equal(trend.direction, 'insufficient');
+    assert.equal(trend.percent, null);
   });
 });

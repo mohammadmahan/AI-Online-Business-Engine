@@ -146,3 +146,161 @@ export const ORDER_STATUS_ROWS: Array<{ status: OrderStatus; label: string }> = 
   { status: 'REFUNDED', label: 'بازپرداخت‌شده' },
   { status: 'CANCELLED', label: 'لغوشده' },
 ];
+
+/**
+ * D-198 Milestone 3 (redesign) — the dashboard's honest time window.
+ *
+ * A trend badge is a claim about a comparison, so the comparison has to exist:
+ * the dashboard reads every order anyway, and this module turns those rows into
+ * a fixed trailing window of whole days. Three rules keep it honest:
+ *
+ *  - the window is measured in WHOLE days ending yesterday-plus-today, so
+ *    "today so far" is never compared with a full day (the skill's partial-period
+ *    trap) — `days` counts back from the start of today, inclusive;
+ *  - the previous window is the same number of days immediately before it, so
+ *    the two spans never overlap;
+ *  - a base under `MIN_TREND_BASE` produces NO delta at all. A ±100% badge from
+ *    one order is noise, and the tile says "was N" instead.
+ *
+ * Revenue follows the same rule as the cards: only revenue-bearing statuses count.
+ */
+export const ACTIVITY_WINDOW_DAYS = 7;
+
+/** Below this many orders in the previous window, a percentage is noise. */
+export const MIN_TREND_BASE = 5;
+
+export interface ActivityDay {
+  /** Midnight, local time, for this bucket. */
+  start: Date;
+  orders: number;
+  revenue: number;
+}
+
+export interface ActivityWindow {
+  /** One entry per day, oldest first, length = days. */
+  days: ActivityDay[];
+  /** Totals for the current window (the last `days` buckets). */
+  current: { orders: number; revenue: number };
+  /** The same totals for the `days` buckets before it. */
+  previous: { orders: number; revenue: number };
+  /** Busiest day in the current window, or `null` when every day is empty. */
+  peak: ActivityDay | null;
+}
+
+function startOfDay(value: Date): Date {
+  return new Date(value.getFullYear(), value.getMonth(), value.getDate());
+}
+
+/**
+ * Buckets the given orders into `days` trailing days, oldest first.
+ *
+ * `now` is injectable so a test can pin the window; the page passes the request
+ * time. Orders outside the window are ignored rather than clamped, so a stray
+ * future timestamp cannot invent activity in the last bucket.
+ */
+export function buildActivityWindow(
+  orders: readonly OrderListItem[],
+  options: { now?: Date; days?: number } = {},
+): ActivityWindow {
+  const days = Math.max(1, Math.trunc(options.days ?? ACTIVITY_WINDOW_DAYS));
+  const now = options.now ?? new Date();
+  const todayStart = startOfDay(now);
+  const windowStart = new Date(todayStart);
+  windowStart.setDate(windowStart.getDate() - (days - 1));
+
+  const buckets: ActivityDay[] = [];
+  for (let index = 0; index < days; index += 1) {
+    const start = new Date(windowStart);
+    start.setDate(start.getDate() + index);
+    buckets.push({ start, orders: 0, revenue: 0 });
+  }
+
+  let currentOrders = 0;
+  let currentRevenue = 0;
+
+  for (const order of orders) {
+    const created = order.createdAt;
+    if (!(created instanceof Date) || Number.isNaN(created.getTime())) {
+      continue;
+    }
+    const dayStart = startOfDay(created);
+    const offset = Math.round(
+      (dayStart.getTime() - windowStart.getTime()) / (24 * 60 * 60 * 1000),
+    );
+    if (offset < 0 || offset >= days) {
+      continue;
+    }
+    const bucket = buckets[offset]!;
+    bucket.orders += 1;
+    currentOrders += 1;
+    if (REVENUE_STATUSES.includes(order.status)) {
+      bucket.revenue += order.totalAmount;
+      currentRevenue += order.totalAmount;
+    }
+  }
+
+  // The previous window is outside the buckets above, so it takes its own pass.
+  let previousOrders = 0;
+  let previousRevenue = 0;
+  const previousStart = new Date(windowStart);
+  previousStart.setDate(previousStart.getDate() - days);
+  for (const order of orders) {
+    const created = order.createdAt;
+    if (!(created instanceof Date) || Number.isNaN(created.getTime())) {
+      continue;
+    }
+    const dayStart = startOfDay(created);
+    if (dayStart < previousStart || dayStart >= windowStart) {
+      continue;
+    }
+    previousOrders += 1;
+    if (REVENUE_STATUSES.includes(order.status)) {
+      previousRevenue += order.totalAmount;
+    }
+  }
+
+  const peak = buckets.reduce<ActivityDay | null>(
+    (best, day) => (day.orders === 0 ? best : best === null || day.orders > best.orders ? day : best),
+    null,
+  );
+
+  return {
+    days: buckets,
+    current: { orders: currentOrders, revenue: currentRevenue },
+    previous: { orders: previousOrders, revenue: previousRevenue },
+    peak,
+  };
+}
+
+export type TrendDirection = 'up' | 'down' | 'flat' | 'insufficient';
+
+export interface Trend {
+  direction: TrendDirection;
+  /** Percentage change, whole numbers; absent when the base is too small. */
+  percent: number | null;
+  /** The comparison value, always present so "was N" can be rendered. */
+  previous: number;
+}
+
+/**
+ * A delta that refuses to shout about a tiny base.
+ *
+ * `insufficient` means: show the previous value in grey words, never a
+ * percentage. `flat` is a real 0% on a large enough base.
+ */
+export function computeTrend(current: number, previous: number, base = previous): Trend {
+  // `base` is the count the comparison rests on, which is NOT always the value
+  // being compared: a 7-day revenue figure is only trustworthy when the previous
+  // week held enough ORDERS, even though the numbers differ are Toman.
+  if (!Number.isFinite(base) || base < MIN_TREND_BASE) {
+    return { direction: 'insufficient', percent: null, previous };
+  }
+  if (previous === 0) {
+    return { direction: 'insufficient', percent: null, previous };
+  }
+  if (current === previous) {
+    return { direction: 'flat', percent: 0, previous };
+  }
+  const percent = Math.round(((current - previous) / previous) * 100);
+  return { direction: percent > 0 ? 'up' : 'down', percent, previous };
+}
