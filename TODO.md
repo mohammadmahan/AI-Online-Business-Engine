@@ -6878,6 +6878,16 @@ credential, a live payment/SMS call, a production migration or a deploy
       transactional email and account/OTP checkout stay open as separate
       owner-approved steps.
 
+**Milestone 3 — Admin UX audit roadmap (owner-approved planning, 2026-12-20) — PLANNED**
+
+- [ ] Execute the browser UX audit of `/admin/**` using
+      [`docs/roadmap/ADMIN_UX_AUDIT_TRACK.md`](docs/roadmap/ADMIN_UX_AUDIT_TRACK.md).
+      Only the planning roadmap is recorded; no browser review has run. Use
+      loopback only, a synthetic admin identity and synthetic data, and the
+      disposable harness on `127.0.0.1:55431`. Never use the demo database on
+      port `55433` for write-capable checks. No code changes, installs, staging,
+      commits, or pushes are part of the audit.
+
 **Phase 1 deliverables — DONE, 2026-12-14**
 
 - [x] A1 — cash-on-delivery checkout. `quoteShipping` exposes one
