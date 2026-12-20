@@ -242,7 +242,7 @@ class TemplateParityTests(unittest.TestCase):
                              f"{channel}: template/schema mismatch")
             # D-067: the selected version is the highest shipped one; a
             # newer version is added, never an edit of a shipped one.
-            expected = "v1.1.0" if channel == "instagram_caption" \
+            expected = "v1.2.0" if channel == "instagram_caption" \
                 else "v1.0.0"
             self.assertEqual(t["version"], expected)
             self.assertIn("v1.0.0", self.registry.versions(

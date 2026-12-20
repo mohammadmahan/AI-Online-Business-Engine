@@ -154,10 +154,11 @@ class TemplateV110Tests(unittest.TestCase):
     def setUp(self):
         self.registry = TemplateRegistry(str(TEMPLATES))
 
-    def test_v110_is_shipped_and_selected(self):
+    def test_latest_template_is_selected(self):
         t = self.registry.get(TEMPLATE_ID)
-        self.assertEqual(t["version"], "v1.1.0")
+        self.assertEqual(t["version"], "v1.2.0")
         self.assertIn("v1.0.0", self.registry.versions(TEMPLATE_ID))
+        self.assertIn("v1.1.0", self.registry.versions(TEMPLATE_ID))
 
     def test_v110_binds_the_registered_contract(self):
         t = self.registry.get(TEMPLATE_ID)
@@ -168,7 +169,13 @@ class TemplateV110Tests(unittest.TestCase):
 
     def test_v110_prompt_carries_the_hard_rules(self):
         text = self.registry.get(TEMPLATE_ID)["prompt_text"]
-        for snippet in ("لاتین", "HTML", "سفارش پیام دهید", "media_ref",
+        for snippet in ("لاتین", "تایلندی", "ویتنامی", "HTML",
+                        "سفارش پیام دهید", "media_ref", "خروجی نمونه",
+                        "هیچ علامت # یا فهرست هشتگ در متن caption_fa",
+                        "فقط از ویژگی‌های داده‌شده در ورودی",
+                        "بدون استثنا باید با یک خط پایانیِ دعوت به خرید",
+                        "کد تخفیف", "ارسال رایگان", "قیمت",
+                        "سبک ظاهری، طرح یا مزیت",
                         "کد لحن: {tone}", "{tone_guidance}", "{context}"):
             self.assertIn(snippet, text)
 
@@ -176,6 +183,76 @@ class TemplateV110Tests(unittest.TestCase):
         old = self.registry.get(TEMPLATE_ID, "v1.0.0")
         self.assertEqual(old["version"], "v1.0.0")
         self.assertNotIn("media_ref را خالی بگذار", old["prompt_text"])
+
+
+class SanitizerTests(unittest.TestCase):
+    def test_caption_sanitizer_strips_thai_vietnamese_and_latin(self):
+        cleaned = fc.sanitize_persian_caption(
+            "پالتو زمستانی فوتر บ ไทย và thoải Perfect\n\n"
+            "برش آزاد و مناسب استفاده روزانه.\n\n"
+            "برای سفارش پیام دهید.")
+        self.assertEqual(
+            cleaned,
+            "پالتو زمستانی فوتر\n\n"
+            "برش آزاد و مناسب استفاده روزانه.\n\n"
+            "برای سفارش پیام دهید.")
+        self.assertIsNone(fc._LEAK_SCRIPT_RE.search(cleaned))
+
+    def test_hashtag_sanitizer_joins_words_and_keeps_persian(self):
+        self.assertEqual(
+            fc.sanitize_hashtags([
+                "#شومیز تابستانی", "  پالتو_زمستانی ", "#Shirt",
+                "บ", "شومیز_تابستانی", "", "پاییز__زمستان",
+            ]),
+            ["#شومیز_تابستانی", "پالتو_زمستانی", "پاییز_زمستان"])
+
+    def test_payload_sanitizer_cleans_alt_text_too(self):
+        payload = {
+            "caption_fa": "شال گرم زمستانه. برای سفارش پیام دهید.",
+            "hashtags": ["#شال گرم"],
+            "alt_text": "شال گرم บ ไทย thoải",
+            "media_ref": "",
+        }
+        cleaned = fc.sanitize_instagram_caption_payload(payload)
+        self.assertEqual(cleaned["hashtags"], ["#شال_گرم"])
+        self.assertEqual(cleaned["alt_text"], "شال گرم")
+        self.assertEqual(cleaned["media_ref"], "")
+
+    def test_sanitizer_drops_dangling_prepositions(self):
+        self.assertEqual(
+            fc.sanitize_persian_caption(
+                "بهترین انتخابی برایyou است. برای you هم مناسب است."),
+            "بهترین انتخابی است. هم مناسب است.")
+
+    def test_payload_sanitizer_appends_cta_when_missing(self):
+        payload = {
+            "caption_fa": "شال گرم زمستانه",
+            "hashtags": ["شال_گرم"],
+            "alt_text": "شال گرم زمستانه",
+            "media_ref": "",
+        }
+        cleaned = fc.sanitize_instagram_caption_payload(payload)
+        self.assertTrue(cleaned["caption_fa"].endswith(fc.DEFAULT_PERSIAN_CTA))
+        self.assertIn("ثبت سفارش", cleaned["caption_fa"])
+
+    def test_payload_sanitizer_keeps_existing_cta(self):
+        payload = {"caption_fa": "شال گرم زمستانه. برای سفارش پیام دهید.",
+                   "hashtags": [], "alt_text": "شال گرم", "media_ref": ""}
+        cleaned = fc.sanitize_instagram_caption_payload(payload)
+        self.assertEqual(cleaned["caption_fa"], payload["caption_fa"])
+
+    def test_alt_text_foreign_leakage_no_longer_fails_task(self):
+        payload = _payload(
+            caption_fa="پیراهن ابریشمی برای بهار. برای سفارش پیام دهید.",
+            alt_text="پیراهن บ ابریشمی برای بهار",
+        )
+        provider = MockAiProvider(responses={
+            "caption_proposal.v1": json.dumps(payload, ensure_ascii=False)})
+        task = fc.FashionInstagramCaptionTask(ModelRouter({"mock": provider}))
+        rep = task.run(_entity(), mode="dry-run")
+        self.assertTrue(rep.ok, rep.divergences)
+        self.assertEqual(rep.proposal.payload["alt_text"],
+                         "پیراهن ابریشمی برای بهار")
 
 
 class EndToEndTests(unittest.TestCase):
@@ -188,23 +265,31 @@ class EndToEndTests(unittest.TestCase):
         rep = self._task(_payload()).run(_entity(), mode="dry-run")
         self.assertTrue(rep.ok, rep.divergences)
 
-    def test_latin_caption_is_class_b(self):
+    def test_latin_caption_is_sanitized_before_guards(self):
         rep = self._task(_payload(
             caption_fa="پیراهن ابریشمی Perfect برای بهار. "
                        "برای سفارش پیام دهید.")).run(_entity(), mode="dry-run")
-        self.assertFalse(rep.ok)
-        self.assertEqual(rep.failure_class, "B")
-        self.assertTrue(any("Latin" in d for d in rep.divergences),
-                        rep.divergences)
+        self.assertTrue(rep.ok, rep.divergences)
+        self.assertNotIn("Perfect", rep.proposal.payload["caption_fa"])
 
-    def test_missing_cta_is_class_b(self):
+    def test_foreign_script_leakage_is_sanitized(self):
+        rep = self._task(_payload(
+            caption_fa="شومیز لینن خنک برای تابستان و thoảiتی. "
+                       "برای سفارش پیام دهید.",
+            hashtags=["#شومیز_ تابستانی", "#บ_shirt", "لینن"],
+        )).run(_entity(), mode="dry-run")
+        self.assertTrue(rep.ok, rep.divergences)
+        payload = rep.proposal.payload
+        self.assertNotIn("thoải", payload["caption_fa"])
+        self.assertEqual(payload["hashtags"], ["#شومیز_تابستانی", "لینن"])
+
+    def test_missing_cta_is_appended_before_guards(self):
         rep = self._task(_payload(
             caption_fa="پیراهن ابریشمی گل‌دار برای بهار.")).run(
                 _entity(), mode="dry-run")
-        self.assertFalse(rep.ok)
-        self.assertEqual(rep.failure_class, "B")
-        self.assertTrue(any("call to action" in d for d in rep.divergences),
-                        rep.divergences)
+        self.assertTrue(rep.ok, rep.divergences)
+        self.assertTrue(
+            rep.proposal.payload["caption_fa"].endswith(fc.DEFAULT_PERSIAN_CTA))
 
     def test_other_channels_are_not_affected(self):
         # The hygiene guard is Instagram-only: the Telegram task keeps its

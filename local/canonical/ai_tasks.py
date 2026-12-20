@@ -219,10 +219,13 @@ class AiTask:
     def __init__(self, router: ModelRouter):
         self.router = router
 
-    # -- to be provided by subclasses ------------------------------------------
-
+        # -- to be provided by subclasses ------------------------------------------
     def _build_request(self, entity: TaskEntity) -> AiRequest:
         raise NotImplementedError
+
+    def _post_process_proposal(self, proposal: AiProposal) -> AiProposal:
+        """Optional deterministic cleanup applied before divergence guards."""
+        return proposal
 
     def _check_divergence(self, proposal: AiProposal,
                           entity: TaskEntity) -> List[str]:
@@ -265,6 +268,10 @@ class AiTask:
             return _fail(exc, "B")
         except AiProviderError as exc:     # A / B / C / D / E mapping
             return _fail(exc, getattr(exc, "failure_class", "E"))
+        try:
+            proposal = self._post_process_proposal(proposal)
+        except Exception as exc:  # defensive: sanitizer must never crash
+            return _fail(exc, "E")
 
         rep.proposal = proposal
         rep.warnings = list(proposal.warnings)

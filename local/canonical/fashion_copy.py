@@ -54,7 +54,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Dict, List, Optional
 
 from canonical.ai_runtime import AiRequest, ModelRouter
@@ -300,6 +300,90 @@ def check_invented_facts(payload: Dict, entity: TaskEntity,
     return div
 
 
+# --- deterministic Persian caption sanitizer ------------------------------
+
+# Foreign-script leakage ranges: Latin (incl. Vietnamese), Greek, Cyrillic,
+# Armenian, Hebrew, Devanagari, Thai, CJK, Hangul.
+_LEAK_SCRIPT_RE = re.compile(
+    r"[A-Za-z\u00C0-\u024F\u1E00-\u1EFF\u0370-\u03FF\u0400-\u04FF"
+    r"\u0530-\u058F\u0590-\u05FF\u0900-\u097F\u0E00-\u0E7F"
+    r"\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]+")
+_PERSIAN_TAG_RE = re.compile(r"[^\u0621-\u064A\u066E-\u06D3\u06F0-\u06F9_]")
+
+
+_PERSIAN_DANGLING_PREPS = (
+    "برای", "از", "به", "با", "در", "و", "یا", "که", "تا", "چون", "بر",
+)
+
+
+def sanitize_persian_caption(text: str) -> str:
+    """Remove foreign-script leakage and normalise whitespace/punctuation.
+
+    Deterministic and Persian-only: foreign script runs are removed. When a
+    removed token leaves a dangling preposition/conjunction (e.g. "برای you"
+    or "برایyou"), that connector is removed too so the sentence stays whole.
+    Line breaks are preserved so the 3-part caption structure survives.
+    """
+    marker = "\x00"
+    clean = _LEAK_SCRIPT_RE.sub(marker, str(text or ""))
+    prep = "(?:" + "|".join(_PERSIAN_DANGLING_PREPS) + ")"
+    # Drop a Persian connector directly before a removed foreign token
+    # (with or without a space), e.g. "برای\x00 است" or "و \x00تی".
+    clean = re.sub(rf"(?<!\w){prep}\s*{marker}", "", clean)
+    # Drop a connector directly after a removed token only when it is a
+    # standalone word before punctuation/space, e.g. "\x00 برای است".
+    clean = re.sub(rf"{marker}\s*{prep}(?=\s|[.!?؟،؛\n]|$)", "", clean)
+    clean = clean.replace(marker, "")
+    clean = clean.replace("\u200b", "").replace("\ufeff", "")
+    clean = re.sub(r"[ \t]+", " ", clean)
+    clean = re.sub(r" *\n *", "\n", clean)
+    clean = re.sub(r"\n{3,}", "\n\n", clean)
+    clean = re.sub(r" +([،؛,.!?؟:;])", r"\1", clean)
+    return clean.strip()
+
+
+def sanitize_hashtags(hashtags: List[str]) -> List[str]:
+    """Normalise hashtags: strip #, join words with _, keep Persian only."""
+    result: List[str] = []
+    seen = set()
+    for raw in hashtags or []:
+        if not isinstance(raw, str):
+            continue
+        raw = raw.strip()
+        prefix = "#" if raw.startswith("#") else ""
+        tag = re.sub(r"\s+", "_", raw.lstrip("#").strip())
+        tag = _PERSIAN_TAG_RE.sub("", tag)
+        tag = re.sub(r"_+", "_", tag).strip("_")
+        if tag and tag not in seen:
+            seen.add(tag)
+            result.append(prefix + tag)
+    return result[:30]
+
+
+DEFAULT_PERSIAN_CTA = "\n\nجهت ثبت سفارش به دایرکت پیام دهید."
+
+
+def _has_purchase_cta(text: str) -> bool:
+    return any(marker in text for marker in _CTA_MARKERS)
+
+
+def sanitize_instagram_caption_payload(payload: Dict) -> Dict:
+    """Return a cleaned copy of a caption_proposal.v1 payload."""
+    if not isinstance(payload, dict):
+        return payload
+    clean = dict(payload)
+    if isinstance(clean.get("caption_fa"), str):
+        caption = sanitize_persian_caption(clean["caption_fa"])
+        if caption and not _has_purchase_cta(caption):
+            caption += DEFAULT_PERSIAN_CTA
+        clean["caption_fa"] = caption
+    if isinstance(clean.get("alt_text"), str):
+        clean["alt_text"] = sanitize_persian_caption(clean["alt_text"])
+    if isinstance(clean.get("hashtags"), list):
+        clean["hashtags"] = sanitize_hashtags(clean["hashtags"])
+    return clean
+
+
 # --- Instagram caption hygiene (companion to fashion_instagram_caption@v1.1.0)
 #
 # D-067: the language / markup / CTA / media_ref rules are PROMPTED by the
@@ -507,6 +591,16 @@ class FashionInstagramCaptionTask(_FashionChannelTask, CaptionTask):
                                      template_engine=template_engine)
         self.product_attrs = dict(product_attrs or {})
 
+    def _post_process_proposal(self, proposal):
+        if proposal is None or not isinstance(proposal.payload, dict):
+            return proposal
+        clean = sanitize_instagram_caption_payload(proposal.payload)
+        if len(str(clean.get("caption_fa") or "")) < 5:
+            return proposal
+        if clean == proposal.payload:
+            return proposal
+        return replace(proposal, payload=clean)
+
     def _check_divergence(self, proposal, entity: TaskEntity) -> List[str]:
         # v1.1.0: the shared guards PLUS the caption hygiene rules.
         div = super()._check_divergence(proposal, entity)
@@ -673,5 +767,9 @@ __all__ = [
     "check_caption_hygiene",
     "check_invented_facts",
     "default_template_engine",
+    "DEFAULT_PERSIAN_CTA",
+    "sanitize_hashtags",
+    "sanitize_instagram_caption_payload",
+    "sanitize_persian_caption",
     "telegram_render",
 ]
