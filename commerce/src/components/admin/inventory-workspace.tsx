@@ -125,10 +125,10 @@ export function InventoryWorkspace({
               type="button"
               aria-pressed={filter === chip.key}
               className={cn(
-                'cp-target flex min-h-16 flex-col items-start justify-between gap-1 rounded-cp border px-3 py-2.5 text-start transition-colors duration-150',
+                'cp-target flex min-h-16 flex-col items-start justify-between gap-1 rounded-lg border px-3 py-2.5 text-start shadow-xs transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.98] focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20',
                 filter === chip.key
                   ? 'border-primary bg-primary text-on-primary shadow-sm'
-                  : 'border-edge bg-surface text-ink hover:border-edge-strong hover:bg-canvas',
+                  : 'border-edge-strong bg-surface text-ink hover:border-ink/50 hover:bg-surface-muted hover:shadow-sm',
               )}
               onClick={() => setFilter(chip.key)}
             >
@@ -153,8 +153,8 @@ export function InventoryWorkspace({
           ))}
         </div>
 
-        <div className="flex flex-wrap items-end justify-between gap-2 rounded-cp border border-edge bg-canvas p-3">
-          <label className="grid min-w-56 flex-1 gap-1 text-cp-caption font-medium text-ink">
+        <div className="flex flex-wrap items-end justify-between gap-2 rounded-lg border border-edge bg-canvas p-3 shadow-xs">
+          <label className="grid min-w-56 flex-1 gap-1.5 text-cp-caption font-medium text-ink">
             جست‌وجو در صفحه
             <span className="relative block">
               <Search
@@ -165,7 +165,7 @@ export function InventoryWorkspace({
               />
               <input
                 type="search"
-                className={cn(inputClass, 'ps-9')}
+                className={cn(inputClass, 'ps-10 pe-3')}
                 placeholder="محصول، کد کالا، سایز یا رنگ"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}

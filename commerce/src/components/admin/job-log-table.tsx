@@ -38,7 +38,7 @@ const JOB_STATUS_BADGE_TONES: Record<
 function DiagnosticDetails({ stack, error }: { stack: StackView; error: string | null }) {
   return (
     <details className="mt-1" data-job-stack>
-      <summary className="cp-target w-fit cursor-pointer rounded-cp border border-edge bg-surface px-2 py-1 text-cp-caption text-ink-muted transition-colors hover:text-ink">
+      <summary className="cp-target w-fit cursor-pointer rounded-md border border-edge-strong bg-surface px-2.5 py-1 text-cp-caption font-medium text-ink-muted shadow-xs transition-colors duration-150 hover:border-ink/50 hover:bg-surface-muted hover:text-ink focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20">
         جزئیات خطا
       </summary>
       {error !== null ? (

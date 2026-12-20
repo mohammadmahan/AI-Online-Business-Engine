@@ -160,15 +160,30 @@ export function Field({
   required?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={htmlFor} className="text-cp-label font-medium text-ink">
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label
+        htmlFor={htmlFor}
+        className="flex items-center gap-1.5 text-cp-label font-semibold leading-5 text-ink"
+      >
         {label}
-        {required ? <span aria-hidden="true"> *</span> : null}
+        {required ? (
+          <span aria-hidden="true" className="text-cp-caption font-bold leading-none text-danger">
+            *
+          </span>
+        ) : null}
       </label>
       {children}
-      {hint ? <p className="text-cp-caption text-ink-muted">{hint}</p> : null}
+      {hint ? <p className="text-cp-caption leading-5 text-ink-muted">{hint}</p> : null}
       {error ? (
-        <p id={errorId} className="text-cp-caption font-medium text-danger" role="alert">
+        <p
+          id={errorId}
+          className="flex items-start gap-1.5 rounded-md border border-danger/25 bg-danger/5 px-2.5 py-1.5 text-cp-caption font-medium leading-5 text-danger"
+          role="alert"
+        >
+          <span
+            aria-hidden="true"
+            className="mt-1.5 block size-1.5 shrink-0 rounded-full bg-danger"
+          />
           {error}
         </p>
       ) : null}
@@ -176,16 +191,33 @@ export function Field({
   );
 }
 
-export const inputClass =
-  'cp-target w-full rounded-cp border border-edge-strong bg-surface px-3 py-2 text-cp-body text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-ink-muted hover:border-ink/50 focus:border-primary';
+/**
+ * Shared form-control skin: subtle inset tint, soft shadow, rounded corners,
+ * a clear hover/focus/invalid progression, and logical padding for RTL.
+ */
+const inputBase =
+  'cp-target min-w-0 rounded-lg border border-edge-strong bg-canvas px-3 py-2 text-start text-cp-body leading-6 text-ink shadow-xs caret-primary transition-[background-color,border-color,color,box-shadow] duration-150 ease-out placeholder:font-normal placeholder:text-ink-muted placeholder:opacity-100 hover:border-ink/60 hover:bg-surface focus:bg-surface focus-visible:border-primary focus-visible:shadow-sm focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:border-edge disabled:bg-surface-muted disabled:text-ink-muted disabled:opacity-70 disabled:shadow-none aria-[invalid=true]:border-danger aria-[invalid=true]:bg-danger/5 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-danger/15 aria-[invalid=true]:focus-visible:border-danger aria-[invalid=true]:focus-visible:ring-danger/20';
+
+export const inputClass = `${inputBase} w-full`;
+export const compactInputClass = inputBase;
+
+const buttonBase =
+  'cp-target inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 py-2 text-center text-cp-label font-semibold leading-5 shadow-xs transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 ease-out active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none disabled:active:scale-100 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 [&_svg]:shrink-0';
+
+const secondaryButton =
+  `${buttonBase} border-edge-strong bg-surface text-ink hover:border-ink/50 hover:bg-surface-muted hover:shadow-sm active:bg-surface-muted`;
+
+const destructiveButton =
+  `${buttonBase} border-danger bg-danger text-on-danger shadow-sm hover:bg-danger/90 hover:shadow-md active:bg-danger/95 focus-visible:border-danger focus-visible:ring-danger/20`;
 
 export const buttonClass = {
-  primary:
-    'cp-target inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-cp border border-primary bg-primary px-4 py-2 text-cp-label font-medium text-on-primary shadow-sm transition-[background-color,box-shadow,opacity] duration-150 hover:opacity-90 hover:shadow disabled:opacity-60',
-  neutral:
-    'cp-target inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-cp border border-edge-strong bg-surface px-3 py-2 text-cp-label font-medium text-ink transition-[background-color,border-color] duration-150 hover:border-ink hover:bg-surface-muted disabled:opacity-60',
-  danger:
-    'cp-target inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-cp border border-danger bg-danger px-3 py-2 text-cp-label font-medium text-on-danger shadow-sm transition-opacity duration-150 hover:opacity-90 disabled:opacity-60',
+  primary: `${buttonBase} border-primary bg-primary text-on-primary shadow-sm hover:bg-primary/90 hover:shadow-md active:bg-primary/95`,
+  secondary: secondaryButton,
+  neutral: secondaryButton,
+  ghost: `${buttonBase} border-transparent bg-transparent text-ink shadow-none hover:bg-surface-muted hover:shadow-none active:bg-surface-muted`,
+  ghostDanger: `${buttonBase} border-transparent bg-transparent text-danger shadow-none hover:bg-danger/10 hover:shadow-none active:bg-danger/15 focus-visible:border-danger focus-visible:ring-danger/20`,
+  destructive: destructiveButton,
+  danger: destructiveButton,
 } as const;
 
 export function Table({

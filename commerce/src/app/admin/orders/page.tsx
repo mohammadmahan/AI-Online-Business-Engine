@@ -10,7 +10,6 @@ import { ORDER_STATUS_ROWS } from '@/lib/analytics-rules';
 import { formatCountFa } from '@/lib/format';
 import { ORDER_STATUS_LABELS } from '@/lib/order-rules';
 import { parsePageRequest, type RawPageParams } from '@/lib/pagination';
-import { cn } from '@/lib/utils';
 import { getRepository } from '@/server/db-context';
 import { listOrdersPage } from '@/server/services/orders';
 
@@ -104,10 +103,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
           <Link
             href={statusHref(undefined, pageSizeParam)}
             aria-current={status === undefined ? 'page' : undefined}
-            className={cn(
-              buttonClass.neutral,
-              status === undefined && 'border-primary bg-primary text-on-primary hover:bg-primary',
-            )}
+            className={status === undefined ? buttonClass.primary : buttonClass.neutral}
           >
             همه
           </Link>
@@ -116,10 +112,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
               key={row.status}
               href={statusHref(row.status, pageSizeParam)}
               aria-current={status === row.status ? 'page' : undefined}
-              className={cn(
-                buttonClass.neutral,
-                status === row.status && 'border-primary bg-primary text-on-primary hover:bg-primary',
-              )}
+              className={status === row.status ? buttonClass.primary : buttonClass.neutral}
             >
               {row.label}
               <span className="cp-code hidden text-cp-caption opacity-80 sm:inline">

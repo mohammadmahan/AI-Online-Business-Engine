@@ -20,6 +20,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { PANEL_SECTIONS, isActive, type ShellNavItem } from '@/components/admin/admin-nav';
+import { buttonClass } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
 
 /**
@@ -178,7 +179,7 @@ export function AdminShell({
             <button
               ref={toggleRef}
               type="button"
-              className="cp-target inline-flex items-center justify-center rounded-cp border border-edge text-ink transition-colors duration-150 hover:bg-canvas lg:hidden"
+              className={cn(buttonClass.ghost, 'lg:hidden')}
               aria-expanded={drawerOpen}
               aria-controls={drawerId}
               onClick={() => setOpenedOn(drawerOpen ? null : pathname)}
@@ -246,7 +247,7 @@ export function AdminShell({
               <form action={logout}>
                 <button
                   type="submit"
-                  className="cp-target inline-flex items-center gap-1 rounded-cp border border-edge px-2.5 text-cp-caption font-medium text-ink-muted transition-colors duration-150 hover:border-danger/40 hover:bg-danger/10 hover:text-danger"
+                  className={buttonClass.ghostDanger}
                 >
                   <LogOut aria-hidden="true" size={15} strokeWidth={1.6} />
                   <span>خروج</span>
@@ -292,7 +293,7 @@ export function AdminShell({
                 <p className="text-cp-caption font-medium text-ink-muted">منوی پنل</p>
                 <button
                   type="button"
-                  className="cp-target inline-flex items-center justify-center rounded-cp border border-edge text-ink"
+                  className={buttonClass.ghost}
                   onClick={() => {
                     closeDrawer();
                     toggleRef.current?.focus();

@@ -20,6 +20,8 @@ import {
   type SocialPublishJobStatus,
 } from '@/lib/social-schedule';
 import { normalizeDigits } from '@/lib/validation';
+import { cn } from '@/lib/utils';
+import { compactInputClass } from '@/components/ui/primitives';
 
 export const IRAN_OFFSET_MINUTES = 3 * 60 + 30;
 export const MAX_PREVIEW_OCCURRENCES = 5;
@@ -297,10 +299,13 @@ export function SocialScheduleFields({
     <div className="grid gap-3" data-schedule-fields>
       <div className="flex flex-wrap items-center gap-3">
         {(Object.keys(SCHEDULE_MODE_LABELS) as ScheduleMode[]).map((mode) => (
-          <label key={mode} className="flex min-h-11 cursor-pointer items-center gap-2 text-cp-caption text-ink">
+          <label
+            key={mode}
+            className="flex min-h-11 cursor-pointer items-center gap-2 text-cp-caption font-medium text-ink"
+          >
             <input
               type="radio"
-              className="size-4 accent-ink"
+              className="size-4 shrink-0 cursor-pointer accent-primary"
               name="schedule-mode"
               checked={values.mode === mode}
               onChange={() => onChange({ mode })}
@@ -314,10 +319,10 @@ export function SocialScheduleFields({
       {values.mode === 'scheduled' ? (
         <>
           <div className="flex flex-wrap items-end gap-2">
-            <label className="grid gap-1 text-cp-caption text-ink">
+            <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
               کانال
               <select
-                className="cp-target cp-code rounded-cp border border-edge-strong bg-surface p-2"
+                className={cn(compactInputClass, 'cp-code')}
                 value={values.channel}
                 onChange={(event) =>
                   onChange({ channel: event.target.value as ScheduleChannel })
@@ -331,21 +336,21 @@ export function SocialScheduleFields({
                 ))}
               </select>
             </label>
-            <label className="grid gap-1 text-cp-caption text-ink">
+            <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
               تاریخ (به وقت تهران)
               <input
                 type="date"
-                className="cp-target cp-code rounded-cp border border-edge-strong bg-surface p-2"
+                className={cn(compactInputClass, 'cp-code')}
                 value={values.date}
                 onChange={(event) => onChange({ date: event.target.value })}
                 data-schedule-date
               />
             </label>
-            <label className="grid gap-1 text-cp-caption text-ink">
+            <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
               ساعت
               <input
                 type="time"
-                className="cp-target cp-code rounded-cp border border-edge-strong bg-surface p-2"
+                className={cn(compactInputClass, 'cp-code')}
                 value={values.time}
                 onChange={(event) => onChange({ time: event.target.value })}
                 data-schedule-time
@@ -354,34 +359,34 @@ export function SocialScheduleFields({
           </div>
 
           <div className="flex flex-wrap items-end gap-2">
-            <label className="grid gap-1 text-cp-caption text-ink">
+            <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
               تعداد تکرار (۱ تا {MAX_REPEAT_COUNT})
               <input
                 type="number"
                 min={1}
                 max={MAX_REPEAT_COUNT}
-                className="cp-target cp-code w-24 rounded-cp border border-edge-strong bg-surface p-2"
+                className={cn(compactInputClass, 'cp-code w-24')}
                 value={values.repeatValue}
                 onChange={(event) => onChange({ repeatValue: event.target.value })}
                 data-schedule-repeat
               />
             </label>
-            <label className="grid gap-1 text-cp-caption text-ink">
+            <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
               فاصلهٔ تکرار
               <input
                 type="number"
                 min={1}
-                className="cp-target cp-code w-24 rounded-cp border border-edge-strong bg-surface p-2 disabled:opacity-50"
+                className={cn(compactInputClass, 'cp-code w-24')}
                 value={values.intervalValue}
                 onChange={(event) => onChange({ intervalValue: event.target.value })}
                 disabled={repeatCount <= 1}
                 data-schedule-interval
               />
             </label>
-            <label className="grid gap-1 text-cp-caption text-ink">
+            <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
               واحد
               <select
-                className="cp-target cp-code rounded-cp border border-edge-strong bg-surface p-2 disabled:opacity-50"
+                className={cn(compactInputClass, 'cp-code')}
                 value={values.intervalUnit}
                 onChange={(event) =>
                   onChange({ intervalUnit: event.target.value as IntervalUnit })

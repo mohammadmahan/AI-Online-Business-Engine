@@ -64,7 +64,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
         className="mb-3 flex flex-wrap items-end gap-2 rounded-cp border border-edge bg-surface p-3"
         aria-label="پالایش فهرست محصولات"
       >
-        <label className="grid min-w-48 flex-1 gap-1 text-cp-caption text-ink">
+        <label className="grid min-w-48 flex-1 gap-1.5 text-cp-caption font-medium text-ink">
           جست‌وجو
           <input
             type="search"
@@ -75,7 +75,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
             data-product-search
           />
         </label>
-        <label className="grid gap-1 text-cp-caption text-ink">
+        <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
           وضعیت
           <select name="status" defaultValue={filter.status ?? ''} className={inputClass}>
             <option value="">همهٔ وضعیت‌ها</option>
@@ -86,7 +86,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
             ))}
           </select>
         </label>
-        <label className="grid gap-1 text-cp-caption text-ink">
+        <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
           اندازهٔ صفحه
           <select name="pageSize" defaultValue={String(request.pageSize)} className={inputClass}>
             <option value="10">۱۰</option>

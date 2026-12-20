@@ -14,6 +14,7 @@
 import type { SocialPublishJobStatus } from '@/lib/social-schedule';
 
 import { isFinalJobStatus } from '@/lib/social-schedule';
+import { buttonClass } from '@/components/ui/primitives';
 
 import {
   JOB_STATUS_TONES,
@@ -127,7 +128,7 @@ export function SocialPublishQueue({
               {isCancellableQueueJob(job) ? (
                 <button
                   type="button"
-                  className="w-fit rounded-cp border border-edge px-2 py-1 text-cp-caption text-danger disabled:opacity-50"
+                  className={buttonClass.ghostDanger}
                   disabled={busyJobId === job.id}
                   onClick={() => {
                     if (typeof window !== 'undefined' && !window.confirm(QUEUE_CANCEL_CONFIRM)) {
@@ -144,7 +145,7 @@ export function SocialPublishQueue({
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    className="w-fit rounded-cp border border-edge px-2 py-1 text-cp-caption text-ink disabled:opacity-50"
+                    className={buttonClass.secondary}
                     disabled={busyJobId === job.id}
                     onClick={() => {
                       if (typeof window !== 'undefined' && !window.confirm(QUEUE_RETRY_CONFIRM)) {
@@ -158,7 +159,7 @@ export function SocialPublishQueue({
                   </button>
                   <button
                     type="button"
-                    className="w-fit rounded-cp border border-edge px-2 py-1 text-cp-caption text-ink-muted disabled:opacity-50"
+                    className={buttonClass.ghost}
                     disabled={busyJobId === job.id}
                     onClick={() => {
                       if (typeof window !== 'undefined' && !window.confirm(QUEUE_DISMISS_CONFIRM)) {

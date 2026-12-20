@@ -15,6 +15,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { formatCountFa } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { buttonClass, compactInputClass } from '@/components/ui/primitives';
 import {
   publishSocialPostAction,
   socialCaptionVariantsAction,
@@ -302,10 +304,10 @@ export function SocialPublishPanel({
           <ul className="flex flex-wrap gap-2">
             {images.map((image, index) => (
               <li key={image.id}>
-                <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-cp border border-edge p-2 text-cp-caption">
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-edge-strong bg-canvas p-2 text-cp-caption font-medium transition-colors duration-150 hover:bg-surface-muted">
                   <input
                     type="checkbox"
-                    className="size-4 accent-ink"
+                    className="size-4 shrink-0 cursor-pointer accent-primary"
                     checked={selected.includes(image.id)}
                     onChange={() => toggle(image.id)}
                     data-select-image={image.id}
@@ -326,10 +328,10 @@ export function SocialPublishPanel({
       )}
 
       <div className="flex flex-wrap items-end gap-2">
-        <label className="grid gap-1 text-cp-caption text-ink">
+        <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
           نسبت تصویر اینستاگرام
           <select
-            className="cp-target cp-code rounded-cp border border-edge-strong bg-surface p-2"
+            className={cn(compactInputClass, 'cp-code')}
             value={aspectRatio}
             onChange={(event) => {
               setAspectRatio(event.target.value as SocialAspectRatio);
@@ -348,7 +350,7 @@ export function SocialPublishPanel({
         </label>
         <button
           type="button"
-          className="cp-target inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-cp bg-ink px-3.5 py-2 text-cp-label font-semibold text-surface shadow-sm transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+          className={buttonClass.primary}
           onClick={() => void runStage()}
           disabled={stage.kind === 'busy' || selected.length === 0}
           data-stage-button
@@ -377,10 +379,10 @@ export function SocialPublishPanel({
             />
           ))}
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-cp-body text-ink">
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-cp-body font-medium text-ink">
               <input
                 type="checkbox"
-                className="size-4 accent-ink"
+                className="size-4 shrink-0 cursor-pointer accent-primary"
                 checked={approved}
                 onChange={(event) => setApproved(event.target.checked)}
                 data-approve-checkbox
@@ -389,7 +391,7 @@ export function SocialPublishPanel({
             </label>
             <button
               type="button"
-              className="cp-target inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-cp bg-ink px-3.5 py-2 text-cp-label font-semibold text-surface shadow-sm transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+              className={buttonClass.primary}
               onClick={() => void runPublish()}
               disabled={!approved || publish.kind === 'busy'}
               data-publish-button
@@ -459,7 +461,7 @@ export function SocialPublishPanel({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className="cp-target inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-cp bg-ink px-3.5 py-2 text-cp-label font-semibold text-surface shadow-sm transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+              className={buttonClass.primary}
               onClick={() => void runSchedule()}
               disabled={preview === null || schedule.kind === 'busy'}
               data-schedule-button

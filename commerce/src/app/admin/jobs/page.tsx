@@ -79,7 +79,7 @@ export default async function JobsPage({ searchParams }: { searchParams: SearchP
           className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.7fr)_auto] lg:items-end"
           aria-label="پالایش گزارش کارها"
         >
-          <label className="grid gap-1 text-cp-caption font-medium text-ink">
+          <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
             وضعیت
             <select name="status" defaultValue={filter.status ?? ''} className={inputClass}>
               <option value="">همهٔ وضعیت‌ها</option>
@@ -90,7 +90,7 @@ export default async function JobsPage({ searchParams }: { searchParams: SearchP
               ))}
             </select>
           </label>
-          <label className="grid gap-1 text-cp-caption font-medium text-ink">
+          <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
             کانال
             <select name="channel" defaultValue={filter.channel ?? ''} className={inputClass}>
               <option value="">همهٔ کانال‌ها</option>
@@ -101,7 +101,7 @@ export default async function JobsPage({ searchParams }: { searchParams: SearchP
               ))}
             </select>
           </label>
-          <label className="grid gap-1 text-cp-caption font-medium text-ink">
+          <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
             اندازهٔ صفحه
             <select name="pageSize" defaultValue={String(request.pageSize)} className={inputClass}>
               <option value="10">۱۰</option>
