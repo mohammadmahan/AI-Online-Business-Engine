@@ -14,6 +14,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import { formatCountFa } from '@/lib/format';
 import {
   publishSocialPostAction,
   socialCaptionVariantsAction,
@@ -299,7 +300,7 @@ export function SocialPublishPanel({
         <div className="grid gap-2">
           <span className="text-cp-label text-ink">تصاویر انتخاب‌شده</span>
           <ul className="flex flex-wrap gap-2">
-            {images.map((image) => (
+            {images.map((image, index) => (
               <li key={image.id}>
                 <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-cp border border-edge p-2 text-cp-caption">
                   <input
@@ -308,7 +309,11 @@ export function SocialPublishPanel({
                     checked={selected.includes(image.id)}
                     onChange={() => toggle(image.id)}
                     data-select-image={image.id}
-                    aria-label={`انتخاب تصویر ${image.id}`}
+                    aria-label={
+                      image.isPrimary
+                        ? 'انتخاب تصویر اصلی'
+                        : `انتخاب تصویر ${formatCountFa(index + 1)}`
+                    }
                   />
                   {/* eslint-disable-next-line @next/next/no-img-element -- a 48px preview of an already-optimised stored image */}
                   <img src={image.publicUrl} alt="" className="h-12 w-12 rounded object-cover" />

@@ -6,7 +6,7 @@ import {
   TRACKING_ALLOWED_STATUSES,
   canTransition,
 } from '@/lib/order-rules';
-import { issuesToMessage, validateTrackingCode } from '@/lib/validation';
+import { isUuid, issuesToMessage, validateTrackingCode } from '@/lib/validation';
 
 import type {
   CommerceRepository,
@@ -112,6 +112,12 @@ export async function getOrder(
   repo: CommerceRepository,
   orderId: string,
 ): Promise<OrderDetail | null> {
+  // A malformed id is not a database error. The page promises a 404 for an
+  // unusual id, and passing it to Postgres would raise 22P02 (a 500) instead of
+  // the same honest "not found" as an unknown order.
+  if (!isUuid(orderId)) {
+    return null;
+  }
   return repo.getOrderDetail(orderId);
 }
 

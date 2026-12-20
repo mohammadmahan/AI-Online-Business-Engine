@@ -66,6 +66,19 @@ describe('order service — reads (§2.3)', () => {
     assert.equal(await getOrder(repository, 'nope'), null);
     assert.notEqual(await getOrder(repository, ORDER_ID), null);
   });
+
+  it('refuses a malformed id before it can reach the Postgres uuid cast', async () => {
+    const repository = createMemoryRepository(seed());
+    let calls = 0;
+    const original = repository.getOrderDetail.bind(repository);
+    repository.getOrderDetail = async (orderId) => {
+      calls += 1;
+      return original(orderId);
+    };
+
+    assert.equal(await getOrder(repository, 'not-a-uuid'), null);
+    assert.equal(calls, 0);
+  });
 });
 
 describe('order service — status transitions (§2.3)', () => {

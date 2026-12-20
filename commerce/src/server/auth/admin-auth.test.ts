@@ -260,6 +260,8 @@ describe('admin auth — development quick login', () => {
     assert.equal(isQuickLoginAvailable(env({ NODE_ENV: 'development' })), true);
     assert.equal(isQuickLoginAvailable(env({ NODE_ENV: 'production' })), false);
     assert.equal(isQuickLoginAvailable(env({ NODE_ENV: 'test' })), false);
+    assert.equal(isQuickLoginAvailable(env({ NODE_ENV: 'Development' })), false);
+    assert.equal(isQuickLoginAvailable(env({ NODE_ENV: 'development ' })), false);
     assert.equal(isQuickLoginAvailable(env({})), false);
   });
 });

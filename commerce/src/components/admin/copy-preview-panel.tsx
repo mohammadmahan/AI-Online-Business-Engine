@@ -289,23 +289,41 @@ export function CopyPreviewView({
         {state.kind === 'ready' ? (
           <>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-cp-caption text-ink-muted sm:grid-cols-3">
-              <div>
-                مدل: <span className="cp-code">{state.result.verification.model}</span>
+              <div className="flex flex-wrap items-baseline gap-x-1">
+                <dt>مدل:</dt>
+                <dd className="min-w-0">
+                  <span className="cp-code">{state.result.verification.model}</span>
+                </dd>
               </div>
-              <div>
-                سیاست مسیر: <span className="cp-code">{state.result.verification.routingPolicy}</span>
+              <div className="flex flex-wrap items-baseline gap-x-1">
+                <dt>سیاست مسیر:</dt>
+                <dd className="min-w-0">
+                  <span className="cp-code">{state.result.verification.routingPolicy}</span>
+                </dd>
               </div>
-              <div>
-                شبکه: <span className="cp-code">{state.result.verification.network}</span>
+              <div className="flex flex-wrap items-baseline gap-x-1">
+                <dt>شبکه:</dt>
+                <dd className="min-w-0">
+                  <span className="cp-code">{state.result.verification.network}</span>
+                </dd>
               </div>
-              <div>
-                پایگاه داده: <span className="cp-code">{state.result.verification.database}</span>
+              <div className="flex flex-wrap items-baseline gap-x-1">
+                <dt>پایگاه داده:</dt>
+                <dd className="min-w-0">
+                  <span className="cp-code">{state.result.verification.database}</span>
+                </dd>
               </div>
-              <div>
-                نوشتن: <span className="cp-code">{state.result.verification.writes}</span>
+              <div className="flex flex-wrap items-baseline gap-x-1">
+                <dt>نوشتن:</dt>
+                <dd className="min-w-0">
+                  <span className="cp-code">{state.result.verification.writes}</span>
+                </dd>
               </div>
-              <div>
-                حالت: <span className="cp-code">{state.result.mode}</span>
+              <div className="flex flex-wrap items-baseline gap-x-1">
+                <dt>حالت:</dt>
+                <dd className="min-w-0">
+                  <span className="cp-code">{state.result.mode}</span>
+                </dd>
               </div>
             </dl>
 

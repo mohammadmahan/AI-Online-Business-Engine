@@ -407,10 +407,26 @@ row to clean up, and a restart does not sign anyone out. A wrong username and a
 wrong password answer the same message, and the login form is throttled
 in-process (8 failures / 5 minutes). Sign-out clears the cookie.
 
+**Accepted session boundary (owner-approved Stage F Batch 1, 2026-12-20):** the
+stateless signed-cookie design is accepted for this single-operator loopback panel.
+Because there is no server-side session store, sign-out clears only the browser's
+cookie; an unexpired cookie copied before sign-out remains valid until the 8-hour
+expiry (or until `ADMIN_USERNAME`/`ADMIN_SESSION_SECRET` is rotated). No database
+row or server-side session store is added for this stage; adding one is a separate
+owner decision and migration.
+
 **Scope limits, stated plainly:** no HTTPS, no edge rate limiting, no second
 identity, no password reset, no per-action audit of the operator. The panel
 remains a **loopback-only** surface for the pilot; this guard does not make it
 safe to expose, it makes it defensible to run.
+
+**Development-only quick login:** in a host-run development server
+(`NODE_ENV=development`, `next dev`), `/admin/login` also renders
+«ورود سریع به عنوان مدیر (توسعه)». It calls `quickLoginAction`, which signs in
+the configured operator without a password by minting the same signed session
+cookie as password login; both the button and the action refuse outside
+`NODE_ENV=development`, so production builds and tests do not expose it. It is
+local/demo-only and is not a second identity or a password-less production path.
 
 ### Category management (`/admin/categories`)
 

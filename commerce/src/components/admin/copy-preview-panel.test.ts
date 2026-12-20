@@ -576,3 +576,17 @@ describe('copy preview — loading, repeat protection and errors', () => {
     assert.ok(failureView('PREVIEW_FAILED', '   ').message.includes('ناموفق'));
   });
 });
+
+describe('copy preview — verification semantics', () => {
+  it('renders every verification fact as a dt/dd pair inside the dl', () => {
+    const markup = render(READY);
+
+    assert.equal(count(markup, /<dl/g), 1);
+    assert.equal(count(markup, /<dt>/g), 6);
+    assert.equal(count(markup, /<dd/g), 6);
+    for (const label of ['مدل:', 'سیاست مسیر:', 'شبکه:', 'پایگاه داده:', 'نوشتن:', 'حالت:']) {
+      assert.ok(markup.includes(`<dt>${label}</dt>`), label);
+    }
+    assert.ok(markup.includes('<span class="cp-code">mock-1</span>'));
+  });
+});

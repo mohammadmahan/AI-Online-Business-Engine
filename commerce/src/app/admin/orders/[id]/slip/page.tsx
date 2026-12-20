@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { ConnectionMissing } from '@/components/admin/connection-notice';
 import { PackingSlip } from '@/components/admin/packing-slip';
 import { PrintButton } from '@/components/admin/print-button';
-import { PageHeader, buttonClass } from '@/components/ui/primitives';
+import { buttonClass } from '@/components/ui/primitives';
 import { getRepository } from '@/server/db-context';
 import { getOrder } from '@/server/services/orders';
 
@@ -30,19 +30,16 @@ export default async function PackingSlipPage({
 
   return (
     <>
-      <div className="cp-no-print">
-        <PageHeader
-          title="فاکتور بسته‌بندی"
-          description="برای چاپ، دکمهٔ «چاپ فاکتور» یا Ctrl/⌘+P را بزنید."
-          action={
-            <span className="flex gap-2">
-              <Link className={buttonClass.neutral} href="/admin/orders">
-                بازگشت به سفارش‌ها
-              </Link>
-              <PrintButton />
-            </span>
-          }
-        />
+      <div className="cp-no-print mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-edge pb-5">
+        <p className="max-w-3xl text-cp-label leading-relaxed text-ink-muted">
+          برای چاپ، دکمهٔ «چاپ فاکتور» یا Ctrl/⌘+P را بزنید.
+        </p>
+        <span className="flex gap-2">
+          <Link className={buttonClass.neutral} href="/admin/orders">
+            بازگشت به سفارش‌ها
+          </Link>
+          <PrintButton />
+        </span>
       </div>
 
       {repository === null ? (

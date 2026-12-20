@@ -2,9 +2,10 @@
 
 import { Loader2, Printer, Truck } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { OrderStatus } from '@/db/schema';
+import { fieldA11y } from '@/lib/field-a11y';
 import { formatCountFa, formatDateTimeFa, formatMachineCode, formatToman } from '@/lib/format';
 import { LEGACY_CARRIER_LABEL } from '@/lib/shipping';
 import {
@@ -37,6 +38,26 @@ import { Badge, Card, CardHeader, Table, Td, Th, buttonClass, inputClass } from 
 
 type Message = { tone: 'ok' | 'error'; text: string };
 
+const TRACKING_ERROR_ID = 'tracking-code-error';
+
+export const TRACKING_SAVED_MESSAGE =
+  'کد رهگیری ثبت شد. پیامک اطلاع‌رسانی هنوز فعال نیست (فاز ۶).';
+
+/**
+ * D-172 §2.3 — where a tracking-code result is rendered.
+ *
+ * A refusal must stay INSIDE the open modal (the modal remains open so the
+ * merchant can correct the value); only a success writes the row message and
+ * closes the modal. Exported as a pure outcome so the wiring is testable.
+ */
+export function trackingSaveFeedback(
+  response: { ok: true } | { ok: false; message: string },
+): { close: true; message: Message } | { close: false; error: string } {
+  return response.ok
+    ? { close: true, message: { tone: 'ok', text: TRACKING_SAVED_MESSAGE } }
+    : { close: false, error: response.message };
+}
+
 export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
   const [messages, setMessages] = useState<Record<string, Message>>({});
   const [busy, setBusy] = useState<Record<string, boolean>>({});
@@ -48,6 +69,8 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
   >({});
   const [trackingOrderId, setTrackingOrderId] = useState<string | null>(null);
   const [trackingValue, setTrackingValue] = useState('');
+  const [trackingError, setTrackingError] = useState<string | null>(null);
+  const trackingInputRef = useRef<HTMLInputElement>(null);
   // A status change is confirmed before it is written: every transition in this
   // lifecycle is one-way, and the roadmap requires a confirmation on every
   // irreversible action (roadmap §UI/UX → merchant-panel-specific).
@@ -91,24 +114,26 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
     }
     const orderId = trackingOrderId;
     const response = await setTrackingCodeAction({ orderId, trackingCode: trackingValue });
-    if (response.ok) {
-      setMessages((current) => ({
-        ...current,
-        [orderId]: {
-          tone: 'ok',
-          text: 'کد رهگیری ثبت شد. پیامک اطلاع‌رسانی هنوز فعال نیست (فاز ۶).',
-        },
-      }));
-      setOverrides((current) => ({
-        ...current,
-        [orderId]: { ...current[orderId], trackingCode: trackingValue.trim() },
-      }));
-      setTrackingOrderId(null);
-      setTrackingValue('');
+    const feedback = trackingSaveFeedback(response);
+    if (!feedback.close) {
+      setTrackingError(feedback.error);
+      trackingInputRef.current?.focus();
       return;
     }
-    setMessages((current) => ({ ...current, [orderId]: { tone: 'error', text: response.message } }));
+    setMessages((current) => ({
+      ...current,
+      [orderId]: feedback.message,
+    }));
+    setOverrides((current) => ({
+      ...current,
+      [orderId]: { ...current[orderId], trackingCode: trackingValue.trim() },
+    }));
+    setTrackingError(null);
+    setTrackingOrderId(null);
+    setTrackingValue('');
   }
+
+  const trackingA11y = fieldA11y(trackingError ?? undefined, TRACKING_ERROR_ID);
 
   return (
     <Card>
@@ -217,6 +242,7 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
                         onClick={() => {
                           setTrackingOrderId(order.id);
                           setTrackingValue(effectiveTracking ?? '');
+                          setTrackingError(null);
                         }}
                       >
                         <Truck aria-hidden="true" size={14} /> ثبت کد رهگیری
@@ -310,6 +336,7 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
         onOpenChange={(open) => {
           if (!open) {
             setTrackingOrderId(null);
+            setTrackingError(null);
           }
         }}
         title="ثبت کد رهگیری پستی"
@@ -319,13 +346,29 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
           کد رهگیری
         </label>
         <input
+          ref={trackingInputRef}
           id="tracking-code"
           className={cn(inputClass, 'cp-code mt-1')}
           dir="ltr"
           value={trackingValue}
-          onChange={(event) => setTrackingValue(event.target.value)}
+          {...trackingA11y.inputProps}
+          onChange={(event) => {
+            setTrackingValue(event.target.value);
+            if (trackingError !== null) {
+              setTrackingError(null);
+            }
+          }}
           placeholder="24IR1234567890"
         />
+        {trackingError !== null ? (
+          <p
+            id={TRACKING_ERROR_ID}
+            role="alert"
+            className="mt-2 text-cp-caption font-medium text-danger"
+          >
+            {trackingError}
+          </p>
+        ) : null}
         <div className="mt-4 flex gap-2">
           <button type="button" className={buttonClass.primary} onClick={() => void saveTracking()}>
             ثبت کد
@@ -333,7 +376,10 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
           <button
             type="button"
             className={buttonClass.neutral}
-            onClick={() => setTrackingOrderId(null)}
+            onClick={() => {
+              setTrackingOrderId(null);
+              setTrackingError(null);
+            }}
           >
             انصراف
           </button>
