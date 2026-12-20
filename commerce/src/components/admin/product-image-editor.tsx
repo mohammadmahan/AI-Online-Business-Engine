@@ -289,23 +289,31 @@ export function ProductImageEditor({
         </Banner>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <label className={cn(buttonClass.neutral, uploadBlocked && 'opacity-50')}>
-          <Upload aria-hidden="true" size={16} /> افزودن تصویر
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/*"
-            multiple
-            className="sr-only"
-            disabled={busy || uploadBlocked}
-            onChange={(event) => void handleFiles(event.target.files)}
-          />
-        </label>
+      {/* The gallery's ONE toolbar: add, count, and the compression rule. The
+          per-image controls live on each card, so the merchant never scans a
+          row of buttons above a list to find the one for photo 4. */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-cp border border-edge bg-canvas p-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className={cn(buttonClass.neutral, uploadBlocked && 'opacity-50')}>
+            <Upload aria-hidden="true" size={16} /> افزودن تصویر
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*"
+              multiple
+              className="sr-only"
+              disabled={busy || uploadBlocked}
+              onChange={(event) => void handleFiles(event.target.files)}
+            />
+          </label>
+          <span className="text-cp-caption text-ink-muted" data-gallery-count>
+            {formatCountFa(images.length)} تصویر
+          </span>
+        </div>
         <span className="text-cp-caption text-ink-muted">
           {busy
             ? 'در حال فشرده‌سازی و بارگذاری…'
-            : 'فشرده‌سازی در مرورگر: بلندترین ضلع حداکثر ۱٬۶۰۰ پیکسل، نسبت تصویر حفظ می‌شود.'}
+            : 'فشرده‌سازی در مرورگر: بلندترین ضلع حداکثر ۱٬۶۰۰ پیکسل.'}
         </span>
       </div>
 
@@ -316,35 +324,38 @@ export function ProductImageEditor({
       ) : null}
 
       <section>
-        <h3 className="text-cp-label font-semibold text-ink">
+        <h3 className="mb-2 text-cp-label font-semibold text-ink">
           گالری فعلی ({formatCountFa(images.length)} تصویر)
         </h3>
         {images.length === 0 ? (
-          <p className="mt-2 rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
+          <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
             این محصول تصویری ندارد؛ صرفه‌جویی با گالری خالی مجاز است (D-172 §1.4).
           </p>
         ) : (
-          <ul className="mt-2 flex flex-col gap-2">
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-gallery-grid>
             {images.map((image, index) => (
               <li
                 key={image.key}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-cp border border-edge p-2"
+                className={cn(
+                  'flex flex-col overflow-hidden rounded-cp border bg-surface',
+                  image.isPrimary ? 'border-primary/50 ring-1 ring-inset ring-primary/20' : 'border-edge',
+                )}
+                data-gallery-card={image.key}
               >
-                <span className="flex min-w-0 items-center gap-3">
+                <span className="relative block bg-canvas">
                   {/*
-                    D-198 Milestone 3 — the row previews the stored 400 px WebP
+                    D-198 Milestone 3 — the card previews the stored 400 px WebP
                     variant and falls back to the original for a gallery stored
                     before the variant pipeline existed, so opening this page no
-                    longer downloads every full-size photo. The link beside it
-                    opens the original, which is how the operator checks that the
-                    small file still shows the right photo.
+                    longer downloads every full-size photo. The link opens the
+                    original, which is how the operator checks the small file.
                   */}
                   <a
                     href={image.publicUrl}
                     target="_blank"
                     rel="noreferrer"
                     aria-label={`نمایش اندازهٔ کامل تصویر ${formatCountFa(index + 1)}`}
-                    className="cp-target shrink-0 rounded-cp"
+                    className="cp-target block"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -357,32 +368,37 @@ export function ProductImageEditor({
                       data-gallery-thumbnail={image.thumbnailUrl ? 'variant' : 'original'}
                       loading="lazy"
                       decoding="async"
-                      className="h-16 w-16 rounded-cp border border-edge object-cover sm:h-20 sm:w-20"
+                      className="h-40 w-full object-cover"
                     />
                   </a>
-                  <span className="flex min-w-0 flex-col gap-1">
-                    <span className="flex flex-wrap items-center gap-2 text-cp-label">
-                      <ImageIcon aria-hidden="true" size={14} />
-                      <span className="truncate cp-code text-cp-caption">{image.storagePath}</span>
-                      {image.isPrimary ? (
-                        <Badge tone="primary">
-                          <Star aria-hidden="true" size={12} /> تصویر اصلی
-                        </Badge>
-                      ) : null}
-                      {image.id === undefined ? (
-                        <Badge tone="warning">ذخیره‌نشده</Badge>
-                      ) : null}
-                    </span>
-                    <span className="text-cp-caption text-ink-muted">
-                      ترتیب نمایش: {formatCountFa(index + 1)}
-                      {index === 0 ? ' (اول گالری)' : ''}
-                    </span>
+                  <span className="absolute start-2 top-2 flex flex-wrap gap-1">
+                    {image.isPrimary ? (
+                      <Badge tone="primary">
+                        <Star aria-hidden="true" size={12} /> تصویر اصلی
+                      </Badge>
+                    ) : null}
+                    {image.id === undefined ? <Badge tone="warning">ذخیره‌نشده</Badge> : null}
+                  </span>
+                  <span className="absolute end-2 top-2 rounded-cp bg-surface/90 px-1.5 py-0.5 text-cp-caption font-semibold tabular-nums text-ink">
+                    {formatCountFa(index + 1)}
                   </span>
                 </span>
-                <span className="flex flex-wrap items-center gap-2">
+
+                <span className="flex min-w-0 flex-col gap-0.5 px-2 pt-2">
+                  <span className="flex items-center gap-1.5 text-cp-caption text-ink-muted">
+                    <ImageIcon aria-hidden="true" size={12} />
+                    <span className="truncate cp-code">{image.storagePath}</span>
+                  </span>
+                  <span className="text-cp-caption text-ink-muted">
+                    ترتیب نمایش: {formatCountFa(index + 1)}
+                    {index === 0 ? ' (اول گالری)' : ''}
+                  </span>
+                </span>
+
+                <span className="mt-2 flex flex-wrap items-center gap-1 border-t border-edge p-1.5">
                   <button
                     type="button"
-                    className={buttonClass.neutral}
+                    className={cn(buttonClass.neutral, 'cp-target px-2')}
                     aria-label={`انتقال تصویر ${formatCountFa(index + 1)} به بالا`}
                     disabled={index === 0}
                     onClick={() => move(index, -1)}
@@ -391,7 +407,7 @@ export function ProductImageEditor({
                   </button>
                   <button
                     type="button"
-                    className={buttonClass.neutral}
+                    className={cn(buttonClass.neutral, 'cp-target px-2')}
                     aria-label={`انتقال تصویر ${formatCountFa(index + 1)} به پایین`}
                     disabled={index === images.length - 1}
                     onClick={() => move(index, 1)}
@@ -408,11 +424,11 @@ export function ProductImageEditor({
                   </button>
                   <button
                     type="button"
-                    className={buttonClass.neutral}
+                    className={cn(buttonClass.neutral, 'ms-auto text-danger')}
                     aria-label={`حذف پیوست تصویر ${formatCountFa(index + 1)}`}
                     onClick={() => remove(index)}
                   >
-                    <Trash2 aria-hidden="true" size={14} /> حذف پیوست
+                    <Trash2 aria-hidden="true" size={14} />
                   </button>
                 </span>
               </li>

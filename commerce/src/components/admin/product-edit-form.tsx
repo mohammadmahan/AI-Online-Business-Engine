@@ -200,7 +200,7 @@ export function ProductEditForm({
     <div className="flex flex-col gap-4">
       <Card>
         <CardHeader
-          title="ویرایش اطلاعات محصول"
+          title="هویت و قیمت"
           description="فیلدهای ستاره‌دار الزامی‌اند. قیمت‌ها به تومان و عدد صحیح ذخیره می‌شوند. ویرایش این فرم، تنوع‌ها، موجودی و تصویرها را تغییر نمی‌دهد."
         />
 
@@ -364,6 +364,15 @@ export function ProductEditForm({
               />
             </Field>
 
+          </fieldset>
+
+          <fieldset disabled={busy} className="mt-6 grid gap-4 border-t border-edge pt-6 md:grid-cols-2">
+            <div className="md:col-span-2">
+              <h3 className="text-cp-label font-semibold text-ink">پارچه و متن</h3>
+              <p className="mt-1 text-cp-caption text-ink-muted">
+                توضیح خام ورودی موتور کپی است؛ تغییر آن، بدنهٔ HTML توضیح را از نو می‌سازد.
+              </p>
+            </div>
             <Field
               label="نوع پارچه"
               htmlFor="edit-fabric"
@@ -483,19 +492,30 @@ export function ProductEditForm({
             </Field>
           </fieldset>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button type="submit" className={buttonClass.primary} disabled={busy}>
-              {busy ? 'در حال ذخیره…' : 'ذخیرهٔ تغییرات'}
-            </button>
-            <Link className={buttonClass.neutral} href="/admin">
-              بازگشت به فهرست
-            </Link>
-            <Link className={buttonClass.neutral} href={`/admin/products/${product.id}/images`}>
-              تصویرهای محصول
-            </Link>
-            <Link className={buttonClass.neutral} href="/admin/inventory">
-              موجودی و قیمت تنوع‌ها
-            </Link>
+          {/*
+            Sticky actions bar: the form is tall, and the save button must never be
+            a scroll away. Inside the <form>, so Enter still submits.
+          */}
+          <div
+            className="sticky bottom-0 z-20 mt-4 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-cp border border-edge bg-surface/95 px-3 py-2 shadow-sm backdrop-blur-sm"
+            data-form-actions
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="submit" className={buttonClass.primary} disabled={busy}>
+                {busy ? 'در حال ذخیره…' : 'ذخیرهٔ تغییرات'}
+              </button>
+              <Link className={buttonClass.neutral} href="/admin/products">
+                بازگشت به فهرست
+              </Link>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link className={buttonClass.neutral} href={`/admin/products/${product.id}/images`}>
+                تصویرهای محصول
+              </Link>
+              <Link className={buttonClass.neutral} href="/admin/inventory">
+                موجودی و قیمت تنوع‌ها
+              </Link>
+            </div>
           </div>
         </form>
       </Card>

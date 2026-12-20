@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, ilike, inArray, lt, lte, ne, or, sql } from 'drizzle-orm';
 
 import type {
   CartAvailabilityLine,
@@ -92,6 +92,15 @@ export interface ProductListItem {
   discountPrice: number | null;
   variantCount: number;
   imageCount: number;
+}
+
+/**
+ * The catalog list's filters, applied in SQL so a page is a page of the FILTERED
+ * set. `search` matches the title or the slug, case-insensitively.
+ */
+export interface ProductListFilter {
+  search?: string;
+  status?: ProductStatus;
 }
 
 /**
@@ -1004,16 +1013,26 @@ export interface CommerceRepository {
   ): Promise<ProductImagesWriteResult>;
 
   /** D-198 C6 — `window` is optional; omitted means the whole table. */
-  listProducts(window?: ListWindow): Promise<ProductListItem[]>;
+  listProducts(window?: ListWindow, filter?: ProductListFilter): Promise<ProductListItem[]>;
   listInventory(window?: ListWindow): Promise<InventoryRow[]>;
-  countProducts(): Promise<number>;
+  countProducts(filter?: ProductListFilter): Promise<number>;
+
+  /**
+   * D-198 Milestone 3 (products view) — stock per product, for ONE page of rows.
+   *
+   * Read as its own grouped query instead of a third aggregate on the product
+   * join: a `sum()` beside the two `count(distinct)` aggregates would either
+   * multiply by the image rows or need a `distinct` that silently drops two
+   * variants holding the same quantity. Unknown ids are simply absent.
+   */
+  listProductStockTotals(productIds: readonly string[]): Promise<Record<string, number>>;
   countInventory(): Promise<number>;
-  countOrders(): Promise<number>;
+  countOrders(status?: OrderStatus): Promise<number>;
   /** D-198 A9 — quantities sold, from the revenue-bearing orders only. */
   listTopSellingProducts(limit: number): Promise<TopSellingProduct[]>;
   updateVariantStock(variantId: string, stockQuantity: number): Promise<boolean>;
   updateVariantPrice(variantId: string, priceOverride: number | null): Promise<boolean>;
-  listOrders(window?: ListWindow): Promise<OrderListItem[]>;
+  listOrders(window?: ListWindow, status?: OrderStatus): Promise<OrderListItem[]>;
   getOrderDetail(orderId: string): Promise<OrderDetail | null>;
 
   /**
@@ -1309,6 +1328,28 @@ function toSocialPostRecord(row: {
 }
 
 /** The columns every scheduled-job read selects, in one place. */
+/**
+ * The catalog list's SQL conditions, in one place so the page read and the count
+ * can never filter differently — a page of 20 rows reported against the wrong
+ * total is the failure this prevents.
+ */
+function productFilterConditions(filter: ProductListFilter) {
+  const conditions = [];
+  const search = filter.search?.trim() ?? '';
+  if (search !== '') {
+    const pattern = `%${search}%`;
+    conditions.push(
+      or(ilike(products.title, pattern), ilike(products.slug, pattern)) as NonNullable<
+        ReturnType<typeof eq>
+      >,
+    );
+  }
+  if (filter.status !== undefined) {
+    conditions.push(eq(products.status, filter.status) as NonNullable<ReturnType<typeof eq>>);
+  }
+  return conditions;
+}
+
 const SOCIAL_PUBLISH_JOB_COLUMNS = {
   id: socialPublishJobs.id,
   parentJobId: socialPublishJobs.parentJobId,
@@ -2120,7 +2161,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
       });
     },
 
-    async listProducts(window: ListWindow = {}) {
+    async listProducts(window: ListWindow = {}, filter: ProductListFilter = {}) {
       /**
        * Counts arrive as `count(distinct …)` over LEFT JOINs, not as correlated
        * subqueries written in raw `sql`.
@@ -2133,7 +2174,8 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
        * images while the rows sat in the table. `distinct` is what keeps the two
        * one-to-many joins from multiplying each other's rows.
        */
-      const query = db
+      const conditions = productFilterConditions(filter);
+      const base = db
         .select({
           id: products.id,
           title: products.title,
@@ -2146,7 +2188,8 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         })
         .from(products)
         .leftJoin(productVariants, eq(productVariants.productId, products.id))
-        .leftJoin(productImages, eq(productImages.productId, products.id))
+        .leftJoin(productImages, eq(productImages.productId, products.id));
+      const query = (conditions.length === 0 ? base : base.where(and(...conditions)))
         .groupBy(products.id)
         .orderBy(desc(products.createdAt));
       // D-198 C6 — a page, not a dump. `undefined` keeps the old full read.
@@ -2161,9 +2204,32 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
       }));
     },
 
-    async countProducts() {
-      const [row] = await db.select({ count: sql<number>`count(*)` }).from(products);
+    async countProducts(filter: ProductListFilter = {}) {
+      const conditions = productFilterConditions(filter);
+      const [row] = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(products)
+        .where(conditions.length === 0 ? undefined : and(...conditions));
       return Number(row?.count ?? 0);
+    },
+
+    async listProductStockTotals(productIds) {
+      if (productIds.length === 0) {
+        return {};
+      }
+      const rows = await db
+        .select({
+          productId: productVariants.productId,
+          total: sql<number>`coalesce(sum(${productVariants.stockQuantity}), 0)`,
+        })
+        .from(productVariants)
+        .where(inArray(productVariants.productId, [...productIds]))
+        .groupBy(productVariants.productId);
+      const totals: Record<string, number> = {};
+      for (const row of rows) {
+        totals[row.productId] = Number(row.total);
+      }
+      return totals;
     },
 
     async countInventory() {
@@ -2171,8 +2237,11 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
       return Number(row?.count ?? 0);
     },
 
-    async countOrders() {
-      const [row] = await db.select({ count: sql<number>`count(*)` }).from(orders);
+    async countOrders(status?: OrderStatus) {
+      const [row] = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(orders)
+        .where(status === undefined ? undefined : eq(orders.status, status));
       return Number(row?.count ?? 0);
     },
 
@@ -2241,7 +2310,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
       return rows.length === 1;
     },
 
-    async listOrders(window: ListWindow = {}) {
+    async listOrders(window: ListWindow = {}, status?: OrderStatus) {
       // Same measured trap as `listProducts`: a raw `sql` subquery rendered
       // `where "order_id" = "id"` with BOTH names bound to `order_items`, so
       // every order reported a line count of 0 (vacuously, because the join
@@ -2267,6 +2336,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         .from(orders)
         .innerJoin(customers, eq(orders.customerId, customers.id))
         .leftJoin(orderItems, eq(orderItems.orderId, orders.id))
+        .where(status === undefined ? undefined : eq(orders.status, status))
         .groupBy(orders.id, customers.id)
         .orderBy(desc(orders.createdAt))
         // D-198 C6 — `-1` means "no LIMIT" in PostgreSQL, which is the old read.

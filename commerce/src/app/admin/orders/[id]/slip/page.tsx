@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { ArrowRight, Printer } from 'lucide-react';
 
 import { ConnectionMissing } from '@/components/admin/connection-notice';
 import { PackingSlip } from '@/components/admin/packing-slip';
@@ -30,16 +31,31 @@ export default async function PackingSlipPage({
 
   return (
     <>
-      <div className="cp-no-print mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-edge pb-5">
-        <p className="max-w-3xl text-cp-label leading-relaxed text-ink-muted">
-          برای چاپ، دکمهٔ «چاپ فاکتور» یا Ctrl/⌘+P را بزنید.
-        </p>
-        <span className="flex gap-2">
-          <Link className={buttonClass.neutral} href="/admin/orders">
-            بازگشت به سفارش‌ها
-          </Link>
-          <PrintButton />
-        </span>
+      <div className="cp-no-print mb-4 rounded-cp border border-edge bg-surface p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <span
+              aria-hidden="true"
+              className="flex size-9 shrink-0 items-center justify-center rounded-cp border border-edge bg-canvas text-primary"
+            >
+              <Printer size={17} strokeWidth={1.6} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-cp-label font-semibold text-ink">چاپ فاکتور بسته‌بندی</p>
+              <p className="mt-0.5 max-w-2xl text-cp-caption leading-relaxed text-ink-muted">
+                برای چاپ، دکمهٔ «چاپ فاکتور» یا Ctrl/⌘+P را بزنید. سربرگ و دکمه‌ها در برگهٔ چاپی
+                حذف می‌شوند.
+              </p>
+            </div>
+          </div>
+          <span className="flex flex-wrap gap-2">
+            <Link className={buttonClass.neutral} href="/admin/orders">
+              <ArrowRight aria-hidden="true" size={15} strokeWidth={1.6} />
+              بازگشت به سفارش‌ها
+            </Link>
+            <PrintButton />
+          </span>
+        </div>
       </div>
 
       {repository === null ? (

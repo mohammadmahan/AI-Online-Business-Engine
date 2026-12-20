@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Loader2, Save } from 'lucide-react';
+import { Check, Loader2, Save, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { formatCountFa, formatToman } from '@/lib/format';
@@ -103,10 +103,10 @@ export function InventoryWorkspace({
     }));
   }
 
-  const chips: Array<{ key: StockFilter; label: string; count: number }> = [
+  const chips: Array<{ key: StockFilter; label: string; count: number; emphasis?: 'warning' | 'danger' }> = [
     { key: 'all', label: 'همه', count: summary.total },
-    { key: 'low', label: 'موجودی کم', count: summary.low },
-    { key: 'out', label: 'ناموجود', count: summary.out },
+    { key: 'low', label: 'موجودی کم', count: summary.low, emphasis: 'warning' },
+    { key: 'out', label: 'ناموجود', count: summary.out, emphasis: 'danger' },
     { key: 'inactive', label: 'غیرفعال', count: summary.inactive },
   ];
 
@@ -115,38 +115,72 @@ export function InventoryWorkspace({
       <CardHeader
         title="موجودی و قیمت"
         description={`آستانهٔ «موجودی کم»: ${formatCountFa(threshold)} عدد. ویرایش درجا بدون بازخوانی صفحه ذخیره می‌شود.`}
-        action={
-          <input
-            type="search"
-            className={inputClass}
-            placeholder="جست‌وجو در محصول، کد کالا، سایز، رنگ"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            aria-label="جست‌وجو در موجودی"
-          />
-        }
       />
 
-      <div className="mb-3 flex flex-wrap gap-2">
-        {chips.map((chip) => (
-          <button
-            key={chip.key}
-            type="button"
-            aria-pressed={filter === chip.key}
-            className={
-              filter === chip.key
-                ? 'cp-target inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-cp border border-ink bg-ink px-3 py-2 text-cp-label font-semibold text-surface transition-colors duration-150 hover:bg-ink'
-                : buttonClass.neutral
-            }
-            onClick={() => setFilter(chip.key)}
-          >
-            {chip.label} ({formatCountFa(chip.count)})
-          </button>
-        ))}
-      </div>
+      <section aria-label="پالایش موجودی" className="mb-4 grid gap-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {chips.map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              aria-pressed={filter === chip.key}
+              className={cn(
+                'cp-target flex min-h-16 flex-col items-start justify-between gap-1 rounded-cp border px-3 py-2.5 text-start transition-colors duration-150',
+                filter === chip.key
+                  ? 'border-primary bg-primary text-on-primary shadow-sm'
+                  : 'border-edge bg-surface text-ink hover:border-edge-strong hover:bg-canvas',
+              )}
+              onClick={() => setFilter(chip.key)}
+            >
+              <span className="text-cp-caption font-medium opacity-80">{chip.label}</span>
+              <span className="flex items-center gap-1.5">
+                <span className="cp-code text-lg font-bold tabular-nums">
+                  {formatCountFa(chip.count)}
+                </span>
+                {chip.emphasis !== undefined &&
+                chip.count > 0 &&
+                filter !== chip.key ? (
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'size-2 rounded-full',
+                      chip.emphasis === 'danger' ? 'bg-danger' : 'bg-warning',
+                    )}
+                  />
+                ) : null}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-end justify-between gap-2 rounded-cp border border-edge bg-canvas p-3">
+          <label className="grid min-w-56 flex-1 gap-1 text-cp-caption font-medium text-ink">
+            جست‌وجو در صفحه
+            <span className="relative block">
+              <Search
+                aria-hidden="true"
+                size={15}
+                strokeWidth={1.6}
+                className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-ink-muted"
+              />
+              <input
+                type="search"
+                className={cn(inputClass, 'ps-9')}
+                placeholder="محصول، کد کالا، سایز یا رنگ"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                aria-label="جست‌وجو در موجودی"
+              />
+            </span>
+          </label>
+          <p className="text-cp-caption text-ink-muted" role="status">
+            {formatCountFa(visible.length)} از {formatCountFa(rows.length)} گونه
+          </p>
+        </div>
+      </section>
 
       {visible.length === 0 ? (
-        <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
+        <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-4 text-cp-label text-ink-muted">
           در این فیلتر سطری وجود ندارد.
         </p>
       ) : (
@@ -168,12 +202,20 @@ export function InventoryWorkspace({
             const state = stockState(row, threshold);
             const draft = draftFor(row);
             const message = messages[row.variantId];
+            const stockBusy = saving[`${row.variantId}:stock`] === true;
+            const priceBusy = saving[`${row.variantId}:price`] === true;
             return (
-              <tr key={row.variantId}>
+              <tr
+                key={row.variantId}
+                data-stock-state={state.code}
+                aria-busy={stockBusy || priceBusy || undefined}
+              >
                 <Td className="min-w-40">
-                  <span className="block leading-snug">{row.productTitle}</span>
-                  <span className="mt-1 block break-words text-cp-caption text-ink-muted">
-                    {row.productSlug}
+                  <span className="flex flex-col gap-0.5">
+                    <span className="block leading-snug text-ink">{row.productTitle}</span>
+                    <span className="block break-words text-cp-caption text-ink-muted">
+                      {row.productSlug}
+                    </span>
                   </span>
                 </Td>
                 <Td className="whitespace-nowrap">
@@ -191,9 +233,14 @@ export function InventoryWorkspace({
                   </span>
                 </Td>
                 <Td>
-                  <Badge tone={state.tone}>
-                    {state.label} <span className="cp-code">{state.code}</span>
-                  </Badge>
+                  <span className="flex flex-col items-start gap-1">
+                    <Badge tone={state.tone}>
+                      {state.label} <span className="cp-code">{state.code}</span>
+                    </Badge>
+                    {row.isActive ? null : (
+                      <span className="text-cp-caption text-ink-muted">غیرفعال</span>
+                    )}
+                  </span>
                 </Td>
                 <Td>
                   <label className="sr-only" htmlFor={`stock-${row.variantId}`}>
@@ -203,7 +250,12 @@ export function InventoryWorkspace({
                     id={`stock-${row.variantId}`}
                     type="number"
                     min={0}
-                    className={cn(inputClass, 'w-24')}
+                    className={cn(
+                      inputClass,
+                      'w-24 tabular-nums',
+                      state.code === 'OUT_OF_STOCK' && 'border-danger',
+                      state.code === 'LOW_STOCK' && 'border-warning',
+                    )}
                     value={draft.stock}
                     onChange={(event) => setDraft(row.variantId, { stock: event.target.value })}
                     onKeyDown={(event) => {
@@ -215,7 +267,9 @@ export function InventoryWorkspace({
                   />
                 </Td>
                 <Td className="whitespace-nowrap">
-                  <span className="block">{formatToman(effectivePrice(row))}</span>
+                  <span className="block font-medium tabular-nums text-ink">
+                    {formatToman(effectivePrice(row))}
+                  </span>
                   <label className="sr-only" htmlFor={`price-${row.variantId}`}>
                     قیمت اختصاصی {row.sku}
                   </label>
@@ -224,7 +278,7 @@ export function InventoryWorkspace({
                     type="number"
                     min={0}
                     placeholder="قیمت اختصاصی"
-                    className={cn(inputClass, 'mt-1.5 w-32')}
+                    className={cn(inputClass, 'mt-1.5 w-32 tabular-nums')}
                     value={draft.price}
                     onChange={(event) => setDraft(row.variantId, { price: event.target.value })}
                     onKeyDown={(event) => {
@@ -236,18 +290,18 @@ export function InventoryWorkspace({
                   />
                 </Td>
                 <Td>
-                  <span className="flex flex-col items-stretch gap-1">
+                  <span className="flex flex-col items-stretch gap-1.5">
                     <button
                       type="button"
                       className={buttonClass.neutral}
                       aria-label={`ذخیرهٔ موجودی ${row.sku}`}
                       onClick={() => void saveStock(row)}
-                      disabled={saving[`${row.variantId}:stock`] === true}
+                      disabled={stockBusy}
                     >
-                      {saving[`${row.variantId}:stock`] ? (
+                      {stockBusy ? (
                         <Loader2 aria-hidden="true" size={14} />
                       ) : (
-                        <Save aria-hidden="true" size={14} />
+                        <Save aria-hidden="true" size={14} strokeWidth={1.6} />
                       )}
                       موجودی
                     </button>
@@ -256,12 +310,12 @@ export function InventoryWorkspace({
                       className={buttonClass.neutral}
                       aria-label={`ذخیرهٔ قیمت ${row.sku}`}
                       onClick={() => void savePrice(row)}
-                      disabled={saving[`${row.variantId}:price`] === true}
+                      disabled={priceBusy}
                     >
-                      {saving[`${row.variantId}:price`] ? (
+                      {priceBusy ? (
                         <Loader2 aria-hidden="true" size={14} />
                       ) : (
-                        <Save aria-hidden="true" size={14} />
+                        <Save aria-hidden="true" size={14} strokeWidth={1.6} />
                       )}
                       قیمت
                     </button>
@@ -270,11 +324,13 @@ export function InventoryWorkspace({
                     <span
                       role="status"
                       className={cn(
-                        'mt-1 flex items-center gap-1 text-cp-caption',
+                        'mt-1 flex items-center gap-1 text-cp-caption font-medium',
                         message.tone === 'ok' ? 'text-success' : 'text-danger',
                       )}
                     >
-                      {message.tone === 'ok' ? <Check aria-hidden="true" size={12} /> : null}
+                      {message.tone === 'ok' ? (
+                        <Check aria-hidden="true" size={12} />
+                      ) : null}
                       {message.text}
                     </span>
                   ) : null}

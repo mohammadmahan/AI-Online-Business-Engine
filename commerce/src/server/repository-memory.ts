@@ -48,6 +48,7 @@ import {
   type OrderStatusHistoryEntry,
   type PaymentAuthorizationRecord,
   type PlaceOrderWriteResult,
+  type ProductListFilter,
   type ProductListItem,
   type StorefrontHeadRow,
 } from './repository';
@@ -212,6 +213,27 @@ interface MemoryCustomerRow {
 type MemoryOrderItem = OrderItemView & { variantId: string | null };
 
 type MemoryOrderRow = Omit<OrderDetail, 'items'> & { items: MemoryOrderItem[] };
+
+/**
+ * D-198 Milestone 3 — the memory double's catalog filter, mirroring the SQL:
+ * a case-insensitive substring of the title or the slug, then the exact status.
+ */
+function matchesProductFilter(
+  product: { title: string; slug: string; status: ProductStatus },
+  filter: ProductListFilter,
+): boolean {
+  const search = filter.search?.trim().toLowerCase() ?? '';
+  if (search !== '') {
+    const haystack = `${product.title} ${product.slug}`.toLowerCase();
+    if (!haystack.includes(search)) {
+      return false;
+    }
+  }
+  if (filter.status !== undefined && product.status !== filter.status) {
+    return false;
+  }
+  return true;
+}
 
 export function createMemoryRepository(seed: MemoryRepositorySeed = {}): CommerceRepository {
   // Mutable because the panel can create a category (§1.1); the seed stays the
@@ -1038,32 +1060,52 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       };
     },
 
-    async listProducts(window = {}): Promise<ProductListItem[]> {
+    async listProducts(window = {}, filter = {}): Promise<ProductListItem[]> {
       return sliceWindow(
-        productsTable.map((product) => ({
-          id: product.id,
-          title: product.title,
-          slug: product.slug,
-          status: product.status,
-          basePrice: product.basePrice,
-          discountPrice: product.discountPrice,
-          variantCount: variantsTable.filter((row) => row.productId === product.id).length,
-          imageCount: imagesTable.filter((row) => row.productId === product.id).length,
-        })),
+        productsTable
+          .filter((product) => matchesProductFilter(product, filter))
+          .map((product) => ({
+            id: product.id,
+            title: product.title,
+            slug: product.slug,
+            status: product.status,
+            basePrice: product.basePrice,
+            discountPrice: product.discountPrice,
+            variantCount: variantsTable.filter((row) => row.productId === product.id).length,
+            imageCount: imagesTable.filter((row) => row.productId === product.id).length,
+          })),
         window,
       );
     },
 
-    async countProducts() {
-      return productsTable.length;
+    async countProducts(filter = {}) {
+      return productsTable.filter((product) => matchesProductFilter(product, filter)).length;
+    },
+
+    async listProductStockTotals(productIds) {
+      // The same rule as the SQL `sum(stock_quantity) group by product_id`: the
+      // total is over EVERY variant, active or not, because the database does
+      // not filter either.
+      const totals: Record<string, number> = {};
+      for (const id of productIds) {
+        if (!productsTable.some((product) => product.id === id)) {
+          continue;
+        }
+        totals[id] = variantsTable
+          .filter((row) => row.productId === id)
+          .reduce((sum, row) => sum + row.stockQuantity, 0);
+      }
+      return totals;
     },
 
     async countInventory() {
       return variantsTable.length;
     },
 
-    async countOrders() {
-      return ordersTable.length;
+    async countOrders(status?: OrderStatus) {
+      return status === undefined
+        ? ordersTable.length
+        : ordersTable.filter((order) => order.status === status).length;
     },
 
     async listTopSellingProducts(limit) {
@@ -1120,11 +1162,13 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       return true;
     },
 
-    async listOrders(window = {}): Promise<OrderListItem[]> {
+    async listOrders(window = {}, status?: OrderStatus): Promise<OrderListItem[]> {
       // The list view carries the head fields only — the address, postal code,
       // payment reference and line items belong to the detail read.
       return sliceWindow(
-        ordersTable.map((order) => ({
+        ordersTable
+          .filter((order) => status === undefined || order.status === status)
+          .map((order) => ({
         id: order.id,
         customerName: order.customerName,
         customerPhone: order.customerPhone,
@@ -1138,7 +1182,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         trackingCode: order.trackingCode,
         itemCount: order.itemCount,
         createdAt: order.createdAt,
-        })),
+          })),
         window,
       );
     },

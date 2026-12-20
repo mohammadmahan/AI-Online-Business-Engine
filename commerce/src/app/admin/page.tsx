@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { ActivityChart } from '@/components/admin/activity-chart';
 import { ConnectionMissing } from '@/components/admin/connection-notice';
 import { KpiStrip, type KpiTile } from '@/components/admin/kpi-strip';
-import { PaginationBar } from '@/components/ui/pagination';
 import {
   Badge,
   Card,
@@ -21,7 +20,6 @@ import { ORDER_STATUS_ROWS, buildActivityWindow, computeTrend } from '@/lib/anal
 import { formatCountFa, formatDateTimeFa, formatToman } from '@/lib/format';
 import { LOW_STOCK_THRESHOLD, inventorySummary } from '@/lib/inventory-rules';
 import { ORDER_STATUS_LABELS } from '@/lib/order-rules';
-import { parsePageRequest } from '@/lib/pagination';
 import { PRODUCT_STATUS_LABELS } from '@/lib/product-status';
 import { getRepository } from '@/server/db-context';
 import { getAnalyticsOverview } from '@/server/services/analytics';
@@ -54,8 +52,6 @@ import { listProductsPage } from '@/server/services/products';
 export const metadata: Metadata = { title: 'نمای کلی' };
 export const dynamic = 'force-dynamic';
 
-type SearchParams = Promise<Record<string, string | string[] | undefined>>;
-
 const STATUS_TONES: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = {
   PENDING: 'neutral',
   PAID: 'success',
@@ -67,11 +63,7 @@ const STATUS_TONES: Record<string, 'success' | 'warning' | 'danger' | 'neutral'>
   CANCELLED: 'neutral',
 };
 
-export default async function AdminOverviewPage({
-  searchParams,
-}: {
-  searchParams: SearchParams;
-}) {
+export default async function AdminOverviewPage() {
   const repository = getRepository();
   if (repository === null) {
     return (
@@ -85,16 +77,16 @@ export default async function AdminOverviewPage({
     );
   }
 
-  const params = await searchParams;
-  const [page, overview, inventory, allOrders, pendingJobs] = await Promise.all([
-    listProductsPage(repository, parsePageRequest(params)),
+  const [recentProducts, overview, inventory, allOrders, pendingJobs] = await Promise.all([
+    // Five rows, not the catalog: the list has its own page now (D-198 Milestone 3).
+    listProductsPage(repository, { page: 1, pageSize: 5, offset: 0 }),
     getAnalyticsOverview(repository),
     repository.listInventory(),
     // The activity window is computed from the same rows the cards aggregate.
     repository.listOrders(),
     repository.countSocialJobLog({ status: 'PENDING' }),
   ]);
-  const products = page.rows;
+  const products = recentProducts.rows;
   const summary = inventorySummary(inventory, LOW_STOCK_THRESHOLD);
   const activity = buildActivityWindow(allOrders);
   const recentOrders = allOrders.slice(0, 6);
@@ -420,84 +412,66 @@ export default async function AdminOverviewPage({
 
       <Card>
         <CardHeader
-          title="محصولات"
-          description="تعداد گونه‌ها و تصویرهای هر محصول."
+          title="تازه‌ترین محصول‌ها"
+          description="پنج محصول آخر با موجودی و وضعیت؛ فهرست کامل، جست‌وجو و پالایش در صفحهٔ محصول‌هاست."
           action={
-            <Link className={buttonClass.neutral} href="/admin/promotions">
-              کدهای تخفیف
+            <Link className={buttonClass.neutral} href="/admin/products">
+              فهرست محصول‌ها
             </Link>
           }
         />
-        {page.total === 0 ? (
-          <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
-            هنوز محصولی ثبت نشده است؛ از «افزودن محصول» شروع کنید.
-          </p>
+        {products.length === 0 ? (
+          <div className="flex flex-col items-start gap-3 rounded-cp border border-dashed border-edge-strong bg-surface-muted p-4">
+            <p className="text-cp-label text-ink-muted">
+              هنوز محصولی ثبت نشده است؛ از «افزودن محصول» شروع کنید.
+            </p>
+            <Link className={buttonClass.primary} href="/admin/products/new">
+              افزودن محصول
+            </Link>
+          </div>
         ) : (
-          <>
-            <Table
-              caption="فهرست محصولات"
-              head={
-                <tr>
-                  <Th>عنوان</Th>
-                  <Th>نشانی</Th>
-                  <Th>وضعیت</Th>
-                  <Th>قیمت پایه</Th>
-                  <Th>قیمت تخفیف‌دار</Th>
-                  <Th>گونه‌ها</Th>
-                  <Th>تصویرها</Th>
-                  <Th>عملیات</Th>
-                </tr>
-              }
-            >
-              {products.map((product) => (
-                <tr key={product.id}>
-                  <Td>{product.title}</Td>
-                  <Td>
-                    <span className="cp-code">{product.slug}</span>
-                  </Td>
-                  <Td>
-                    <Badge
-                      tone={
-                        product.status === 'PUBLISHED'
-                          ? 'success'
-                          : product.status === 'ARCHIVED'
-                            ? 'warning'
-                            : 'neutral'
-                      }
+          <Table
+            caption="تازه‌ترین محصول‌ها"
+            head={
+              <tr>
+                <Th>محصول</Th>
+                <Th>وضعیت</Th>
+                <Th>قیمت پایه</Th>
+                <Th>گونه‌ها</Th>
+              </tr>
+            }
+          >
+            {products.map((product) => (
+              <tr key={product.id} data-recent-product={product.id}>
+                <Td>
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <Link
+                      className="font-medium text-ink underline-offset-4 hover:underline"
+                      href={`/admin/products/${product.id}/edit`}
                     >
-                      {PRODUCT_STATUS_LABELS[product.status]}{' '}
-                      <span className="cp-code">{product.status}</span>
-                    </Badge>
-                  </Td>
-                  <Td className="whitespace-nowrap">{formatToman(product.basePrice)}</Td>
-                  <Td className="whitespace-nowrap">
-                    {product.discountPrice === null ? '—' : formatToman(product.discountPrice)}
-                  </Td>
-                  <Td>{formatCountFa(product.variantCount)}</Td>
-                  <Td>{formatCountFa(product.imageCount)}</Td>
-                  <Td>
-                    <div className="flex flex-col items-stretch gap-2">
-                      <Link className={buttonClass.primary} href={`/admin/products/${product.id}/edit`}>
-                        ویرایش محصول
-                      </Link>
-                      <Link
-                        className={buttonClass.neutral}
-                        href={`/admin/products/${product.id}/images`}
-                      >
-                        ویرایش تصویرها
-                      </Link>
-                    </div>
-                  </Td>
-                </tr>
-              ))}
-            </Table>
-            <PaginationBar
-              page={page}
-              basePath="/admin"
-              searchParams={params}
-              label="صفحه‌بندی محصولات"
-            />
-          </>
+                      {product.title}
+                    </Link>
+                    <span className="cp-code text-cp-caption text-ink-muted">{product.slug}</span>
+                  </span>
+                </Td>
+                <Td>
+                  <Badge
+                    tone={
+                      product.status === 'PUBLISHED'
+                        ? 'success'
+                        : product.status === 'ARCHIVED'
+                          ? 'warning'
+                          : 'neutral'
+                    }
+                  >
+                    {PRODUCT_STATUS_LABELS[product.status]}
+                  </Badge>
+                </Td>
+                <Td className="whitespace-nowrap tabular-nums">{formatToman(product.basePrice)}</Td>
+                <Td>{formatCountFa(product.variantCount)}</Td>
+              </tr>
+            ))}
+          </Table>
         )}
       </Card>
     </>

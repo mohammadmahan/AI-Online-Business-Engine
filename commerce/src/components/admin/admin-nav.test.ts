@@ -19,9 +19,17 @@ describe('admin navigation — current section', () => {
     assert.equal(isActive('/admin/products/new', '/admin/products/new'), true);
   });
 
-  it('marks the product item for its sub-pages (edit and gallery)', () => {
-    assert.equal(isActive('/admin/products/abc/edit', '/admin/products/new'), true);
-    assert.equal(isActive('/admin/products/abc/images', '/admin/products/new'), true);
+  it('marks the catalog list for product sub-pages (edit and gallery)', () => {
+    // Since the catalog list exists, editing a product IS the list's job; the
+    // creation form is a destination, not a section a merchant stays inside.
+    assert.equal(isActive('/admin/products/abc/edit', '/admin/products'), true);
+    assert.equal(isActive('/admin/products/abc/images', '/admin/products'), true);
+    assert.equal(isActive('/admin/products/abc/edit', '/admin/products/new'), false);
+  });
+
+  it('keeps the creation form exact', () => {
+    assert.equal(isActive('/admin/products/new', '/admin/products/new'), true);
+    assert.equal(isActive('/admin/products/new', '/admin/products'), true);
   });
 
   it('keeps the dashboard exact, so a sub-page is not "نمای کلی"', () => {
@@ -38,5 +46,6 @@ describe('admin navigation — current section', () => {
   it('does not mark the product item on an unrelated page', () => {
     assert.equal(isActive('/admin/categories', '/admin/products/new'), false);
     assert.equal(isActive('/admin/assistant', '/admin/products/new'), false);
+    assert.equal(isActive('/admin/categories', '/admin/products'), false);
   });
 });

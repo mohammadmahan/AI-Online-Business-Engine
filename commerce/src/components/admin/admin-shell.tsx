@@ -8,18 +8,18 @@ import {
   ListChecks,
   LogOut,
   Menu,
+  Package,
   Percent,
   PlusSquare,
   Tags,
   X,
 } from 'lucide-react';
-import type { Route } from 'next';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { isActive } from '@/components/admin/admin-nav';
+import { PANEL_SECTIONS, isActive, type ShellNavItem } from '@/components/admin/admin-nav';
 import { cn } from '@/lib/utils';
 
 /**
@@ -41,42 +41,10 @@ import { cn } from '@/lib/utils';
  * when it closes.
  */
 
-export interface ShellNavItem {
-  href: Route;
-  label: string;
-  icon: 'dashboard' | 'add' | 'categories' | 'inventory' | 'orders' | 'jobs' | 'promotions' | 'assistant';
-}
-
-/**
- * One list, two containers. `analytics` is the dashboard itself; the rest are
- * grouped the way a merchant works: catalog, then selling, then publishing.
- */
-export const SHELL_SECTIONS: ReadonlyArray<{ title: string | null; items: readonly ShellNavItem[] }> = [
-  {
-    title: null,
-    items: [{ href: '/admin', label: 'نمای کلی', icon: 'dashboard' }],
-  },
-  {
-    title: 'کاتالوگ',
-    items: [
-      { href: '/admin/products/new', label: 'افزودن محصول', icon: 'add' },
-      { href: '/admin/categories', label: 'دسته‌بندی‌ها', icon: 'categories' },
-      { href: '/admin/inventory', label: 'موجودی و قیمت', icon: 'inventory' },
-    ],
-  },
-  {
-    title: 'فروش و انتشار',
-    items: [
-      { href: '/admin/orders', label: 'سفارش‌ها', icon: 'orders' },
-      { href: '/admin/promotions', label: 'تخفیف‌ها', icon: 'promotions' },
-      { href: '/admin/jobs', label: 'گزارش کارها', icon: 'jobs' },
-      { href: '/admin/assistant', label: 'دستیار هوش مصنوعی', icon: 'assistant' },
-    ],
-  },
-];
-
+/** The icon per navigation entry, keyed by the data list's own vocabulary. */
 const ICONS = {
   dashboard: LayoutDashboard,
+  products: Package,
   add: PlusSquare,
   categories: Tags,
   inventory: Boxes,
@@ -139,7 +107,7 @@ function NavTree({
 }) {
   return (
     <nav aria-label="بخش‌های پنل" className="flex flex-col gap-4">
-      {SHELL_SECTIONS.map((section, index) => (
+      {PANEL_SECTIONS.map((section, index) => (
         <div key={section.title ?? `section-${index}`} className="flex flex-col gap-1">
           {section.title === null ? null : (
             <p className="px-3 pb-1 text-cp-caption font-medium text-ink-muted">{section.title}</p>

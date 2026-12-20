@@ -19,7 +19,12 @@ import {
 
 import type { MediaEnvironment } from '../media';
 import { validateImageReferences } from '../media/image-references';
-import type { CommerceRepository, NewProductGraph, ProductListItem } from '../repository';
+import type {
+  CommerceRepository,
+  NewProductGraph,
+  ProductListFilter,
+  ProductListItem,
+} from '../repository';
 
 /**
  * D-172 §2.1 — product ingestion (server half).
@@ -389,10 +394,37 @@ export async function listProducts(repo: CommerceRepository): Promise<ProductLis
 export async function listProductsPage(
   repo: CommerceRepository,
   request: PageRequest,
+  filter: ProductListFilter = {},
 ): Promise<Page<ProductListItem>> {
+  // Rows and total share ONE filter object, so the pager's "1 to 20 of 43"
+  // always describes the set the table shows.
   const [rows, total] = await Promise.all([
-    repo.listProducts({ limit: request.pageSize, offset: request.offset }),
-    repo.countProducts(),
+    repo.listProducts({ limit: request.pageSize, offset: request.offset }, filter),
+    repo.countProducts(filter),
   ]);
   return buildPage(rows, total, request);
+}
+
+/**
+ * D-198 Milestone 3 — the catalog list's page, with each product's stock.
+ *
+ * The stock totals are fetched for exactly the ids on this page (one grouped
+ * query), not for the whole catalog: the list answers "what can I sell?" per
+ * visible row, and a page of 20 does not need the other 900 summed.
+ */
+export interface ProductCatalogRow extends ProductListItem {
+  stockTotal: number;
+}
+
+export async function listProductCatalogPage(
+  repo: CommerceRepository,
+  request: PageRequest,
+  filter: ProductListFilter = {},
+): Promise<Page<ProductCatalogRow>> {
+  const page = await listProductsPage(repo, request, filter);
+  const totals = await repo.listProductStockTotals(page.rows.map((row) => row.id));
+  return {
+    ...page,
+    rows: page.rows.map((row) => ({ ...row, stockTotal: totals[row.id] ?? 0 })),
+  };
 }

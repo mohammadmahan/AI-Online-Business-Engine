@@ -1,75 +1,83 @@
-'use client';
-
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-
-import { cn } from '@/lib/utils';
+import type { Route } from 'next';
 
 /**
- * D-177 Step 4 — the panel's section navigation.
+ * D-177 Step 4 / D-198 Milestone 3 — the panel's navigation, as DATA.
  *
- * A client component only to read the current path for the active underline.
- * The links, their labels and their order are the same as the layout's old
- * bordered buttons; the row now scrolls sideways on a phone instead of wrapping
- * into three rows that made the masthead 262px tall.
+ * The links, their labels and their order live here so the sidebar, the phone
+ * drawer and the tests all read one list; Phase 1 briefly had this table twice
+ * (here and in the shell), which is exactly the drift a single source prevents.
+ *
+ * The component that renders it is `AdminShell` (a client component, because the
+ * current path decides the active item and the drawer needs state).
  */
 
-const NAV = [
-  { href: '/admin', label: 'نمای کلی' },
-  { href: '/admin/products/new', label: 'افزودن محصول' },
-  { href: '/admin/categories', label: 'دسته‌بندی‌ها' },
-  { href: '/admin/inventory', label: 'موجودی و قیمت' },
-  { href: '/admin/orders', label: 'سفارش‌ها' },
-  { href: '/admin/promotions', label: 'تخفیف‌ها' },
-  { href: '/admin/jobs', label: 'گزارش کارها' },
-  { href: '/admin/assistant', label: 'دستیار هوش مصنوعی' },
-] as const;
+export type ShellNavIcon =
+  | 'dashboard'
+  | 'products'
+  | 'add'
+  | 'categories'
+  | 'inventory'
+  | 'orders'
+  | 'jobs'
+  | 'promotions'
+  | 'assistant';
+
+export interface ShellNavItem {
+  href: Route;
+  label: string;
+  icon: ShellNavIcon;
+}
+
+export const PANEL_SECTIONS: ReadonlyArray<{ title: string | null; items: readonly ShellNavItem[] }> = [
+  {
+    title: null,
+    items: [{ href: '/admin', label: 'نمای کلی', icon: 'dashboard' }],
+  },
+  {
+    title: 'کاتالوگ',
+    items: [
+      { href: '/admin/products', label: 'محصول‌ها', icon: 'products' },
+      { href: '/admin/products/new', label: 'افزودن محصول', icon: 'add' },
+      { href: '/admin/categories', label: 'دسته‌بندی‌ها', icon: 'categories' },
+      { href: '/admin/inventory', label: 'موجودی و قیمت', icon: 'inventory' },
+    ],
+  },
+  {
+    title: 'فروش و انتشار',
+    items: [
+      { href: '/admin/orders', label: 'سفارش‌ها', icon: 'orders' },
+      { href: '/admin/promotions', label: 'تخفیف‌ها', icon: 'promotions' },
+      { href: '/admin/jobs', label: 'گزارش کارها', icon: 'jobs' },
+      { href: '/admin/assistant', label: 'دستیار هوش مصنوعی', icon: 'assistant' },
+    ],
+  },
+];
 
 /**
- * `سفارش‌ها` and its sub-pages (`/orders/[id]/slip`) light up together, and the
- * product sub-pages (`/products/[id]/edit`, `/products/[id]/images`) belong to
- * the `افزودن محصول` item, the panel's only product destination. Without that
- * second rule a merchant editing a product sees no current section at all
- * (D-198 Milestone 3, E-10). Exported so the mapping is unit tested.
+ * Which item is current, for `aria-current="page"`.
+ *
+ *  - `/admin` is exact, so no sub-page claims the dashboard;
+ *  - the catalog list owns every product sub-page (`[id]/edit`, `[id]/images`),
+ *    because editing a product IS the catalog list's job — before the list
+ *    existed these pages marked «افزودن محصول», which was the only product
+ *    destination (audit E-10);
+ *  - «افزودن محصول» is therefore an exact destination again: it is a form, not a
+ *    section a merchant remains inside;
+ *  - every other section owns its own sub-pages (`/orders/[id]/slip`).
+ *
+ * Exported and unit tested: this mapping is the only thing a screen reader uses
+ * to say where the merchant is.
  */
 export function isActive(pathname: string, href: string): boolean {
   if (pathname === href) {
     return true;
   }
-  if (href === '/admin/products/new') {
-    // Exact match is already handled above; this covers the edit and gallery
-    // pages, which are the same product surface.
-    return pathname.startsWith('/admin/products/');
+  if (href === '/admin') {
+    return false;
   }
-  return href !== '/admin' && pathname.startsWith(`${href}/`);
-}
-
-export function AdminNav() {
-  const pathname = usePathname();
-
-  return (
-    <nav aria-label="بخش‌های پنل" className="mx-auto max-w-6xl px-4 sm:px-8">
-      <ul className="cp-scroll flex gap-1 overflow-x-auto">
-        {NAV.map((item) => {
-          const active = isActive(pathname, item.href);
-          return (
-            <li key={item.href} className="shrink-0">
-              <Link
-                href={item.href}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 text-cp-label transition-colors duration-150',
-                  active
-                    ? 'border-ink font-semibold text-ink'
-                    : 'border-transparent text-ink-muted hover:border-edge-strong hover:text-ink',
-                )}
-              >
-                {item.label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
-  );
+  if (href === '/admin/products/new') {
+    // Exact only (handled above): a product page is not the creation form.
+    return false;
+  }
+  return pathname.startsWith(`${href}/`);
 }

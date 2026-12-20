@@ -58,10 +58,11 @@ export async function listOrders(repo: CommerceRepository) {
 export async function listOrdersPage(
   repo: CommerceRepository,
   request: PageRequest,
+  status?: OrderStatus,
 ): Promise<Page<OrderListItem>> {
   const [rows, total] = await Promise.all([
-    repo.listOrders({ limit: request.pageSize, offset: request.offset }),
-    repo.countOrders(),
+    repo.listOrders({ limit: request.pageSize, offset: request.offset }, status),
+    repo.countOrders(status),
   ]);
   return buildPage(rows, total, request);
 }

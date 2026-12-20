@@ -1,10 +1,16 @@
 import type { Metadata } from 'next';
+import type { Route } from 'next';
+import Link from 'next/link';
 
 import { ConnectionMissing } from '@/components/admin/connection-notice';
 import { OrderWorkspace } from '@/components/admin/order-workspace';
 import { PaginationBar } from '@/components/ui/pagination';
-import { PageHeader } from '@/components/ui/primitives';
-import { parsePageRequest } from '@/lib/pagination';
+import { PageHeader, buttonClass } from '@/components/ui/primitives';
+import { ORDER_STATUS_ROWS } from '@/lib/analytics-rules';
+import { formatCountFa } from '@/lib/format';
+import { ORDER_STATUS_LABELS } from '@/lib/order-rules';
+import { parsePageRequest, type RawPageParams } from '@/lib/pagination';
+import { cn } from '@/lib/utils';
 import { getRepository } from '@/server/db-context';
 import { listOrdersPage } from '@/server/services/orders';
 
@@ -17,12 +23,40 @@ import { listOrdersPage } from '@/server/services/orders';
  *
  * D-198 C6 — the table renders ONE page (`?page=`, `?pageSize=`), so a shop
  * with thousands of orders no longer ships every row to the browser.
+ *
+ * The status filter is a GET link, so a filtered list can be refreshed,
+ * bookmarked and paginated without losing its filter.
  */
 
 export const metadata: Metadata = { title: 'سفارش‌ها' };
 export const dynamic = 'force-dynamic';
 
-type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+type SearchParams = Promise<RawPageParams>;
+
+type OrderStatusValue = (typeof ORDER_STATUS_ROWS)[number]['status'];
+
+const VALID_STATUSES = new Set<string>(ORDER_STATUS_ROWS.map((row) => row.status));
+
+function firstValue(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function parseStatus(params: RawPageParams): OrderStatusValue | undefined {
+  const raw = firstValue(params.status)?.trim().toUpperCase();
+  return raw !== undefined && VALID_STATUSES.has(raw) ? (raw as OrderStatusValue) : undefined;
+}
+
+function statusHref(status: string | undefined, pageSize: string | undefined): Route {
+  const query = new URLSearchParams();
+  if (status !== undefined) {
+    query.set('status', status);
+  }
+  if (pageSize !== undefined && pageSize !== '') {
+    query.set('pageSize', pageSize);
+  }
+  const suffix = query.toString();
+  return (suffix === '' ? '/admin/orders' : `/admin/orders?${suffix}`) as Route;
+}
 
 export default async function OrdersPage({ searchParams }: { searchParams: SearchParams }) {
   const repository = getRepository();
@@ -37,7 +71,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
 
   const params = await searchParams;
   const request = parsePageRequest(params);
-  const page = await listOrdersPage(repository, request);
+  const status = parseStatus(params);
+  const page = await listOrdersPage(repository, request, status);
+  const pageSizeParam = firstValue(params.pageSize);
 
   return (
     <>
@@ -45,7 +81,63 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
         title="سفارش‌ها"
         description="تغییر وضعیت فقط در مسیرهای مجاز، ثبت کد رهگیری و چاپ فاکتور بسته‌بندی."
       />
-      <OrderWorkspace orders={page.rows} />
+
+      <section
+        className="mb-4 rounded-cp border border-edge bg-surface p-4 shadow-sm"
+        aria-label="پالایش سفارش‌ها"
+      >
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-edge pb-3">
+          <div className="min-w-0">
+            <p className="text-cp-label font-semibold text-ink">وضعیت سفارش</p>
+            <p className="mt-0.5 text-cp-caption text-ink-muted">
+              {formatCountFa(page.total)} سفارش
+              {status === undefined ? ' در همهٔ وضعیت‌ها' : ` با وضعیت «${ORDER_STATUS_LABELS[status]}»`}
+            </p>
+          </div>
+          {status === undefined ? null : (
+            <Link className={buttonClass.neutral} href={statusHref(undefined, pageSizeParam)}>
+              پاک کردن فیلتر
+            </Link>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <Link
+            href={statusHref(undefined, pageSizeParam)}
+            aria-current={status === undefined ? 'page' : undefined}
+            className={cn(
+              buttonClass.neutral,
+              status === undefined && 'border-primary bg-primary text-on-primary hover:bg-primary',
+            )}
+          >
+            همه
+          </Link>
+          {ORDER_STATUS_ROWS.map((row) => (
+            <Link
+              key={row.status}
+              href={statusHref(row.status, pageSizeParam)}
+              aria-current={status === row.status ? 'page' : undefined}
+              className={cn(
+                buttonClass.neutral,
+                status === row.status && 'border-primary bg-primary text-on-primary hover:bg-primary',
+              )}
+            >
+              {row.label}
+              <span className="cp-code hidden text-cp-caption opacity-80 sm:inline">
+                {row.status}
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <OrderWorkspace
+        orders={page.rows}
+        emptyMessage={
+          status === undefined
+            ? 'سفارشی ثبت نشده است.'
+            : `در وضعیت «${ORDER_STATUS_LABELS[status]}» سفارشی نیست.`
+        }
+      />
       <PaginationBar
         page={page}
         basePath="/admin/orders"

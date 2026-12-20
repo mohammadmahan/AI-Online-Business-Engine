@@ -291,8 +291,8 @@ export function ProductIngestionForm({
 
       <Card>
         <CardHeader
-          title="اطلاعات محصول"
-          description="فیلدهای ستاره‌دار الزامی‌اند. قیمت‌ها به تومان و عدد صحیح وارد می‌شوند."
+          title="هویت محصول"
+          description="نام، نشانی و دسته. نشانی همان آدرس صفحهٔ محصول در فروشگاه است."
         />
         <div className="grid gap-4 md:grid-cols-2">
           <Field
@@ -376,6 +376,15 @@ export function ProductIngestionForm({
               <option value="PUBLISHED">منتشرشده (PUBLISHED)</option>
             </select>
           </Field>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="قیمت و مشخصات پارچه"
+          description="قیمت‌ها به تومان و عدد صحیح ذخیره می‌شوند؛ قیمت تخفیف‌دار نمی‌تواند از قیمت پایه بیشتر باشد."
+        />
+        <div className="grid gap-4 md:grid-cols-2">
           <Field
             label="قیمت پایه (تومان)"
             htmlFor="base-price"
@@ -444,6 +453,16 @@ export function ProductIngestionForm({
               placeholder="مثال: بهاره، تابستانه"
             />
           </Field>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="متن و توضیح"
+          description="متن خام ورودی موتور کپی است؛ توضیح HTML و توضیح متا از همین متن ساخته می‌شود."
+        />
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="md:col-span-2">
           <Field
             label="توضیح خام (ورودی موتور هوش مصنوعی)"
             htmlFor="raw"
@@ -476,6 +495,7 @@ export function ProductIngestionForm({
               onChange={(event) => setCareInstructions(event.target.value)}
             />
           </Field>
+          </div>
         </div>
       </Card>
 
@@ -532,11 +552,20 @@ export function ProductIngestionForm({
         ) : null}
       </Card>
 
-      <div className="flex flex-wrap items-center gap-3">
+      {/*
+        The actions bar sticks to the bottom of the viewport on a long form: this
+        page is six cards tall, and a submit button only at the end means a
+        merchant scrolls past the whole form to save. It stays inside the <form>,
+        so Enter still submits.
+      */}
+      <div
+        className="sticky bottom-0 z-20 -mx-1 flex flex-wrap items-center justify-between gap-3 rounded-cp border border-edge bg-surface/95 px-3 py-2 shadow-sm backdrop-blur-sm"
+        data-form-actions
+      >
         <button type="submit" className={buttonClass.primary} disabled={result.kind === 'busy'}>
           {result.kind === 'busy' ? 'در حال ثبت…' : 'ثبت محصول'}
         </button>
-        <span className="text-cp-caption text-ink-muted">
+        <span className="hidden text-cp-caption text-ink-muted sm:inline">
           {formatCountFa(rows.length)} ترکیب آمادهٔ ثبت · {formatCountFa(images.length)} تصویر پیوست
         </span>
       </div>

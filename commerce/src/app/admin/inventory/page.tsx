@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 
 import { ConnectionMissing } from '@/components/admin/connection-notice';
 import { InventoryWorkspace } from '@/components/admin/inventory-workspace';
 import { PaginationBar } from '@/components/ui/pagination';
-import { PageHeader, Placeholder } from '@/components/ui/primitives';
+import { PageHeader, Placeholder, buttonClass } from '@/components/ui/primitives';
+import { formatCountFa } from '@/lib/format';
 import { parsePageRequest } from '@/lib/pagination';
 import { getRepository } from '@/server/db-context';
 import { listInventoryPage } from '@/server/services/inventory';
@@ -43,6 +45,11 @@ export default async function InventoryPage({ searchParams }: { searchParams: Se
       <PageHeader
         title="موجودی و قیمت"
         description="ویرایش درجای موجودی و قیمت گونه‌ها، با نشان هشدار موجودی کم."
+        action={
+          <Link className={buttonClass.primary} href="/admin/products/new">
+            افزودن محصول
+          </Link>
+        }
       />
       {page.total === 0 ? (
         <Placeholder>
@@ -51,6 +58,9 @@ export default async function InventoryPage({ searchParams }: { searchParams: Se
         </Placeholder>
       ) : (
         <>
+          <p className="mb-2 text-cp-caption text-ink-muted" data-inventory-total>
+            {formatCountFa(page.total)} گونه در کل
+          </p>
           <InventoryWorkspace rows={page.rows} />
           <PaginationBar
             page={page}

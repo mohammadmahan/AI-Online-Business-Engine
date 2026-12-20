@@ -1,6 +1,6 @@
 'use client';
 
-import { Loader2, Printer, Truck } from 'lucide-react';
+import { ClipboardList, Loader2, Printer, Truck } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 
@@ -41,6 +41,17 @@ type Message = { tone: 'ok' | 'error'; text: string };
 
 const TRACKING_ERROR_ID = 'tracking-code-error';
 
+const STATUS_TONES: Record<OrderStatus, 'success' | 'warning' | 'danger' | 'neutral'> = {
+  PENDING: 'neutral',
+  PAID: 'success',
+  PROCESSING: 'warning',
+  SHIPPED: 'warning',
+  DELIVERED: 'success',
+  RETURNED: 'danger',
+  REFUNDED: 'danger',
+  CANCELLED: 'neutral',
+};
+
 export const TRACKING_SAVED_MESSAGE =
   'کد رهگیری ثبت شد. پیامک اطلاع‌رسانی هنوز فعال نیست (فاز ۶).';
 
@@ -59,7 +70,13 @@ export function trackingSaveFeedback(
     : { close: false, error: response.message };
 }
 
-export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
+export function OrderWorkspace({
+  orders,
+  emptyMessage = 'سفارشی ثبت نشده است.',
+}: {
+  orders: OrderListItem[];
+  emptyMessage?: string;
+}) {
   const [messages, setMessages] = useState<Record<string, Message>>({});
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   // The row is server-rendered, so a successful write must be reflected here at
@@ -145,11 +162,17 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
       <CardHeader
         title="سفارش‌ها"
         description="تغییر وضعیت فقط در مسیرهای مجاز انجام می‌شود؛ فاکتور بسته‌بندی قابل چاپ است."
+        action={
+          <Badge tone="neutral">
+            <ClipboardList aria-hidden="true" size={13} strokeWidth={1.6} />
+            {formatCountFa(orders.length)} سفارش
+          </Badge>
+        }
       />
 
       {orders.length === 0 ? (
-        <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
-          سفارشی ثبت نشده است.
+        <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-4 text-cp-label text-ink-muted">
+          {emptyMessage}
         </p>
       ) : (
         <Table
@@ -171,40 +194,59 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
             const effectiveTracking = overrides[order.id]?.trackingCode ?? order.trackingCode;
             const options = nextStatuses(effectiveStatus);
             const message = messages[order.id];
+            const rowBusy = busy[order.id] === true;
             return (
-              <tr key={order.id}>
+              <tr key={order.id} aria-busy={rowBusy || undefined}>
                 <Td>
-                  <span className="cp-code">{order.id.slice(0, 8)}</span>
-                  <span className="mt-1 block whitespace-nowrap text-cp-caption text-ink-muted">
-                    {formatDateTimeFa(order.createdAt)}
+                  <span className="flex flex-col gap-0.5">
+                    <span className="cp-code font-semibold text-ink">{order.id.slice(0, 8)}</span>
+                    <span className="whitespace-nowrap text-cp-caption text-ink-muted">
+                      {formatDateTimeFa(order.createdAt)}
+                    </span>
                   </span>
                 </Td>
                 <Td className="whitespace-nowrap">
-                  {order.customerName}
-                  <span className="block cp-code text-cp-caption text-ink-muted">
-                    {order.customerPhone}
+                  <span className="flex flex-col gap-0.5">
+                    <span className="font-medium text-ink">{order.customerName}</span>
+                    <span className="cp-code text-cp-caption text-ink-muted">
+                      {order.customerPhone}
+                    </span>
                   </span>
                 </Td>
                 <Td>
-                  <Badge tone={effectiveStatus === 'CANCELLED' ? 'danger' : effectiveStatus === 'SHIPPED' ? 'success' : 'neutral'}>
-                    {ORDER_STATUS_LABELS[effectiveStatus]} <span className="cp-code">{effectiveStatus}</span>
-                  </Badge>
-                  <span className="mt-1 block whitespace-nowrap text-cp-caption text-ink-muted">
-                    {formatCountFa(order.itemCount)} قلم
+                  <span className="flex flex-col items-start gap-1">
+                    <Badge tone={STATUS_TONES[effectiveStatus]}>
+                      {ORDER_STATUS_LABELS[effectiveStatus]}{' '}
+                      <span className="cp-code">{effectiveStatus}</span>
+                    </Badge>
+                    <span className="whitespace-nowrap text-cp-caption text-ink-muted">
+                      {formatCountFa(order.itemCount)} قلم
+                    </span>
                   </span>
                 </Td>
-                <Td className="whitespace-nowrap">{formatToman(order.totalAmount)}</Td>
+                <Td className="whitespace-nowrap font-semibold tabular-nums text-ink">
+                  {formatToman(order.totalAmount)}
+                </Td>
                 <Td className="whitespace-nowrap">
-                  {order.carrierName ?? LEGACY_CARRIER_LABEL}
-                  <span className="block cp-code text-cp-caption text-ink-muted">
-                    {order.carrierId ?? '—'}
+                  <span className="flex flex-col gap-0.5">
+                    <span className="text-ink">{order.carrierName ?? LEGACY_CARRIER_LABEL}</span>
+                    <span className="cp-code text-cp-caption text-ink-muted">
+                      {order.carrierId ?? '—'}
+                    </span>
                   </span>
                 </Td>
                 <Td className="whitespace-nowrap">
-                  <span className="cp-code">{formatMachineCode(effectiveTracking)}</span>
+                  <span
+                    className={cn(
+                      'cp-code',
+                      effectiveTracking === null ? 'text-ink-muted' : 'text-ink',
+                    )}
+                  >
+                    {formatMachineCode(effectiveTracking)}
+                  </span>
                 </Td>
                 <Td>
-                  <div className="flex flex-col gap-1">
+                  <div className="flex min-w-48 flex-col gap-1.5">
                     {options.length === 0 ? (
                       <span className="text-cp-caption text-ink-muted">
                         وضعیت پایانی — تغییر مجاز نیست.
@@ -218,7 +260,7 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
                           id={`status-${order.id}`}
                           className={inputClass}
                           value=""
-                          disabled={busy[order.id] === true}
+                          disabled={rowBusy}
                           onChange={(event) => {
                             const value = event.target.value;
                             if (value.length > 0) {
@@ -240,28 +282,30 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
                       </>
                     )}
 
-                    {canSetTracking(effectiveStatus) ? (
-                      <button
-                        type="button"
+                    <div className="flex flex-wrap gap-1.5">
+                      {canSetTracking(effectiveStatus) ? (
+                        <button
+                          type="button"
+                          className={buttonClass.neutral}
+                          onClick={() => {
+                            setTrackingOrderId(order.id);
+                            setTrackingValue(effectiveTracking ?? '');
+                            setTrackingError(null);
+                          }}
+                        >
+                          <Truck aria-hidden="true" size={14} strokeWidth={1.6} /> ثبت کد رهگیری
+                        </button>
+                      ) : null}
+
+                      <Link
+                        href={`/admin/orders/${order.id}/slip`}
                         className={buttonClass.neutral}
-                        onClick={() => {
-                          setTrackingOrderId(order.id);
-                          setTrackingValue(effectiveTracking ?? '');
-                          setTrackingError(null);
-                        }}
                       >
-                        <Truck aria-hidden="true" size={14} /> ثبت کد رهگیری
-                      </button>
-                    ) : null}
+                        <Printer aria-hidden="true" size={14} strokeWidth={1.6} /> فاکتور بسته‌بندی
+                      </Link>
+                    </div>
 
-                    <Link
-                      href={`/admin/orders/${order.id}/slip`}
-                      className={buttonClass.neutral}
-                    >
-                      <Printer aria-hidden="true" size={14} /> فاکتور بسته‌بندی
-                    </Link>
-
-                    {busy[order.id] === true ? (
+                    {rowBusy ? (
                       <span className="flex items-center gap-1 text-cp-caption text-ink-muted">
                         <Loader2 aria-hidden="true" size={12} /> در حال ذخیره…
                       </span>
@@ -270,7 +314,7 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
                       <span
                         role="status"
                         className={cn(
-                          'text-cp-caption',
+                          'text-cp-caption font-medium',
                           message.tone === 'ok' ? 'text-success' : 'text-danger',
                         )}
                       >
@@ -302,7 +346,7 @@ export function OrderWorkspace({ orders }: { orders: OrderListItem[] }) {
       >
         {pendingChange === null ? null : (
           <>
-            <p className="text-cp-label text-ink">
+            <p className="text-cp-label leading-relaxed text-ink">
               {transitionConfirmation(pendingChange.status).body}
             </p>
             <p className="mt-2 flex flex-wrap items-center gap-2 text-cp-label">
