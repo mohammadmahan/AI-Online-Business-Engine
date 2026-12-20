@@ -6878,15 +6878,28 @@ credential, a live payment/SMS call, a production migration or a deploy
       transactional email and account/OTP checkout stay open as separate
       owner-approved steps.
 
-**Milestone 3 — Admin UX audit roadmap (owner-approved planning, 2026-12-20) — PLANNED**
+**Milestone 3 — Admin UX audit roadmap (owner-approved planning, 2026-12-20) — STAGE A–F COMPLETED**
 
-- [ ] Execute the browser UX audit of `/admin/**` using
+- [x] Execute the browser UX audit of `/admin/**` using
       [`docs/roadmap/ADMIN_UX_AUDIT_TRACK.md`](docs/roadmap/ADMIN_UX_AUDIT_TRACK.md).
       Only the planning roadmap is recorded; no browser review has run. Use
       loopback only, a synthetic admin identity and synthetic data, and the
       disposable harness on `127.0.0.1:55431`. Never use the demo database on
       port `55433` for write-capable checks. No code changes, installs, staging,
       commits, or pushes are part of the audit.
+      **Completion note (2026-12-20, Stage F):** the Stage A–E audit ran on
+      loopback with synthetic data; findings E-01–E-11 are dispositioned in the
+      audit report. Batch 1 (`E-01`, `E-02`, `E-04`, `E-06` boundary doc,
+      `E-09`, `E-11`, plus dev quick-login regression tests) is committed in
+      `47f7dbc`; Batch 2 (`E-03`, `E-05`, `E-07`, `E-08`, `E-10`) is
+      committed in `9477575`. `E-06` is accepted as the stateless signed-cookie
+      boundary documented in `commerce/README.md`: 8-hour TTL, HttpOnly,
+      SameSite=Lax, Secure in production, sign-out clears only the browser
+      cookie; no server-side session store or schema change. Sanity gate:
+      typecheck, lint, 964 tests pass / 0 fail. No schema, live SMS/payment/
+      Telegram/AI provider call, deploy or push. D-198 Milestone 3 itself stays
+      partially done: the job/log view and gallery-thumbnail display remain
+      open, so this remediation does not close Milestone 3.
 
 **Phase 1 deliverables — DONE, 2026-12-14**
 

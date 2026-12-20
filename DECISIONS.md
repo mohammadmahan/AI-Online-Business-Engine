@@ -8810,6 +8810,34 @@ variations). The remaining unverified items are the browser reviews and live
 runs recorded in each phase's section; no milestone authorizes a credential, a
 production migration or a deploy.
 
+### 10. Stage F — Admin UX audit remediation completed (2026-12-20)
+
+**Amendment (append-only).** The owner-approved `/admin/**` audit
+(`docs/roadmap/ADMIN_UX_AUDIT_TRACK.md`, D-198 Milestone 3) completed Stages
+A–E on loopback with a synthetic identity and synthetic data. Findings
+E-01–E-11 are dispositioned in the scratchpad audit report. Batch 1
+(`E-01`, `E-02`, `E-04`, `E-06` boundary documentation, `E-09`, `E-11`, plus
+the development quick-login regression tests) is committed in `47f7dbc`; Batch 2
+(`E-03`, `E-05`, `E-07`, `E-08`, `E-10`) is committed in `9477575`. No push
+was made.
+
+**E-06 — accepted session boundary.** The single-operator panel keeps the
+stateless signed-cookie design: 8-hour TTL, HttpOnly, `SameSite=Lax`, Secure in
+production, HMAC-SHA256 over expiry and operator name; sign-out clears only the
+browser cookie and an unexpired copied cookie remains valid until expiry (or
+until `ADMIN_USERNAME`/`ADMIN_SESSION_SECRET` rotation). No server-side session
+store, revocation table, or schema change is introduced in this stage; this is
+documented in `commerce/README.md` and is an accepted boundary, not a defect
+left open.
+
+**Verification.** `npm run typecheck` exit 0, `npm run lint` exit 0, `npm test`
+964 tests pass / 0 fail; the updated views were rechecked with axe WCAG 2.2 AA
+(0 violations) and browser flows verified the E-01–E-11 fixes. No database
+schema change, live SMS/payment/Telegram/AI provider call, deployment or push
+was made. **D-198 Milestone 3 remains partially done:** the job/log view and
+gallery-thumbnail display stay open; this remediation does not close the
+milestone.
+
 ## D-199: 360° product spin viewer and merchant batch upload pipeline
 
 **Date:** 2026-12-18 · **Status:** ACCEPTED — IMPLEMENTED and VERIFIED locally.
