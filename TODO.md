@@ -6863,20 +6863,35 @@ credential, a live payment/SMS call, a production migration or a deploy
       shutdown), B2/A10 (retry, backoff, dead-letter, manual retry/dismiss) and
       A7 (media variants) are implemented; failure alerting,
       payment-verification checks and the stock/restock ledger stay open.
-- [ ] **Milestone 3 — Admin UX**: sales analytics, job/log view, paginated
-      lists and gallery thumbnails in the merchant panel. **Partially DONE,
-      2026-12-20** — A9 (revenue/status/low-stock/top-seller overview), C6
-      (server-side pagination for orders, products and inventory), C1
-      (structured province/city address), C5 (approved size/colour
-      enforcement) and the gallery-thumbnail display are implemented; the
-      job/log view stays open. The columns named by C1/C5/C6 needed no
-      migration.
+- [x] **Milestone 3 — Admin UX**: sales analytics, job/log view, paginated
+      lists and gallery thumbnails in the merchant panel. **DONE, 2026-12-20** —
+      A9 (revenue/status/low-stock/top-seller overview), C6 (server-side
+      pagination for orders, products and inventory), C1 (structured
+      province/city address), C5 (approved size/colour enforcement), the
+      gallery-thumbnail display and the job/log view are all implemented. The
+      columns named by C1/C5/C6 needed no migration.
       **Gallery thumbnails (2026-12-20):** `getProductImageEditor` now returns
       `thumbnailUrl`, the editor previews the stored 400 px WebP variant and
       falls back to the original for a pre-variant row (`galleryPreviewUrl` in
       `commerce/src/lib/product-images.ts`), each row links to the full-size
       file, and the preview is 64 px on a phone and 80 px from `sm` up. No schema
       change: `product_images.thumbnail_url` already existed from A7.
+      **Job/log view (2026-12-20):** `/admin/jobs` reads the EXISTING
+      `social_publish_jobs` queue — no general job table and no migration. It
+      pages with the C6 helpers (10/20/50, default 20), filters by status
+      (all seven enum values) and channel (four), joins the product title, shows
+      the iteration, the attempt count and the `updated_at` lease stamp, and
+      expands `last_error_stack` in a native `<details>` (12 lines, rest
+      counted). Read-only: retry/dismiss/cancel stay on the product page that
+      owns the job. No retention/purge job, as agreed. `listSocialJobLog` /
+      `countSocialJobLog` are implemented in both repositories so the read
+      cannot drift; `src/lib/social-job-log.ts` holds the filter parser and the
+      stack formatter, and `src/server/services/social-job-log.ts` the page read.
+      Verified on the loopback harness `127.0.0.1:55431` with four synthetic
+      rows: 4/4 unfiltered, 1 FAILED, 2 TELEGRAM, 1 FAILED+TELEGRAM, pager
+      «۱ تا ۴ از ۴», two expandable stacks, 0 axe WCAG 2.2 AA violations at
+      1280×800 and 390×844, no document overflow, `dir="rtl"`. Gate: typecheck,
+      lint, 982 tests pass / 0 fail.
 - [ ] **Milestone 4 — Channel Expansion**: Bale and Eitaa channels,
       transactional email, then account/OTP checkout as separate owner-approved
       steps. **Partially DONE, 2026-12-14** — A6 (Bale and Eitaa payload

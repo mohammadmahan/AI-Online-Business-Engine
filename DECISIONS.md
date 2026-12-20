@@ -8834,9 +8834,44 @@ left open.
 964 tests pass / 0 fail; the updated views were rechecked with axe WCAG 2.2 AA
 (0 violations) and browser flows verified the E-01–E-11 fixes. No database
 schema change, live SMS/payment/Telegram/AI provider call, deployment or push
-was made. **D-198 Milestone 3 remains partially done:** the job/log view and
-gallery-thumbnail display stay open; this remediation does not close the
-milestone.
+was made.
+
+### 11. Milestone 3 closed — gallery thumbnails and the job/log view (2026-12-20)
+
+**Amendment (append-only).** The two items this record previously left open are
+now implemented, so **D-198 Milestone 3 is COMPLETE.**
+
+**Gallery thumbnails.** The editor's read (`getProductImageEditor`) carries the
+stored 400 px WebP variant, and the row previews it through `galleryPreviewUrl`,
+falling back to the original for a row stored before the variant pipeline. No
+schema change: `product_images.thumbnail_url` already existed from A7. The two
+repositories (Postgres and the memory double) both return the field, so the read
+cannot drift.
+
+**Job/log view.** `/admin/jobs` reads the EXISTING `social_publish_jobs` queue. It
+introduces no general job table, no new migration and no retention/purge job — a
+log without a purge policy is still a bounded read (paginated, newest first), and
+deleting history is a separate owner decision with its own storage question.
+Scope, as approved: C6 pagination (10/20/50, default 20); filters on status (the
+seven enum values; the directive's "PROCESSING/PUBLISHED" have no schema
+counterpart, so `RUNNING`/`COMPLETED` are the real values and unknown query
+values are ignored rather than refused) and channel (four); a product-title join
+so an operator reads a title rather than a uuid; the iteration, attempt count and
+`updated_at` lease stamp per row; and `last_error_stack` in a native `<details>`
+capped at 12 lines with the remainder counted. The view is **read-only**: retry,
+dismiss and cancel remain on the product page that owns the job
+(`social-publish-queue.tsx`), because a second control for an irreversible write
+is a second way to press it by mistake.
+
+**Verification.** `npm run typecheck` exit 0, `npm run lint` exit 0, `npm test`
+982 tests pass / 0 fail (16 new: filter parser, stack formatter, diagnostic
+rule and the page service against the memory repository). Browser verification on
+the loopback harness `127.0.0.1:55431` with four synthetic rows: 4/4 unfiltered,
+1 FAILED, 2 TELEGRAM, 1 FAILED+TELEGRAM, pager «۱ تا ۴ از ۴», two expandable
+stacks reachable by keyboard, 0 axe WCAG 2.2 AA violations at 1280×800 and
+390×844, `dir="rtl"`, no document overflow. The demo database on
+`127.0.0.1:55433` was not written to. No live SMS/payment/Telegram/AI provider
+call, deployment or push in this stage.
 
 ## D-199: 360° product spin viewer and merchant batch upload pipeline
 

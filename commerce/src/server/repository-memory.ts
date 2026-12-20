@@ -801,6 +801,47 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         .slice(0, Math.max(0, limit));
     },
 
+    async listSocialJobLog({ limit, offset, status, channel }) {
+      const matching = socialPublishJobsTable.filter(
+        (row) =>
+          (status === undefined || row.status === status) &&
+          (channel === undefined || row.channel === channel),
+      );
+      return matching
+        .slice()
+        .sort(
+          (left, right) =>
+            right.createdAt.getTime() - left.createdAt.getTime() ||
+            right.scheduledAt.getTime() - left.scheduledAt.getTime(),
+        )
+        .slice(Math.max(0, offset), Math.max(0, offset) + Math.max(0, limit))
+        .map((row) => ({
+          id: row.id,
+          productId: row.productId,
+          productTitle:
+            productsTable.find((product) => product.id === row.productId)?.title ?? '—',
+          channel: row.channel,
+          status: row.status,
+          scheduledAt: row.scheduledAt,
+          currentIteration: row.currentIteration,
+          repeatCount: row.repeatCount,
+          intervalHours: row.intervalHours,
+          attempts: row.attempts,
+          lastError: row.lastError,
+          lastErrorStack: row.lastErrorStack,
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt,
+        }));
+    },
+
+    async countSocialJobLog({ status, channel }) {
+      return socialPublishJobsTable.filter(
+        (row) =>
+          (status === undefined || row.status === status) &&
+          (channel === undefined || row.channel === channel),
+      ).length;
+    },
+
     async cancelSocialPublishJob(id) {
       const row = socialPublishJobsTable.find((entry) => entry.id === id);
       if (row === undefined || row.status !== 'PENDING') {

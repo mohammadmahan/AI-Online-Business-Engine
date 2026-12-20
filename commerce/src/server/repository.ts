@@ -124,6 +124,31 @@ export interface ProductImageEditor {
   images: ProductImageEditorRow[];
 }
 
+/**
+ * D-198 Milestone 3 — one row of the operator job log.
+ *
+ * A job plus the two facts the log needs from elsewhere: the product's title
+ * (an operator reads titles, not uuids) and the lease stamp (`updated_at`,
+ * which the worker writes when it claims the row).
+ */
+export interface SocialJobLogRow {
+  id: string;
+  productId: string;
+  productTitle: string;
+  channel: SocialChannel;
+  status: SocialPublishJobStatus;
+  scheduledAt: Date;
+  currentIteration: number;
+  repeatCount: number;
+  intervalHours: number | null;
+  attempts: number;
+  lastError: string | null;
+  lastErrorStack: string | null;
+  createdAt: Date;
+  /** The lease stamp while `RUNNING`; the last write otherwise. */
+  updatedAt: Date;
+}
+
 /** The already-normalised write (`@/lib/product-images`), split keep/add. */
 export interface ProductImagesWriteInput {
   keep: Array<{ id: string; displayOrder: number; isPrimary: boolean }>;
@@ -844,6 +869,23 @@ export interface CommerceRepository {
    * panel shows the recent window, not an export of the whole table.
    */
   listSocialPublishJobs(productId: string, limit: number): Promise<SocialPublishJobRecord[]>;
+
+  /**
+   * D-198 Milestone 3 — one page of the shop-wide job log, newest first.
+   *
+   * Newest is `created_at`, then `scheduled_at`, the same order the product's
+   * own queue uses, so the two views never disagree about what "recent" means.
+   * The filter is applied in SQL, so a page is a page of the FILTERED set.
+   */
+  listSocialJobLog(input: {
+    limit: number;
+    offset: number;
+    status?: SocialPublishJobStatus;
+    channel?: SocialChannel;
+  }): Promise<SocialJobLogRow[]>;
+
+  /** D-198 Milestone 3 — how many jobs the same filter matches, for the pager. */
+  countSocialJobLog(filter: { status?: SocialPublishJobStatus; channel?: SocialChannel }): Promise<number>;
 
   /**
    * Cancels one job ONLY while it is still `PENDING`.
@@ -1690,6 +1732,37 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         .orderBy(desc(socialPublishJobs.createdAt), desc(socialPublishJobs.scheduledAt))
         .limit(limit);
       return rows.map(toSocialPublishJobRecord);
+    },
+
+    async listSocialJobLog({ limit, offset, status, channel }) {
+      const conditions = [
+        status === undefined ? undefined : eq(socialPublishJobs.status, status),
+        channel === undefined ? undefined : eq(socialPublishJobs.channel, channel),
+      ].filter((entry): entry is NonNullable<typeof entry> => entry !== undefined);
+      const rows = await db
+        .select({
+          ...SOCIAL_PUBLISH_JOB_COLUMNS,
+          productTitle: products.title,
+        })
+        .from(socialPublishJobs)
+        .innerJoin(products, eq(products.id, socialPublishJobs.productId))
+        .where(conditions.length === 0 ? undefined : and(...conditions))
+        .orderBy(desc(socialPublishJobs.createdAt), desc(socialPublishJobs.scheduledAt))
+        .limit(limit)
+        .offset(offset);
+      return rows.map((row) => ({ ...toSocialPublishJobRecord(row), productTitle: row.productTitle }));
+    },
+
+    async countSocialJobLog({ status, channel }) {
+      const conditions = [
+        status === undefined ? undefined : eq(socialPublishJobs.status, status),
+        channel === undefined ? undefined : eq(socialPublishJobs.channel, channel),
+      ].filter((entry): entry is NonNullable<typeof entry> => entry !== undefined);
+      const [row] = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(socialPublishJobs)
+        .where(conditions.length === 0 ? undefined : and(...conditions));
+      return Number(row?.count ?? 0);
     },
 
     async cancelSocialPublishJob(id) {

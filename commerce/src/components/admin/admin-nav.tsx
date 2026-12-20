@@ -21,6 +21,7 @@ const NAV = [
   { href: '/admin/inventory', label: 'موجودی و قیمت' },
   { href: '/admin/orders', label: 'سفارش‌ها' },
   { href: '/admin/promotions', label: 'تخفیف‌ها' },
+  { href: '/admin/jobs', label: 'گزارش کارها' },
   { href: '/admin/assistant', label: 'دستیار هوش مصنوعی' },
 ] as const;
 
