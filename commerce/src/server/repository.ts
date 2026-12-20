@@ -106,6 +106,12 @@ export interface ProductImageEditorRow {
   id: string;
   storagePath: string;
   publicUrl: string;
+  /**
+   * D-198 A7/Milestone 3 — the 400 px variant stored beside the original, so the
+   * gallery can show a real thumbnail instead of downloading every full-size
+   * photo. `null`/absent for a row stored before the variant pipeline existed.
+   */
+  thumbnailUrl?: string | null;
   displayOrder: number;
   isPrimary: boolean;
 }
@@ -1531,6 +1537,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
           id: productImages.id,
           storagePath: productImages.storagePath,
           publicUrl: productImages.publicUrl,
+          thumbnailUrl: productImages.thumbnailUrl,
           displayOrder: productImages.displayOrder,
           isPrimary: productImages.isPrimary,
         })

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { normalizeImageSelection, orderedSlotKeys } from '@/lib/product-images';
+import { galleryPreviewUrl, normalizeImageSelection, orderedSlotKeys } from '@/lib/product-images';
 
 /**
  * D-172 §2.1 — the pure gallery-edit rules.
@@ -114,5 +114,34 @@ describe('normalizeImageSelection — ordering, primary and duplicates', () => {
     assert.equal(result.ok, true);
     if (!result.ok) return;
     assert.deepEqual(result.selection, { keep: [], add: [] });
+  });
+});
+
+/**
+ * D-198 Milestone 3 — the gallery row's preview URL.
+ *
+ * The merchant panel shows the stored 400 px variant so the page does not fetch
+ * every original; a row stored before that variant existed (or one whose
+ * generation failed) still shows its photo rather than a broken image.
+ */
+describe('galleryPreviewUrl — which file the gallery row shows', () => {
+  it('prefers the stored thumbnail variant', () => {
+    assert.equal(
+      galleryPreviewUrl({
+        publicUrl: 'http://127.0.0.1:9000/media/products/manto/photo.jpg',
+        thumbnailUrl: 'http://127.0.0.1:9000/media/products/manto/photo-400.webp',
+      }),
+      'http://127.0.0.1:9000/media/products/manto/photo-400.webp',
+    );
+  });
+
+  it('falls back to the original when there is no variant', () => {
+    for (const thumbnailUrl of [undefined, null, '', '   ']) {
+      assert.equal(
+        galleryPreviewUrl({ publicUrl: '/media/legacy/photo.jpg', thumbnailUrl }),
+        '/media/legacy/photo.jpg',
+        `thumbnailUrl=${JSON.stringify(thumbnailUrl)}`,
+      );
+    }
   });
 });

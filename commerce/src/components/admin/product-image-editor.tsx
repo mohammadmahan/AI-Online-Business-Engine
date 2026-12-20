@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import type { ProductImageSelectionEntry } from '@/contracts/catalog';
 import { formatCountFa } from '@/lib/format';
 import { compressImage } from '@/lib/image';
+import { galleryPreviewUrl } from '@/lib/product-images';
 import { updateProductImagesAction } from '@/server/actions/products';
 import { cn } from '@/lib/utils';
 import { Banner, Badge, buttonClass } from '@/components/ui/primitives';
@@ -35,6 +36,8 @@ export interface EditorImageRow {
   id: string;
   storagePath: string;
   publicUrl: string;
+  /** D-198 A7 — the stored 400 px variant, absent on a pre-variant row. */
+  thumbnailUrl?: string | null;
   displayOrder: number;
   isPrimary: boolean;
 }
@@ -95,6 +98,7 @@ function toEntries(rows: readonly EditorImageRow[]): EditorEntry[] {
       id: row.id,
       storagePath: row.storagePath,
       publicUrl: row.publicUrl,
+      thumbnailUrl: row.thumbnailUrl ?? null,
       isPrimary: row.isPrimary,
     }));
 }
@@ -327,12 +331,35 @@ export function ProductImageEditor({
                 className="flex flex-wrap items-center justify-between gap-3 rounded-cp border border-edge p-2"
               >
                 <span className="flex min-w-0 items-center gap-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={image.publicUrl}
-                    alt={`تصویر ${formatCountFa(index + 1)}`}
-                    className="h-16 w-16 rounded-cp border border-edge object-cover"
-                  />
+                  {/*
+                    D-198 Milestone 3 — the row previews the stored 400 px WebP
+                    variant and falls back to the original for a gallery stored
+                    before the variant pipeline existed, so opening this page no
+                    longer downloads every full-size photo. The link beside it
+                    opens the original, which is how the operator checks that the
+                    small file still shows the right photo.
+                  */}
+                  <a
+                    href={image.publicUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`نمایش اندازهٔ کامل تصویر ${formatCountFa(index + 1)}`}
+                    className="cp-target shrink-0 rounded-cp"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={galleryPreviewUrl(image)}
+                      alt={
+                        image.isPrimary
+                          ? `بندانگشتی تصویر اصلی گالری (${formatCountFa(index + 1)})`
+                          : `بندانگشتی تصویر ${formatCountFa(index + 1)} گالری`
+                      }
+                      data-gallery-thumbnail={image.thumbnailUrl ? 'variant' : 'original'}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-16 w-16 rounded-cp border border-edge object-cover sm:h-20 sm:w-20"
+                    />
+                  </a>
                   <span className="flex min-w-0 flex-col gap-1">
                     <span className="flex flex-wrap items-center gap-2 text-cp-label">
                       <ImageIcon aria-hidden="true" size={14} />

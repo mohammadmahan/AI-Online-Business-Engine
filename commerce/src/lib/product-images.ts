@@ -162,3 +162,21 @@ export function orderedSlotKeys(selection: NormalizedImageSelection): string[] {
     .sort((left, right) => left.displayOrder - right.displayOrder)
     .map((entry) => ('id' in entry ? `id:${entry.id}` : `path:${entry.storagePath}`));
 }
+
+/**
+ * D-198 Milestone 3 — which URL the gallery row previews.
+ *
+ * A product image row carries the original and, when the upload edge produced
+ * one, a 400 px WebP variant. The editor previews the small file and falls back
+ * to the original for a gallery stored before the variant pipeline existed — a
+ * missing thumbnail is an older row, not a broken row. The same rule the
+ * storefront's `toImageRefs` applies, so the merchant and the customer see the
+ * same photo either way.
+ */
+export function galleryPreviewUrl(row: {
+  publicUrl: string;
+  thumbnailUrl?: string | null;
+}): string {
+  const thumbnail = typeof row.thumbnailUrl === 'string' ? row.thumbnailUrl.trim() : '';
+  return thumbnail === '' ? row.publicUrl : thumbnail;
+}

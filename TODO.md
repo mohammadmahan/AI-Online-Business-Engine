@@ -6865,11 +6865,18 @@ credential, a live payment/SMS call, a production migration or a deploy
       payment-verification checks and the stock/restock ledger stay open.
 - [ ] **Milestone 3 — Admin UX**: sales analytics, job/log view, paginated
       lists and gallery thumbnails in the merchant panel. **Partially DONE,
-      2026-12-14** — A9 (revenue/status/low-stock/top-seller overview), C6
+      2026-12-20** — A9 (revenue/status/low-stock/top-seller overview), C6
       (server-side pagination for orders, products and inventory), C1
-      (structured province/city address) and C5 (approved size/colour
-      enforcement) are implemented; the job/log view and the gallery-thumbnail
-      display stay open. The columns named by C1/C5/C6 needed no migration.
+      (structured province/city address), C5 (approved size/colour
+      enforcement) and the gallery-thumbnail display are implemented; the
+      job/log view stays open. The columns named by C1/C5/C6 needed no
+      migration.
+      **Gallery thumbnails (2026-12-20):** `getProductImageEditor` now returns
+      `thumbnailUrl`, the editor previews the stored 400 px WebP variant and
+      falls back to the original for a pre-variant row (`galleryPreviewUrl` in
+      `commerce/src/lib/product-images.ts`), each row links to the full-size
+      file, and the preview is 64 px on a phone and 80 px from `sm` up. No schema
+      change: `product_images.thumbnail_url` already existed from A7.
 - [ ] **Milestone 4 — Channel Expansion**: Bale and Eitaa channels,
       transactional email, then account/OTP checkout as separate owner-approved
       steps. **Partially DONE, 2026-12-14** — A6 (Bale and Eitaa payload
@@ -6898,8 +6905,9 @@ credential, a live payment/SMS call, a production migration or a deploy
       cookie; no server-side session store or schema change. Sanity gate:
       typecheck, lint, 964 tests pass / 0 fail. No schema, live SMS/payment/
       Telegram/AI provider call, deploy or push. D-198 Milestone 3 itself stays
-      partially done: the job/log view and gallery-thumbnail display remain
-      open, so this remediation does not close Milestone 3.
+      partially done: the gallery-thumbnail display shipped afterwards (see the
+      Milestone 3 entry above), and the job/log view remains open, so this
+      remediation does not close Milestone 3.
 
 **Phase 1 deliverables — DONE, 2026-12-14**
 

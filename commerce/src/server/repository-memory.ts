@@ -598,6 +598,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
             id: row.id,
             storagePath: row.storagePath,
             publicUrl: row.publicUrl,
+            thumbnailUrl: row.thumbnailUrl ?? null,
             displayOrder: row.displayOrder,
             isPrimary: row.isPrimary,
           })),
