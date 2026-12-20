@@ -493,11 +493,11 @@ export function ProductEditForm({
           </fieldset>
 
           {/*
-            Sticky actions bar: the form is tall, and the save button must never be
-            a scroll away. Inside the <form>, so Enter still submits.
+            Actions bar at the end of the form, so Enter still submits and the
+            controls are never covered by a sticky overlay while scrolling.
           */}
           <div
-            className="sticky bottom-0 z-20 mt-4 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-cp border border-edge bg-surface/95 px-3 py-2 shadow-sm backdrop-blur-sm"
+            className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-cp border border-edge bg-surface px-3 py-2 shadow-sm"
             data-form-actions
           >
             <div className="flex flex-wrap items-center gap-2">

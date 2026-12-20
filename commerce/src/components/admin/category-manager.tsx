@@ -1,16 +1,15 @@
 'use client';
 
+import { FolderTree, Layers, Package, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
 import {
+  Badge,
   Banner,
   Card,
   CardHeader,
   Field,
-  Table,
-  Td,
-  Th,
   buttonClass,
   inputClass,
 } from '@/components/ui/primitives';
@@ -26,12 +25,109 @@ import { createCategoryAction } from '@/server/actions/categories';
  * blocked by the products that reference the category (FK RESTRICT), so neither
  * is offered without an owner decision. The product count is shown for exactly
  * that reason — it answers "why can't I remove this?" before it is asked.
+ *
+ * Categories render as cards; when the stored `parent_id` links a category to
+ * another, its children sit inside their parent card as a nested list, so the
+ * hierarchy is readable without inventing one where none exists.
  */
 
 type Result =
   | { kind: 'idle' }
   | { kind: 'ok'; name: string; slug: string }
   | { kind: 'error'; message: string; field?: string };
+
+interface CategoryNode {
+  row: CategoryAdminRow;
+  children: CategoryNode[];
+}
+
+function buildCategoryTree(rows: CategoryAdminRow[]): CategoryNode[] {
+  const nodes = new Map<string, CategoryNode>(
+    rows.map((row) => [row.id, { row, children: [] }]),
+  );
+  const roots: CategoryNode[] = [];
+  for (const node of nodes.values()) {
+    const parentId = node.row.parentId;
+    const parent = parentId === null || parentId === node.row.id ? undefined : nodes.get(parentId);
+    if (parent === undefined) {
+      roots.push(node);
+    } else {
+      parent.children.push(node);
+    }
+  }
+  const visited = new Set<string>();
+  const mark = (node: CategoryNode) => {
+    if (visited.has(node.row.id)) {
+      return;
+    }
+    visited.add(node.row.id);
+    node.children.forEach(mark);
+  };
+  roots.forEach(mark);
+  for (const node of nodes.values()) {
+    if (!visited.has(node.row.id)) {
+      roots.push(node);
+      mark(node);
+    }
+  }
+  return roots;
+}
+
+function CategoryCard({ node, path }: { node: CategoryNode; path: ReadonlySet<string> }) {
+  if (path.has(node.row.id)) {
+    return null;
+  }
+  const nextPath = new Set(path);
+  nextPath.add(node.row.id);
+  const { row } = node;
+  return (
+    <li className="min-w-0">
+      <article
+        className="rounded-cp border border-edge bg-canvas p-3 transition-colors duration-150 hover:border-edge-strong"
+        data-category-card={row.id}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex min-w-0 items-start gap-2.5">
+            <span
+              aria-hidden="true"
+              className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-cp border border-edge bg-surface text-primary"
+            >
+              <FolderTree size={15} strokeWidth={1.6} />
+            </span>
+            <div className="min-w-0">
+              <p className="break-words font-semibold leading-snug text-ink">{row.name}</p>
+              <p className="mt-0.5 break-all text-cp-caption text-ink-muted">
+                <span className="cp-code">{row.slug}</span>
+              </p>
+            </div>
+          </div>
+          <Badge tone="neutral">
+            <Package aria-hidden="true" size={12} strokeWidth={1.6} />
+            {row.productCount > 0
+              ? `${formatCountFa(row.productCount)} محصول`
+              : 'بدون محصول'}
+          </Badge>
+        </div>
+
+        {row.description === null ? null : (
+          <p className="mt-2 text-cp-caption leading-relaxed text-ink-muted">{row.description}</p>
+        )}
+
+        <p className="mt-2 border-t border-edge pt-2 text-cp-caption text-ink-muted">
+          ساخته‌شده: {formatDateFa(row.createdAt)}
+        </p>
+      </article>
+
+      {node.children.length > 0 ? (
+        <ul className="mt-2 flex flex-col gap-2 border-s-2 border-edge ps-3">
+          {node.children.map((child) => (
+            <CategoryCard key={child.row.id} node={child} path={nextPath} />
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
 
 export function CategoryManager({ categories }: { categories: CategoryAdminRow[] }) {
   const [name, setName] = useState('');
@@ -68,6 +164,8 @@ export function CategoryManager({ categories }: { categories: CategoryAdminRow[]
     }
   }
 
+  const tree = buildCategoryTree(categories);
+
   return (
     <div className="flex flex-col gap-4">
       {result.kind === 'ok' ? (
@@ -83,94 +181,85 @@ export function CategoryManager({ categories }: { categories: CategoryAdminRow[]
         </Banner>
       ) : null}
 
-      <Card>
-        <CardHeader
-          title="دستهٔ جدید"
-          description="نام فارسی برای فروشگاه، نشانی لاتین برای آدرس صفحه."
-        />
-        <form className="grid gap-4 md:grid-cols-2" onSubmit={(event) => void submit(event)}>
-          <Field label="نام دسته" htmlFor="category-name" required hint="مثال: مانتو کتانی">
-            <input
-              id="category-name"
-              className={inputClass}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </Field>
-          <Field
-            label="نشانی (slug)"
-            htmlFor="category-slug"
-            required
-            hint="فقط حروف کوچک لاتین، عدد و خط تیره — مثال: manto-ketani"
-          >
-            <input
-              id="category-slug"
-              className={cn(inputClass, 'cp-code')}
-              dir="ltr"
-              value={slug}
-              onChange={(event) => setSlug(event.target.value.toLowerCase())}
-            />
-          </Field>
-          <div className="md:col-span-2">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)] lg:items-start">
+        <Card>
+          <CardHeader
+            title="دستهٔ جدید"
+            description="نام فارسی برای فروشگاه، نشانی لاتین برای آدرس صفحه."
+          />
+          <form className="grid gap-4" onSubmit={(event) => void submit(event)}>
+            <Field label="نام دسته" htmlFor="category-name" required hint="مثال: مانتو کتانی">
+              <input
+                id="category-name"
+                className={inputClass}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </Field>
+            <Field
+              label="نشانی (slug)"
+              htmlFor="category-slug"
+              required
+              hint="فقط حروف کوچک لاتین، عدد و خط تیره — مثال: manto-ketani"
+            >
+              <input
+                id="category-slug"
+                className={cn(inputClass, 'cp-code')}
+                dir="ltr"
+                value={slug}
+                onChange={(event) => setSlug(event.target.value.toLowerCase())}
+              />
+            </Field>
             <Field label="توضیح" htmlFor="category-description" hint="اختیاری — تا ۲۰۰۰ نویسه">
               <textarea
                 id="category-description"
                 className={inputClass}
-                rows={2}
+                rows={3}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
               />
             </Field>
-          </div>
-          <div className="md:col-span-2">
-            <button type="submit" className={buttonClass.primary} disabled={busy}>
-              {busy ? 'در حال ثبت…' : 'ثبت دسته'}
-            </button>
-          </div>
-        </form>
-      </Card>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="submit" className={buttonClass.primary} disabled={busy}>
+                <Plus aria-hidden="true" size={15} strokeWidth={1.6} />
+                {busy ? 'در حال ثبت…' : 'ثبت دسته'}
+              </button>
+              <p className="text-cp-caption text-ink-muted">
+                زیرشاخه‌های موجود در درخت کنار دستهٔ والد نمایش داده می‌شوند.
+              </p>
+            </div>
+          </form>
+        </Card>
 
-      <Card>
-        <CardHeader
-          title="دسته‌های موجود"
-          description="تعداد محصولات هر دسته؛ دستهٔ دارای محصول قابل حذف نیست."
-          action={
+        <Card>
+          <CardHeader
+            title="درخت دسته‌ها"
+            description="تعداد محصولات هر دسته؛ دستهٔ دارای محصول قابل حذف نیست."
+            action={
+              <Badge tone="neutral">
+                <Layers aria-hidden="true" size={13} strokeWidth={1.6} />
+                {formatCountFa(categories.length)} دسته
+              </Badge>
+            }
+          />
+          {categories.length === 0 ? (
+            <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-4 text-cp-label text-ink-muted">
+              هنوز دسته‌ای ثبت نشده است. فرم را پر کنید تا فرم افزودن محصول فعال شود.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-3" aria-label="درخت دسته‌بندی‌ها">
+              {tree.map((node) => (
+                <CategoryCard key={node.row.id} node={node} path={new Set()} />
+              ))}
+            </ul>
+          )}
+          <div className="mt-4 border-t border-edge pt-3">
             <Link className={buttonClass.neutral} href="/admin/products/new">
               افزودن محصول
             </Link>
-          }
-        />
-        {categories.length === 0 ? (
-          <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
-            هنوز دسته‌ای ثبت نشده است. فرم بالا را پر کنید تا فرم افزودن محصول فعال شود.
-          </p>
-        ) : (
-          <Table
-            caption="فهرست دسته‌بندی‌ها"
-            head={
-              <tr>
-                <Th>نام</Th>
-                <Th>نشانی</Th>
-                <Th>توضیح</Th>
-                <Th>محصولات</Th>
-                <Th>تاریخ ساخت</Th>
-              </tr>
-            }
-          >
-            {categories.map((category) => (
-              <tr key={category.id}>
-                <Td>{category.name}</Td>
-                <Td>
-                  <span className="cp-code">{category.slug}</span>
-                </Td>
-                <Td>{category.description === null ? '—' : category.description}</Td>
-                <Td>{formatCountFa(category.productCount)}</Td>
-                <Td>{formatDateFa(category.createdAt)}</Td>
-              </tr>
-            ))}
-          </Table>
-        )}
-      </Card>
+          </div>
+        </Card>
+      </div>
     </div>
   );
 }

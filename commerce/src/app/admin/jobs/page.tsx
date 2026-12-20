@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ListChecks, RotateCcw, Search } from 'lucide-react';
 
+import { Badge, Card, CardHeader, PageHeader, buttonClass, inputClass } from '@/components/ui/primitives';
 import { ConnectionMissing } from '@/components/admin/connection-notice';
 import { JobLogTable } from '@/components/admin/job-log-table';
 import {
@@ -9,7 +11,6 @@ import {
   jobStatusLabel,
 } from '@/components/admin/social-publish-schedule';
 import { PaginationBar } from '@/components/ui/pagination';
-import { PageHeader, buttonClass, inputClass } from '@/components/ui/primitives';
 import { formatCountFa } from '@/lib/format';
 import { parsePageRequest, type RawPageParams } from '@/lib/pagination';
 import {
@@ -62,50 +63,66 @@ export default async function JobsPage({ searchParams }: { searchParams: SearchP
         description="همهٔ کارهای انتشار، تازه‌ترین اول. این صفحه فقط می‌خواند؛ اجرای دوباره و کنار گذاشتن از صفحهٔ محصول انجام می‌شود."
       />
 
-      <form
-        method="get"
-        className="mb-3 flex flex-wrap items-end gap-2 rounded-cp border border-edge bg-surface p-3"
-        aria-label="پالایش گزارش کارها"
-      >
-        <label className="grid gap-1 text-cp-caption text-ink">
-          وضعیت
-          <select name="status" defaultValue={filter.status ?? ''} className={inputClass}>
-            <option value="">همهٔ وضعیت‌ها</option>
-            {JOB_LOG_STATUS_FILTERS.map((status) => (
-              <option key={status} value={status}>
-                {jobStatusLabel(status)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1 text-cp-caption text-ink">
-          کانال
-          <select name="channel" defaultValue={filter.channel ?? ''} className={inputClass}>
-            <option value="">همهٔ کانال‌ها</option>
-            {JOB_LOG_CHANNEL_FILTERS.map((channel) => (
-              <option key={channel} value={channel}>
-                {SCHEDULE_CHANNEL_LABELS[channel]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1 text-cp-caption text-ink">
-          اندازهٔ صفحه
-          <select name="pageSize" defaultValue={String(request.pageSize)} className={inputClass}>
-            <option value="10">۱۰</option>
-            <option value="20">۲۰</option>
-            <option value="50">۵۰</option>
-          </select>
-        </label>
-        <button type="submit" className={buttonClass.primary}>
-          اعمال فیلتر
-        </button>
-        {filtered ? (
-          <Link className={buttonClass.neutral} href="/admin/jobs">
-            پاک کردن فیلتر
-          </Link>
-        ) : null}
-      </form>
+      <Card className="mb-4">
+        <CardHeader
+          title="پالایش گزارش"
+          description="وضعیت و کانال را انتخاب کنید؛ فیلتر در نشانی صفحه می‌ماند."
+          action={
+            <Badge tone="neutral">
+              <ListChecks aria-hidden="true" size={13} strokeWidth={1.6} />
+              {formatCountFa(page.total)} کار
+            </Badge>
+          }
+        />
+        <form
+          method="get"
+          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.7fr)_auto] lg:items-end"
+          aria-label="پالایش گزارش کارها"
+        >
+          <label className="grid gap-1 text-cp-caption font-medium text-ink">
+            وضعیت
+            <select name="status" defaultValue={filter.status ?? ''} className={inputClass}>
+              <option value="">همهٔ وضعیت‌ها</option>
+              {JOB_LOG_STATUS_FILTERS.map((status) => (
+                <option key={status} value={status}>
+                  {jobStatusLabel(status)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1 text-cp-caption font-medium text-ink">
+            کانال
+            <select name="channel" defaultValue={filter.channel ?? ''} className={inputClass}>
+              <option value="">همهٔ کانال‌ها</option>
+              {JOB_LOG_CHANNEL_FILTERS.map((channel) => (
+                <option key={channel} value={channel}>
+                  {SCHEDULE_CHANNEL_LABELS[channel]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1 text-cp-caption font-medium text-ink">
+            اندازهٔ صفحه
+            <select name="pageSize" defaultValue={String(request.pageSize)} className={inputClass}>
+              <option value="10">۱۰</option>
+              <option value="20">۲۰</option>
+              <option value="50">۵۰</option>
+            </select>
+          </label>
+          <div className="flex flex-wrap items-end gap-2">
+            <button type="submit" className={buttonClass.primary}>
+              <Search aria-hidden="true" size={15} strokeWidth={1.6} />
+              اعمال فیلتر
+            </button>
+            {filtered ? (
+              <Link className={buttonClass.neutral} href="/admin/jobs">
+                <RotateCcw aria-hidden="true" size={14} strokeWidth={1.6} />
+                پاک کردن فیلتر
+              </Link>
+            ) : null}
+          </div>
+        </form>
+      </Card>
 
       <p className="mb-2 flex flex-wrap items-center gap-2 text-cp-caption text-ink-muted">
         <span data-job-log-total>{formatCountFa(page.total)} کار با این فیلتر</span>

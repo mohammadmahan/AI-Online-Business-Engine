@@ -1,5 +1,6 @@
 'use client';
 
+import { CalendarClock, Loader2, Percent, Plus, Power, Tag, Users } from 'lucide-react';
 import { useState } from 'react';
 
 import type { CouponCreatePayload, CouponView } from '@/contracts/promotions';
@@ -11,7 +12,18 @@ import {
 import { formatCountFa, formatDateFa, formatToman } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { createCouponAction, setCouponActiveAction } from '@/server/actions/coupons';
-import { Banner, Badge, Card, CardHeader, Field, Table, Td, Th, buttonClass, inputClass } from '@/components/ui/primitives';
+import {
+  Badge,
+  Banner,
+  Card,
+  CardHeader,
+  Field,
+  Table,
+  Td,
+  Th,
+  buttonClass,
+  inputClass,
+} from '@/components/ui/primitives';
 
 /**
  * D-172 §2.4 — promotions & discounts.
@@ -36,34 +48,46 @@ export function CouponManager({ coupons }: { coupons: CouponView[] }) {
   const [usageLimit, setUsageLimit] = useState<number | ''>('');
   const [description, setDescription] = useState('');
   const [result, setResult] = useState<Result>({ kind: 'idle' });
+  const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [rowMessages, setRowMessages] = useState<Record<string, string>>({});
 
   async function submit() {
-    const payload: CouponCreatePayload = {
-      code,
-      discountType,
-      discountValue: discountValue === '' ? Number.NaN : Number(discountValue),
-      minSpend: minSpend === '' ? 0 : Number(minSpend),
-      // A datetime-local value is local time; the service converts it to an
-      // instant and refuses anything that is not a real future date.
-      expiresAt: expiresAt === '' ? null : new Date(expiresAt).toISOString(),
-      usageLimit: usageLimit === '' ? null : Number(usageLimit),
-      description: description === '' ? null : description,
-      isActive: true,
-    };
-    const response = await createCouponAction(payload);
-    if (response.ok) {
-      setResult({ kind: 'ok', code: response.data.code });
-      setCode('');
-      setDiscountValue('');
-      setMinSpend('');
-      setExpiresAt('');
-      setUsageLimit('');
-      setDescription('');
+    if (creating) {
       return;
     }
-    setResult({ kind: 'error', message: response.message, field: response.field });
+    setCreating(true);
+    setResult({ kind: 'idle' });
+    try {
+      const payload: CouponCreatePayload = {
+        code,
+        discountType,
+        discountValue: discountValue === '' ? Number.NaN : Number(discountValue),
+        minSpend: minSpend === '' ? 0 : Number(minSpend),
+        // A datetime-local value is local time; the service converts it to an
+        // instant and refuses anything that is not a real future date.
+        expiresAt: expiresAt === '' ? null : new Date(expiresAt).toISOString(),
+        usageLimit: usageLimit === '' ? null : Number(usageLimit),
+        description: description === '' ? null : description,
+        isActive: true,
+      };
+      const response = await createCouponAction(payload);
+      if (response.ok) {
+        setResult({ kind: 'ok', code: response.data.code });
+        setCode('');
+        setDiscountValue('');
+        setMinSpend('');
+        setExpiresAt('');
+        setUsageLimit('');
+        setDescription('');
+        return;
+      }
+      setResult({ kind: 'error', message: response.message, field: response.field });
+    } catch {
+      setResult({ kind: 'error', message: 'ثبت کد تخفیف انجام نشد؛ دوباره تلاش کنید.' });
+    } finally {
+      setCreating(false);
+    }
   }
 
   async function toggle(coupon: CouponView) {
@@ -83,6 +107,40 @@ export function CouponManager({ coupons }: { coupons: CouponView[] }) {
     }));
   }
 
+  const stateCounts = {
+    ACTIVE: coupons.filter((coupon) => coupon.state === 'ACTIVE').length,
+    INACTIVE: coupons.filter((coupon) => coupon.state === 'INACTIVE').length,
+    EXPIRED: coupons.filter((coupon) => coupon.state === 'EXPIRED').length,
+    EXHAUSTED: coupons.filter((coupon) => coupon.state === 'EXHAUSTED').length,
+  };
+
+  const tiles: Array<{
+    key: keyof typeof stateCounts;
+    label: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      key: 'ACTIVE',
+      label: COUPON_STATE_LABELS.ACTIVE,
+      icon: <Tag aria-hidden="true" size={14} strokeWidth={1.6} />,
+    },
+    {
+      key: 'INACTIVE',
+      label: COUPON_STATE_LABELS.INACTIVE,
+      icon: <Power aria-hidden="true" size={14} strokeWidth={1.6} />,
+    },
+    {
+      key: 'EXPIRED',
+      label: COUPON_STATE_LABELS.EXPIRED,
+      icon: <CalendarClock aria-hidden="true" size={14} strokeWidth={1.6} />,
+    },
+    {
+      key: 'EXHAUSTED',
+      label: COUPON_STATE_LABELS.EXHAUSTED,
+      icon: <Users aria-hidden="true" size={14} strokeWidth={1.6} />,
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-4">
       {result.kind === 'ok' ? (
@@ -97,102 +155,148 @@ export function CouponManager({ coupons }: { coupons: CouponView[] }) {
         </Banner>
       ) : null}
 
+      <section
+        aria-label="خلاصهٔ کدهای تخفیف"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-cp border border-edge bg-edge shadow-sm sm:grid-cols-4"
+      >
+        {tiles.map((tile) => (
+          <div key={tile.key} className="flex flex-col gap-1 bg-surface p-4">
+            <span className="flex items-center gap-1.5 text-cp-caption font-medium text-ink-muted">
+              <span
+                aria-hidden="true"
+                className="flex size-6 items-center justify-center rounded-cp border border-edge bg-canvas text-ink-muted"
+              >
+                {tile.icon}
+              </span>
+              {tile.label}
+            </span>
+            <span className="cp-stat mt-1">{formatCountFa(stateCounts[tile.key])}</span>
+          </div>
+        ))}
+      </section>
+
       <Card>
-        <CardHeader title="کد تخفیف جدید" description="درصدی یا مبلغ ثابت، با تاریخ انقضا و حداقل خرید." />
-        <div className="grid gap-4 md:grid-cols-3">
-          <Field label="کد" htmlFor="coupon-code" required hint="حروف بزرگ لاتین و رقم، مثال: NOROOZ1405">
-            <input
-              id="coupon-code"
-              className={cn(inputClass, 'cp-code')}
-              dir="ltr"
-              value={code}
-              onChange={(event) => setCode(event.target.value.toUpperCase())}
-            />
-          </Field>
-          <Field label="نوع تخفیف" htmlFor="coupon-type" required>
-            <select
-              id="coupon-type"
-              className={inputClass}
-              value={discountType}
-              onChange={(event) =>
-                setDiscountType(event.target.value === 'FIXED' ? 'FIXED' : 'PERCENT')
-              }
+        <CardHeader
+          title="کد تخفیف جدید"
+          description="درصدی یا مبلغ ثابت، با تاریخ انقضا و حداقل خرید."
+          action={
+            <Badge tone="neutral">
+              <Percent aria-hidden="true" size={13} strokeWidth={1.6} />
+              {formatCountFa(coupons.length)} کد
+            </Badge>
+          }
+        />
+        <form
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          <div className="grid gap-4 md:grid-cols-3">
+            <Field label="کد" htmlFor="coupon-code" required hint="حروف بزرگ لاتین و رقم، مثال: NOROOZ1405">
+              <input
+                id="coupon-code"
+                className={cn(inputClass, 'cp-code')}
+                dir="ltr"
+                value={code}
+                onChange={(event) => setCode(event.target.value.toUpperCase())}
+              />
+            </Field>
+            <Field label="نوع تخفیف" htmlFor="coupon-type" required>
+              <select
+                id="coupon-type"
+                className={inputClass}
+                value={discountType}
+                onChange={(event) =>
+                  setDiscountType(event.target.value === 'FIXED' ? 'FIXED' : 'PERCENT')
+                }
+              >
+                <option value="PERCENT">درصدی (٪)</option>
+                <option value="FIXED">مبلغ ثابت (تومان)</option>
+              </select>
+            </Field>
+            <Field
+              label={discountType === 'PERCENT' ? 'درصد تخفیف' : 'مبلغ تخفیف (تومان)'}
+              htmlFor="coupon-value"
+              required
+              hint={discountType === 'PERCENT' ? '۱ تا ۱۰۰' : 'عدد صحیح بزرگ‌تر از صفر'}
             >
-              <option value="PERCENT">درصدی (٪)</option>
-              <option value="FIXED">مبلغ ثابت (تومان)</option>
-            </select>
-          </Field>
-          <Field
-            label={discountType === 'PERCENT' ? 'درصد تخفیف' : 'مبلغ تخفیف (تومان)'}
-            htmlFor="coupon-value"
-            required
-            hint={discountType === 'PERCENT' ? '۱ تا ۱۰۰' : 'عدد صحیح بزرگ‌تر از صفر'}
-          >
-            <input
-              id="coupon-value"
-              type="number"
-              min={1}
-              max={discountType === 'PERCENT' ? 100 : undefined}
-              className={inputClass}
-              value={discountValue}
-              onChange={(event) =>
-                setDiscountValue(event.target.value === '' ? '' : Number(event.target.value))
-              }
-            />
-          </Field>
-          <Field label="حداقل مبلغ خرید (تومان)" htmlFor="coupon-min" hint="اختیاری — پیش‌فرض صفر">
-            <input
-              id="coupon-min"
-              type="number"
-              min={0}
-              className={inputClass}
-              value={minSpend}
-              onChange={(event) =>
-                setMinSpend(event.target.value === '' ? '' : Number(event.target.value))
-              }
-            />
-          </Field>
-          <Field label="تاریخ انقضا" htmlFor="coupon-expiry" hint="اختیاری — باید در آینده باشد">
-            <input
-              id="coupon-expiry"
-              type="datetime-local"
-              className={inputClass}
-              value={expiresAt}
-              onChange={(event) => setExpiresAt(event.target.value)}
-            />
-          </Field>
-          <Field label="سقف استفاده" htmlFor="coupon-limit" hint="اختیاری — خالی یعنی نامحدود">
-            <input
-              id="coupon-limit"
-              type="number"
-              min={1}
-              className={inputClass}
-              value={usageLimit}
-              onChange={(event) =>
-                setUsageLimit(event.target.value === '' ? '' : Number(event.target.value))
-              }
-            />
-          </Field>
-          <Field label="توضیح داخلی" htmlFor="coupon-desc" hint="اختیاری">
-            <input
-              id="coupon-desc"
-              className={inputClass}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </Field>
-        </div>
-        <div className="mt-4">
-          <button type="button" className={buttonClass.primary} onClick={() => void submit()}>
-            ثبت کد تخفیف
-          </button>
-        </div>
+              <input
+                id="coupon-value"
+                type="number"
+                min={1}
+                max={discountType === 'PERCENT' ? 100 : undefined}
+                className={inputClass}
+                value={discountValue}
+                onChange={(event) =>
+                  setDiscountValue(event.target.value === '' ? '' : Number(event.target.value))
+                }
+              />
+            </Field>
+            <Field label="حداقل مبلغ خرید (تومان)" htmlFor="coupon-min" hint="اختیاری — پیش‌فرض صفر">
+              <input
+                id="coupon-min"
+                type="number"
+                min={0}
+                className={inputClass}
+                value={minSpend}
+                onChange={(event) =>
+                  setMinSpend(event.target.value === '' ? '' : Number(event.target.value))
+                }
+              />
+            </Field>
+            <Field label="تاریخ انقضا" htmlFor="coupon-expiry" hint="اختیاری — باید در آینده باشد">
+              <input
+                id="coupon-expiry"
+                type="datetime-local"
+                className={inputClass}
+                value={expiresAt}
+                onChange={(event) => setExpiresAt(event.target.value)}
+              />
+            </Field>
+            <Field label="سقف استفاده" htmlFor="coupon-limit" hint="اختیاری — خالی یعنی نامحدود">
+              <input
+                id="coupon-limit"
+                type="number"
+                min={1}
+                className={inputClass}
+                value={usageLimit}
+                onChange={(event) =>
+                  setUsageLimit(event.target.value === '' ? '' : Number(event.target.value))
+                }
+              />
+            </Field>
+            <div className="md:col-span-3">
+              <Field label="توضیح داخلی" htmlFor="coupon-desc" hint="اختیاری">
+                <input
+                  id="coupon-desc"
+                  className={inputClass}
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                />
+              </Field>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-4">
+            <button type="submit" className={buttonClass.primary} disabled={creating}>
+              <Plus aria-hidden="true" size={15} strokeWidth={1.6} />
+              {creating ? 'در حال ثبت…' : 'ثبت کد تخفیف'}
+            </button>
+            <p className="text-cp-caption text-ink-muted">
+              وضعیت هر کد از تاریخ انقضا و سقف استفاده محاسبه می‌شود.
+            </p>
+          </div>
+        </form>
       </Card>
 
       <Card>
-        <CardHeader title="کدهای تخفیف" description="وضعیت هر کد از تاریخ انقضا و سقف استفاده محاسبه می‌شود." />
+        <CardHeader
+          title="کدهای تخفیف"
+          description="وضعیت هر کد از تاریخ انقضا و سقف استفاده محاسبه می‌شود."
+        />
         {coupons.length === 0 ? (
-          <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
+          <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-4 text-cp-label text-ink-muted">
             هنوز کد تخفیفی ثبت نشده است.
           </p>
         ) : (
@@ -212,22 +316,32 @@ export function CouponManager({ coupons }: { coupons: CouponView[] }) {
           >
             {coupons.map((coupon) => {
               const discount = describeDiscount(coupon);
+              const rowBusy = busy[coupon.id] === true;
               return (
-                <tr key={coupon.id}>
+                <tr key={coupon.id} aria-busy={rowBusy || undefined}>
                   <Td>
-                    <span className="cp-code">{coupon.code}</span>
-                    {coupon.description ? (
-                      <span className="block text-cp-caption text-ink-muted">
-                        {coupon.description}
-                      </span>
-                    ) : null}
+                    <span className="flex flex-col gap-0.5">
+                      <span className="cp-code font-semibold text-ink">{coupon.code}</span>
+                      {coupon.description ? (
+                        <span className="text-cp-caption text-ink-muted">
+                          {coupon.description}
+                        </span>
+                      ) : null}
+                    </span>
                   </Td>
-                  <Td>
-                    {discount.label} <span className="cp-code">({discount.code})</span>
+                  <Td className="whitespace-nowrap">
+                    <span className="font-medium text-ink">{discount.label}</span>{' '}
+                    <span className="cp-code text-cp-caption text-ink-muted">
+                      ({discount.code})
+                    </span>
                   </Td>
-                  <Td>{coupon.minSpend === 0 ? '—' : formatToman(coupon.minSpend)}</Td>
-                  <Td>{coupon.expiresAt === null ? 'بدون انقضا' : formatDateFa(coupon.expiresAt)}</Td>
-                  <Td>
+                  <Td className="whitespace-nowrap tabular-nums">
+                    {coupon.minSpend === 0 ? '—' : formatToman(coupon.minSpend)}
+                  </Td>
+                  <Td className="whitespace-nowrap">
+                    {coupon.expiresAt === null ? 'بدون انقضا' : formatDateFa(coupon.expiresAt)}
+                  </Td>
+                  <Td className="whitespace-nowrap tabular-nums">
                     {formatCountFa(coupon.usedCount)} /{' '}
                     {coupon.usageLimit === null ? 'نامحدود' : formatCountFa(coupon.usageLimit)}
                   </Td>
@@ -238,19 +352,29 @@ export function CouponManager({ coupons }: { coupons: CouponView[] }) {
                     </Badge>
                   </Td>
                   <Td>
-                    <button
-                      type="button"
-                      className={buttonClass.neutral}
-                      disabled={busy[coupon.id] === true}
-                      onClick={() => void toggle(coupon)}
-                    >
-                      {coupon.state === 'INACTIVE' ? 'فعال‌سازی' : 'غیرفعال‌سازی'}
-                    </button>
-                    {rowMessages[coupon.id] ? (
-                      <span role="status" className="mt-1 block text-cp-caption text-ink-muted">
-                        {rowMessages[coupon.id]}
-                      </span>
-                    ) : null}
+                    <span className="flex flex-col items-start gap-1">
+                      <button
+                        type="button"
+                        className={buttonClass.neutral}
+                        disabled={rowBusy}
+                        onClick={() => void toggle(coupon)}
+                      >
+                        {rowBusy ? (
+                          <Loader2 aria-hidden="true" size={14} />
+                        ) : (
+                          <Power aria-hidden="true" size={14} strokeWidth={1.6} />
+                        )}
+                        {coupon.state === 'INACTIVE' ? 'فعال‌سازی' : 'غیرفعال‌سازی'}
+                      </button>
+                      {rowMessages[coupon.id] ? (
+                        <span
+                          role="status"
+                          className="text-cp-caption text-ink-muted"
+                        >
+                          {rowMessages[coupon.id]}
+                        </span>
+                      ) : null}
+                    </span>
                   </Td>
                 </tr>
               );

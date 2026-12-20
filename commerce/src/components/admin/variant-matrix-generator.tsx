@@ -126,7 +126,7 @@ export function VariantMatrixGenerator({
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 md:grid-cols-2">
-        <section className="rounded-cp border border-edge p-3">
+        <section className="min-w-0 rounded-cp border border-edge p-3">
           <h3 className="text-cp-label font-semibold text-ink">۱) پالت رنگ</h3>
           <div className="mt-2 flex flex-wrap gap-2">
             {PALETTE_PRESETS.map((preset) => {
@@ -209,7 +209,7 @@ export function VariantMatrixGenerator({
           </ul>
         </section>
 
-        <section className="rounded-cp border border-edge p-3">
+        <section className="min-w-0 rounded-cp border border-edge p-3">
           <h3 className="text-cp-label font-semibold text-ink">۲) محدودهٔ سایز</h3>
           <div className="mt-2 grid gap-3">
             {SIZE_FAMILIES.map((family) => (
@@ -251,8 +251,9 @@ export function VariantMatrixGenerator({
               />
             </Field>
             <button type="button" className={buttonClass.primary} onClick={generate}>
-              ساخت ماتریس ({generatedLabel})
+              ساخت ماتریس
             </button>
+            <span className="text-cp-caption text-ink-muted">{generatedLabel}</span>
           </div>
           <p className="mt-2 text-cp-caption text-ink-muted">
             پیشوند کد کالا: <span className="cp-code">{skuPrefix || 'SKU'}</span> — هر سطر پس از ساخت

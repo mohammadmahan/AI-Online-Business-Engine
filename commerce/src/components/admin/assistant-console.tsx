@@ -1,8 +1,17 @@
 'use client';
 
+import { Bot, Check, Copy, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 
-import { Banner, Card, CardHeader, Field, buttonClass, inputClass } from '@/components/ui/primitives';
+import {
+  Badge,
+  Banner,
+  Card,
+  CardHeader,
+  Field,
+  buttonClass,
+  inputClass,
+} from '@/components/ui/primitives';
 import {
   generateAssistantCopyAction,
   generateDeterministicAssistantCopyAction,
@@ -47,6 +56,7 @@ function list(value: unknown): string[] {
 
 function CopyButton({ fieldId, value }: { fieldId: string; value: string }) {
   const [label, setLabel] = useState('کپی');
+  const copied = label === 'کپی شد';
   return (
     <button
       type="button"
@@ -56,6 +66,11 @@ function CopyButton({ fieldId, value }: { fieldId: string; value: string }) {
         void copyText(value).then((ok) => setLabel(ok ? 'کپی شد' : 'کپی نشد'));
       }}
     >
+      {copied ? (
+        <Check aria-hidden="true" size={13} strokeWidth={1.6} />
+      ) : (
+        <Copy aria-hidden="true" size={13} strokeWidth={1.6} />
+      )}
       {label}
     </button>
   );
@@ -165,35 +180,43 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
   const sections = copy?.ok ? sectionsFor(copy) : [];
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start">
       <Card>
         <CardHeader
           title="مشخصات محصول"
           description="یک محصول را انتخاب کنید یا مشخصات را دستی بنویسید؛ دادهٔ مشتری، سفارش، تلفن یا نشانی پذیرفته نمی‌شود."
+          action={
+            <Badge tone="neutral">
+              <Bot aria-hidden="true" size={13} strokeWidth={1.6} />
+              دستیار
+            </Badge>
+          }
         />
         <form
-          className="grid gap-3 p-4"
+          className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             void generateThree();
           }}
         >
-          <Field label="انتخاب از محصولات (اختیاری)" htmlFor="assistant-product">
-            <select
-              id="assistant-product"
-              className={inputClass}
-              value={productId}
-              onChange={(event) => void pickProduct(event.target.value)}
-              data-product-select
-            >
-              <option value="">— ورود دستی مشخصات —</option>
-              {products.map((product) => (
-                <option key={product.id} value={product.id}>
-                  {product.title}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <div className="rounded-cp border border-edge bg-canvas p-3">
+            <Field label="انتخاب از محصولات (اختیاری)" htmlFor="assistant-product">
+              <select
+                id="assistant-product"
+                className={inputClass}
+                value={productId}
+                onChange={(event) => void pickProduct(event.target.value)}
+                data-product-select
+              >
+                <option value="">— ورود دستی مشخصات —</option>
+                {products.map((product) => (
+                  <option key={product.id} value={product.id}>
+                    {product.title}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
 
           <Field label="عنوان محصول" htmlFor="assistant-title">
             <input
@@ -256,19 +279,29 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
             </select>
           </Field>
 
-          <button
-            type="submit"
-            className={buttonClass.primary}
-            disabled={busy}
-            data-deterministic-button
-          >
-            {busy ? 'در حال ساخت…' : 'ساخت کپی سه‌کاناله (قطعی، آفلاین)'}
-          </button>
-          <p className="text-cp-caption text-ink-muted">
-            موتور قطعی B7 همین لحن را روی هر سه کانال اعمال می‌کند؛ فقط خواندنی، بدون ذخیره یا انتشار.
-          </p>
+          <div className="grid gap-3 rounded-cp border border-edge bg-canvas p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="success">
+                <Sparkles aria-hidden="true" size={12} strokeWidth={1.6} />
+                موتور قطعی B7
+              </Badge>
+              <span className="text-cp-caption text-ink-muted">آفلاین · سه‌کاناله · فقط خواندنی</span>
+            </div>
+            <button
+              type="submit"
+              className={buttonClass.primary}
+              disabled={busy}
+              data-deterministic-button
+            >
+              {busy ? 'در حال ساخت…' : 'ساخت کپی سه‌کاناله (قطعی، آفلاین)'}
+            </button>
+            <p className="text-cp-caption leading-relaxed text-ink-muted">
+              موتور قطعی B7 همین لحن را روی هر سه کانال اعمال می‌کند؛ فقط خواندنی، بدون ذخیره یا
+              انتشار.
+            </p>
+          </div>
 
-          <div className="grid gap-2 border-t border-edge pt-3">
+          <div className="grid gap-3 border-t border-edge pt-4">
             <Field label="یا یک کانال از پل هوش مصنوعی محلی" htmlFor="assistant-channel">
               <select
                 id="assistant-channel"
@@ -292,9 +325,9 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
             >
               ساخت پیشنهاد تک‌کاناله
             </button>
-            <p className="text-cp-caption text-ink-muted">
-              اگر پل محلی خاموش باشد، همان کانال با موتور قطعی B7 ساخته می‌شود؛ خطای «موتور آماده نیست»
-              نمایش داده نمی‌شود.
+            <p className="text-cp-caption leading-relaxed text-ink-muted">
+              اگر پل محلی خاموش باشد، همان کانال با موتور قطعی B7 ساخته می‌شود؛ خطای «موتور آماده
+              نیست» نمایش داده نمی‌شود.
             </p>
           </div>
         </form>
@@ -304,16 +337,23 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
         <CardHeader
           title="متن‌های پیشنهادی"
           description="خروجی فقط برای بازبینی است؛ هیچ نوشتنی در پایگاه داده یا کانال انتشار انجام نمی‌شود."
+          action={<Badge tone="neutral">فقط بازبینی</Badge>}
         />
-        <div className="grid gap-3 p-4">
+        <div className="grid gap-4">
           {notice !== null ? (
-            <p className="text-cp-caption text-ink-muted" data-notice>
+            <p
+              className="rounded-cp border border-edge bg-canvas p-3 text-cp-caption leading-relaxed text-ink-muted"
+              data-notice
+              role="status"
+            >
               {notice}
             </p>
           ) : null}
 
           {copy === null ? (
-            <p className="text-cp-body text-ink-muted">هنوز متن سه‌کاناله‌ای ساخته نشده است.</p>
+            <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-4 text-cp-label text-ink-muted">
+              هنوز متن سه‌کاناله‌ای ساخته نشده است.
+            </p>
           ) : !copy.ok ? (
             <Banner tone="warning" title="متنی ساخته نشد">
               <span className="cp-code" data-error-code={copy.code}>
@@ -323,30 +363,42 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
             </Banner>
           ) : (
             <div className="grid gap-3" data-deterministic-result>
-              <p className="text-cp-caption text-ink-muted">
-                موتور: <span className="cp-code">B7 قطعی</span> · مدل:{' '}
-                <span className="cp-code">{copy.verification.model}</span> · شبکه:{' '}
-                <span className="cp-code">{copy.verification.network}</span> · نوشتن:{' '}
-                <span className="cp-code">{copy.verification.writes}</span>
-              </p>
+              <div className="flex flex-wrap items-center gap-2 rounded-cp border border-edge bg-canvas p-3 text-cp-caption text-ink-muted">
+                <Badge tone="success">B7 قطعی</Badge>
+                <span>
+                  مدل: <span className="cp-code">{copy.verification.model}</span>
+                </span>
+                <span>
+                  شبکه: <span className="cp-code">{copy.verification.network}</span>
+                </span>
+                <span>
+                  نوشتن: <span className="cp-code">{copy.verification.writes}</span>
+                </span>
+              </div>
               {sections.map((section) => (
                 <section
                   key={section.id}
-                  className="grid gap-2 rounded-cp border border-edge p-3"
+                  className="overflow-hidden rounded-cp border border-edge"
                   data-channel={section.id}
                 >
-                  <h4 className="text-cp-label font-semibold text-ink">{section.title}</h4>
-                  {section.fields.map((field) => (
-                    <div key={field.id} className="grid gap-1" data-field={field.id}>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-cp-caption font-semibold text-ink-muted">
-                          {field.label}
-                        </span>
-                        <CopyButton fieldId={field.id} value={field.value} />
+                  <header className="border-b border-edge bg-canvas px-3 py-2">
+                    <h4 className="text-cp-label font-semibold text-ink">{section.title}</h4>
+                  </header>
+                  <div className="grid gap-3 p-3">
+                    {section.fields.map((field) => (
+                      <div key={field.id} className="grid gap-1.5" data-field={field.id}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-cp-caption font-semibold text-ink-muted">
+                            {field.label}
+                          </span>
+                          <CopyButton fieldId={field.id} value={field.value} />
+                        </div>
+                        <p className="whitespace-pre-wrap rounded-cp border border-edge bg-surface p-2.5 text-cp-body leading-relaxed text-ink">
+                          {field.value}
+                        </p>
                       </div>
-                      <p className="whitespace-pre-wrap text-cp-body text-ink">{field.value}</p>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </section>
               ))}
               {productId !== '' ? (
@@ -361,7 +413,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
                   >
                     {applyState.kind === 'busy' ? 'در حال اعمال…' : 'اعمال روی محصول'}
                   </button>
-                  <p className="text-cp-caption text-ink-muted">
+                  <p className="text-cp-caption leading-relaxed text-ink-muted">
                     متن صفحهٔ محصول و توضیح متای سئو روی محصول انتخاب‌شده ذخیره می‌شود. قیمت، موجودی و
                     وضعیت تغییر نمی‌کنند.
                   </p>
@@ -379,11 +431,11 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
                   ) : null}
                 </div>
               ) : (
-                <p className="text-cp-caption text-ink-muted">
+                <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-caption text-ink-muted">
                   برای «اعمال روی محصول»، اول یک محصول را از فهرست انتخاب کنید.
                 </p>
               )}
-              <p className="text-cp-caption text-ink-muted">
+              <p className="text-cp-caption leading-relaxed text-ink-muted">
                 اعداد و ادعاهای متن از مشخصات همین بریف ساخته شده‌اند؛ بازبینی انسانی الزامی است.
               </p>
             </div>
@@ -397,33 +449,36 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
               — {proposal.message}
             </Banner>
           ) : (
-            <div className="grid gap-2 border-t border-edge pt-3" data-bridge-result>
-              <p className="text-cp-caption text-ink-muted">
-                ارائه‌دهنده: <span className="cp-code">{proposal.provider}</span>
+            <div className="grid gap-3 border-t border-edge pt-4" data-bridge-result>
+              <div className="flex flex-wrap items-center gap-2 text-cp-caption text-ink-muted">
+                <Badge tone="neutral">پیشنهاد پل محلی</Badge>
+                <span>
+                  ارائه‌دهنده: <span className="cp-code">{proposal.provider}</span>
+                </span>
                 {proposal.model ? (
-                  <>
-                    {' '}· مدل: <span className="cp-code">{proposal.model}</span>
-                  </>
-                ) : null}{' '}
-                · حالت: dry-run
-              </p>
+                  <span>
+                    مدل: <span className="cp-code">{proposal.model}</span>
+                  </span>
+                ) : null}
+                <span>حالت: dry-run</span>
+              </div>
               {proposal.channel === 'seo_copy' ? (
                 <>
                   <h3 className="text-cp-label font-semibold text-ink">توضیح متا</h3>
-                  <p className="text-cp-body text-ink">{text(single?.meta_description_fa)}</p>
+                  <p className="rounded-cp border border-edge bg-canvas p-3 text-cp-body leading-relaxed text-ink">
+                    {text(single?.meta_description_fa)}
+                  </p>
                   <h3 className="text-cp-label font-semibold text-ink">متن صفحه</h3>
-                  <p className="whitespace-pre-wrap text-cp-body text-ink">
+                  <p className="whitespace-pre-wrap rounded-cp border border-edge bg-canvas p-3 text-cp-body leading-relaxed text-ink">
                     {text(single?.web_copy_fa)}
                   </p>
                   <h3 className="text-cp-label font-semibold text-ink">کلیدواژه‌ها</h3>
-                  <p className="text-cp-body text-ink">
-                    {list(single?.seo_keywords).join('، ')}
-                  </p>
+                  <p className="text-cp-body text-ink">{list(single?.seo_keywords).join('، ')}</p>
                 </>
               ) : proposal.channel === 'instagram_caption' ? (
                 <>
                   <h3 className="text-cp-label font-semibold text-ink">کپشن</h3>
-                  <p className="whitespace-pre-wrap text-cp-body text-ink">
+                  <p className="whitespace-pre-wrap rounded-cp border border-edge bg-canvas p-3 text-cp-body leading-relaxed text-ink">
                     {text(single?.caption_fa)}
                   </p>
                   <h3 className="text-cp-label font-semibold text-ink">هشتگ‌ها</h3>
@@ -432,7 +487,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
               ) : (
                 <>
                   <h3 className="text-cp-label font-semibold text-ink">اطلاعیه</h3>
-                  <p className="whitespace-pre-wrap text-cp-body text-ink">
+                  <p className="whitespace-pre-wrap rounded-cp border border-edge bg-canvas p-3 text-cp-body leading-relaxed text-ink">
                     {text(single?.announcement_fa)}
                   </p>
                   <h3 className="text-cp-label font-semibold text-ink">هشتگ‌ها</h3>

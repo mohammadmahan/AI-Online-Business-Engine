@@ -144,7 +144,12 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
           </div>
         </section>
 
-        <div className="mt-6 overflow-x-auto">
+        <div
+          role="region"
+          aria-label="اقلام سفارش"
+          tabIndex={0}
+          className="cp-scroll mt-6 w-full min-w-0 overflow-x-auto rounded-cp border border-edge"
+        >
           <table className="w-full border-collapse text-cp-label">
             <caption className="sr-only">اقلام سفارش</caption>
             <thead className="bg-surface-muted">

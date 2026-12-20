@@ -1,5 +1,10 @@
-import { Code, Table, Td, Th } from '@/components/ui/primitives';
-import { JOB_STATUS_TONES, SCHEDULE_CHANNEL_LABELS, formatTehranInstant, jobStatusLabel } from '@/components/admin/social-publish-schedule';
+import { Code, Badge, Table, Td, Th } from '@/components/ui/primitives';
+import {
+  SCHEDULE_CHANNEL_LABELS,
+  formatTehranInstant,
+  jobStatusLabel,
+} from '@/components/admin/social-publish-schedule';
+import type { SocialPublishJobStatus } from '@/db/schema';
 import { formatCountFa } from '@/lib/format';
 import { formatErrorStack, hasDiagnostic, type StackView } from '@/lib/social-job-log';
 import type { SocialJobLogRow } from '@/server/repository';
@@ -17,13 +22,28 @@ import type { SocialJobLogRow } from '@/server/repository';
  * for free without a client component.
  */
 
+const JOB_STATUS_BADGE_TONES: Record<
+  SocialPublishJobStatus,
+  'success' | 'warning' | 'danger' | 'neutral'
+> = {
+  PENDING: 'neutral',
+  RUNNING: 'warning',
+  COMPLETED: 'success',
+  FAILED: 'danger',
+  CANCELLED: 'neutral',
+  SKIPPED_OUT_OF_STOCK: 'warning',
+  DEAD_LETTER: 'danger',
+};
+
 function DiagnosticDetails({ stack, error }: { stack: StackView; error: string | null }) {
   return (
     <details className="mt-1" data-job-stack>
-      <summary className="cp-target w-fit cursor-pointer text-cp-caption text-ink-muted">
+      <summary className="cp-target w-fit cursor-pointer rounded-cp border border-edge bg-surface px-2 py-1 text-cp-caption text-ink-muted transition-colors hover:text-ink">
         جزئیات خطا
       </summary>
-      {error !== null ? <p className="mt-1 text-cp-caption text-danger">{error}</p> : null}
+      {error !== null ? (
+        <p className="mt-1 break-words text-cp-caption font-medium text-danger">{error}</p>
+      ) : null}
       {stack.lines.length === 0 ? (
         <p className="mt-1 text-cp-caption text-ink-muted">فریم‌های خطا ثبت نشده است.</p>
       ) : (
@@ -78,18 +98,19 @@ export function JobLogTable({ rows }: { rows: readonly SocialJobLogRow[] }) {
           <tr key={row.id} data-job-row={row.id} data-job-status={row.status}>
             <Td>
               <span className="flex flex-col gap-0.5">
-                <span className="text-ink">{row.productTitle}</span>
+                <span className="font-medium text-ink">{row.productTitle}</span>
                 <Code>{row.id.slice(0, 8)}</Code>
               </span>
             </Td>
-            <Td>{SCHEDULE_CHANNEL_LABELS[row.channel]}</Td>
+            <Td className="whitespace-nowrap">
+              <Badge tone="neutral">{SCHEDULE_CHANNEL_LABELS[row.channel]}</Badge>
+            </Td>
             <Td>
               <span className="flex flex-col items-start gap-1">
-                <span
-                  className={`text-cp-caption font-semibold ${JOB_STATUS_TONES[row.status]}`}
-                  data-job-status-label
-                >
-                  {jobStatusLabel(row.status)}
+                <span data-job-status-label>
+                  <Badge tone={JOB_STATUS_BADGE_TONES[row.status]}>
+                    {jobStatusLabel(row.status)}
+                  </Badge>
                 </span>
                 <Code>{row.status}</Code>
                 {hasDiagnostic(row) ? (
@@ -99,17 +120,23 @@ export function JobLogTable({ rows }: { rows: readonly SocialJobLogRow[] }) {
             </Td>
             <Td className="whitespace-nowrap text-cp-caption">
               <span className="flex flex-col gap-0.5">
-                <span>{formatTehranInstant(row.scheduledAt)}</span>
-                <span className="text-ink-muted">ایجاد: {formatTehranInstant(row.createdAt)}</span>
+                <span className="text-ink">{formatTehranInstant(row.scheduledAt)}</span>
+                <span className="text-ink-muted">
+                  ایجاد: {formatTehranInstant(row.createdAt)}
+                </span>
               </span>
             </Td>
             <Td className="whitespace-nowrap text-cp-caption">
-              {formatCountFa(row.currentIteration)} از {formatCountFa(row.repeatCount)}
+              <span className="tabular-nums text-ink">
+                {formatCountFa(row.currentIteration)} از {formatCountFa(row.repeatCount)}
+              </span>
               {row.intervalHours === null ? null : (
-                <span className="text-ink-muted"> · هر {formatCountFa(row.intervalHours)} ساعت</span>
+                <span className="block text-ink-muted">
+                  هر {formatCountFa(row.intervalHours)} ساعت
+                </span>
               )}
             </Td>
-            <Td className="whitespace-nowrap text-cp-caption">
+            <Td className="whitespace-nowrap text-cp-caption tabular-nums">
               {formatCountFa(row.attempts)} از {formatCountFa(3)}
             </Td>
             <Td className="whitespace-nowrap text-cp-caption text-ink-muted">

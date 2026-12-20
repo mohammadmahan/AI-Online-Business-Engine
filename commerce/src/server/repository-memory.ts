@@ -97,6 +97,7 @@ export interface MemoryCategorySeed {
   id: string;
   name: string;
   slug: string;
+  parentId?: string | null;
   description?: string | null;
   createdAt?: Date;
 }
@@ -562,6 +563,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
           id: category.id,
           name: category.name,
           slug: category.slug,
+          parentId: category.parentId ?? null,
           description: category.description ?? null,
           createdAt: category.createdAt ?? new Date('2026-01-01T00:00:00.000Z'),
           productCount: productsTable.filter((product) => product.categoryId === category.id)

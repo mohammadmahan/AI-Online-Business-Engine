@@ -704,6 +704,8 @@ export interface CategoryRecord {
 
 /** §1.1 — the same row plus how many products point at it (a delete-risk signal). */
 export interface CategoryAdminRow extends CategoryRecord {
+  /** The self-referential parent already stored in `categories.parent_id`. */
+  parentId: string | null;
   productCount: number;
 }
 
@@ -1514,6 +1516,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
           id: categories.id,
           name: categories.name,
           slug: categories.slug,
+          parentId: categories.parentId,
           description: categories.description,
           createdAt: categories.createdAt,
           // Grouped by the primary key, so PostgreSQL accepts the other columns
