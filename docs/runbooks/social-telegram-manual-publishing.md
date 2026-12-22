@@ -37,6 +37,12 @@ The operator verifies every item for each product/post before staging:
 - [ ] Scheduled slot is in the future and at least one minute away
       (`MIN_SCHEDULE_LEAD_MS = 60000`).
 - [ ] Destination is the confirmed Telegram channel.
+- [ ] Telegram buttons preview shows the expected two buttons and their exact
+      URLs for this product and admin (or explains in a warning which button is
+      omitted). Do not stage while a configuration warning is unresolved.
+- [ ] `PUBLIC_SITE_URL` and `TELEGRAM_ADMIN_USERNAME` are the owner-confirmed
+      values for this session. If either changes after staging, re-stage and
+      re-approve before scheduling (the bundle key includes the buttons).
 - [ ] No unrelated due job exists that the runner could claim first.
 
 ## C. Publishing procedure
@@ -45,7 +51,13 @@ Run from the repository root unless a step says otherwise.
 
 1. Open `http://127.0.0.1:13002/admin/social`.
 2. Create or open the Telegram draft for the product.
-3. Edit the copy and media in the workspace editor.
+3. Edit the copy and media in the workspace editor. In the Telegram buttons
+   preview, verify the exact labels and URLs (`🛍️ خرید از سایت` and
+   `💬 سفارش در تلگرام`) and that no configuration warning is shown. If a
+   button is missing, stop and confirm `PUBLIC_SITE_URL` /
+   `TELEGRAM_ADMIN_USERNAME` with the owner instead of publishing without the
+   approved button. Changing either variable after staging changes the bundle;
+   re-stage and re-approve before scheduling.
 4. Save a new revision (`data-draft-save`).
 5. Stage the exact revision/bundle (`data-draft-stage-button`).
 6. Approve that exact revision (`data-draft-approve-button`).
@@ -282,3 +294,49 @@ temp dispatch token file deleted; tokenless dispatch 503
 `SOCIAL_DISPATCH_NOT_CONFIGURED`; no scheduler running; DB only 55431. Preserved
 Dec 23 job remains `CANCELLED`, attempts 0, delivery_mode null; the three
 previous canary jobs remain live with message IDs 8, 9, 10.
+
+## J. Website and Telegram order buttons (D-203)
+
+Every Telegram product post now carries up to two real Telegram
+`reply_markup.inline_keyboard` URL buttons below the photo/caption (never
+caption text URLs):
+
+| Position | Label | Exact destination |
+| --- | --- | --- |
+| 1 (website) | `🛍️ خرید از سایت` | `${PUBLIC_SITE_URL}/products/<URL-encoded slug>` |
+| 2 (Telegram order) | `💬 سفارش در تلگرام` | `https://t.me/<TELEGRAM_ADMIN_USERNAME>` |
+
+**Configuration (environment only, never hard-coded):**
+
+- `PUBLIC_SITE_URL` — HTTPS public storefront domain. Trailing slashes are
+  normalized, path prefixes are kept, and the button always points at the
+  product's `/products/<slug>` route, never the homepage. `localhost`,
+  loopback/private IPs, IP literals and `.local`/`.internal` hosts are refused.
+  Missing/invalid omits only the website button with a Persian warning; the
+  post still succeeds.
+- `TELEGRAM_ADMIN_USERNAME` — the shop admin's Telegram username. A leading
+  `@` is normalized away; 5–32 characters, starts with a letter, letters,
+  digits and underscore only. Missing/invalid omits only the Telegram order
+  button with a Persian warning; the post still succeeds.
+- `SOCIAL_STORE_BASE_URL` — legacy fallback for the site URL, used only when
+  `PUBLIC_SITE_URL` is empty and validated by the same public-HTTPS rule. Set
+  `PUBLIC_SITE_URL` for new sessions.
+
+**Preview and restaging:** the Telegram draft page shows both labels and exact
+URLs, any configuration warning, the mock/live delivery distinction, and the
+restaging note. The workspace also shows the config warnings. The buttons are
+part of the staged bundle (`bundle_key`): if either variable changes after
+staging, the old approval no longer matches the rebuilt bundle and scheduling
+refuses with `CONFLICT`. Re-stage and re-approve for the new config before
+scheduling. Historical bundles/jobs without buttons remain valid and unchanged;
+the Telegram/Instagram drafts and jobs with message IDs 8–17 were not touched.
+
+**Mock and live:** mock sends record `reply_markup.inline_keyboard` locally and
+send nothing; live photo/text sends carry the keyboard as multipart JSON
+`reply_markup`. Instagram payload is untouched and remains disabled.
+
+**No canary sent in D-203:** implementation and local verification only. Both
+live flags stayed false, no scheduler was started, and no real Telegram post
+was sent. Before any canary, the owner must confirm the real
+`PUBLIC_SITE_URL`, the real `TELEGRAM_ADMIN_USERNAME`, the exact test product
+and the exact scheduled time; then follow §B–§C and stop on the first failure.

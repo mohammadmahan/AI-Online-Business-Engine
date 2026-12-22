@@ -5,8 +5,10 @@ import { ConnectionMissing } from '@/components/admin/connection-notice';
 import { DeliveryBanner, deliveryModeSummary } from '@/components/admin/social-delivery-banner';
 import { SocialDraftCreateForm } from '@/components/admin/social-draft-create-form';
 import { SocialDraftHistoryLine } from '@/components/admin/social-draft-history';
+import { TelegramButtonsConfigWarnings } from '@/components/admin/social-telegram-buttons-preview';
 import { Badge, Card, CardHeader, PageHeader, buttonClass } from '@/components/ui/primitives';
 import { formatCountFa } from '@/lib/format';
+import { telegramButtonsConfig } from '@/lib/social-publish-buttons';
 import {
   SOCIAL_DRAFT_CHANNEL_LABELS,
   draftApprovalProblem,
@@ -82,6 +84,10 @@ export default async function SocialWorkspacePage() {
   ]);
 
   const items = drafts.ok ? drafts.items : [];
+  // D-203 — the workspace shows the same configuration warnings the Telegram
+  // draft preview shows, so a missing/invalid destination is visible before a
+  // draft is created or staged. The post itself still succeeds without it.
+  const telegramButtons = telegramButtonsConfig(process.env);
   // One read for every row's history: the ids are known before the query, so a
   // list of twenty drafts is still two SELECTs, not twenty-one.
   const jobs = await repository.listSocialPublishJobsForProducts(
@@ -116,6 +122,8 @@ export default async function SocialWorkspacePage() {
       />
 
       <DeliveryBanner summary={deliveryModeSummary()} />
+
+      <TelegramButtonsConfigWarnings warnings={telegramButtons.warnings} />
 
       <Card className="mb-4">
         <CardHeader

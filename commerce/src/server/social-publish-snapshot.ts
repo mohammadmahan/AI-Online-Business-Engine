@@ -17,6 +17,10 @@ import { statSync } from 'node:fs';
 import path from 'node:path';
 
 import type { SocialAspectRatio } from './social-publish';
+import {
+  buildTelegramInlineKeyboard,
+  normalizePublicSiteUrl,
+} from '../lib/social-publish-buttons';
 
 const STORAGE_PATH_RE = /^products\/sha256\/([0-9a-f]{2})\/([0-9a-f]{64})\.(jpg|png|webp)$/;
 
@@ -46,7 +50,7 @@ export interface PublishProductInput {
   features?: string[];
 }
 
-/** The default Telegram buy-button label (merchant copy, not model text). */
+/** The legacy Telegram buy-button label (used only by the old single-button path). */
 export const PURCHASE_BUTTON_LABEL = 'مشاهده و خرید محصول';
 
 /** Grouped Tomans (`1,250,000`), or "" when there is no positive amount. */
@@ -228,6 +232,8 @@ export function buildStageRequestFromTexts(input: {
   slot: string;
   aspectRatio: SocialAspectRatio;
   source: StageRequestSource;
+  /** Direct Telegram admin URL (D-203); omitted only when not configured. */
+  telegramAdminUrl?: string | null;
 }): StageRequestResult {
   if (input.media.length === 0) {
     return { ok: false, message: 'برای انتشار دست‌کم یک تصویر انتخاب کنید.' };
@@ -244,7 +250,14 @@ export function buildStageRequestFromTexts(input: {
     return { ok: false, message: 'متن آمادهٔ یکی از کانال‌ها خالی است.' };
   }
 
-  const purchaseUrl = absolutePublicUrl(input.product.purchaseUrl);
+  // D-203 — both inline buttons are built from the validated public site
+  // URL and the direct Telegram admin URL. A missing or invalid destination
+  // omits only its own button; the post still stages without a button.
+  const site = normalizePublicSiteUrl(input.product.purchaseUrl);
+  const productUrl = site.ok ? site.baseUrl : null;
+  const admin = normalizePublicSiteUrl(input.telegramAdminUrl);
+  const adminUrl = admin.ok ? admin.baseUrl : null;
+  const keyboard = buildTelegramInlineKeyboard({ productUrl, adminUrl });
 
   return {
     ok: true,
@@ -267,12 +280,11 @@ export function buildStageRequestFromTexts(input: {
           text,
           chat_id: input.chatId.trim(),
           scheduled_slot: input.slot,
-          ...(purchaseUrl === null
-            ? {}
-            : { inline_keyboard: [[{ text: PURCHASE_BUTTON_LABEL, url: purchaseUrl }]] }),
+          ...(keyboard.length === 0 ? {} : { inline_keyboard: keyboard }),
         },
       },
-      ...(purchaseUrl === null ? {} : { purchase_url: purchaseUrl }),
+      ...(productUrl === null ? {} : { purchase_url: productUrl }),
+      ...(adminUrl === null ? {} : { telegram_admin_url: adminUrl }),
       hashtags: input.hashtags,
       media: input.media.map((item) => ({
         media_ref: item.publicUrl,

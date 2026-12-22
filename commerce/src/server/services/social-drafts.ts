@@ -31,6 +31,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { socialPostTexts, type CopyPreviewSuccess } from '@/components/admin/copy-preview-model';
+import { telegramButtonsConfig } from '@/lib/social-publish-buttons';
 import {
   SOCIAL_DRAFT_SOURCE,
   draftApprovalProblem,
@@ -387,6 +388,7 @@ async function stageRequestFor(
       loaded.message,
     );
   }
+  const admin = telegramButtonsConfig(env).admin;
   const built = buildStageRequestFromTexts({
     actor,
     product: loaded.data.product,
@@ -399,6 +401,7 @@ async function stageRequestFor(
     chatId: (env.SOCIAL_TELEGRAM_CHAT_ID ?? '').trim(),
     slot,
     aspectRatio: draft.aspectRatio,
+    telegramAdminUrl: admin.ok ? admin.url : null,
     source: {
       copy_schema: SOCIAL_DRAFT_SOURCE.schema,
       copy_task: SOCIAL_DRAFT_SOURCE.task,

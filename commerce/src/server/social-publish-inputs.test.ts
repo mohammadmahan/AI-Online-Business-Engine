@@ -9,6 +9,7 @@ import type { SocialPublication } from './social-publish';
 import {
   loadCurrentInputsForPublication,
   loadSocialPublishInputs,
+  publishProductInput,
 } from './social-publish-inputs';
 
 /**
@@ -161,6 +162,46 @@ describe('loadCurrentInputsForPublication', () => {
     assert.equal(loaded.ok, false);
     if (loaded.ok) return;
     assert.equal(loaded.code, 'MEDIA_NOT_CONFIGURED');
+  });
+});
+
+describe('D-203 publishProductInput product URL', () => {
+  it('builds the exact /products/<slug> route from PUBLIC_SITE_URL', () => {
+    const input = publishProductInput(PRODUCT, {
+      PUBLIC_SITE_URL: 'https://shop.example.com/',
+    });
+    assert.equal(input.purchaseUrl, 'https://shop.example.com/products/silk-shirt');
+    assert.equal(input.metaDescription, PRODUCT.metaDescription);
+    assert.equal(input.priceToman, PRODUCT.basePrice);
+  });
+
+  it('uses the legacy base only when PUBLIC_SITE_URL is empty, by the same rule', () => {
+    const fallback = publishProductInput(PRODUCT, {
+      PUBLIC_SITE_URL: '',
+      SOCIAL_STORE_BASE_URL: 'https://legacy.example.com/',
+    });
+    assert.equal(fallback.purchaseUrl, 'https://legacy.example.com/products/silk-shirt');
+
+    const preferred = publishProductInput(PRODUCT, {
+      PUBLIC_SITE_URL: 'https://public.example.com',
+      SOCIAL_STORE_BASE_URL: 'http://localhost:3000',
+    });
+    assert.equal(preferred.purchaseUrl, 'https://public.example.com/products/silk-shirt');
+  });
+
+  it('omits purchaseUrl for missing, localhost, HTTP or private-IP bases', () => {
+    for (const environment of [
+      {},
+      { PUBLIC_SITE_URL: '' },
+      { PUBLIC_SITE_URL: 'http://shop.example.com' },
+      { PUBLIC_SITE_URL: 'https://localhost:3000' },
+      { PUBLIC_SITE_URL: 'https://127.0.0.1' },
+      { PUBLIC_SITE_URL: 'https://[::1]' },
+      { PUBLIC_SITE_URL: 'https://192.168.1.8' },
+      { SOCIAL_STORE_BASE_URL: 'http://localhost:3000' },
+    ]) {
+      assert.equal(publishProductInput(PRODUCT, environment).purchaseUrl, '');
+    }
   });
 });
 

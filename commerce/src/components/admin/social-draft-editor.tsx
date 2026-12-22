@@ -53,6 +53,11 @@ import {
 } from '@/components/admin/social-publish-schedule';
 import { SocialPublishQueue, type SocialQueueJob } from '@/components/admin/social-publish-queue';
 import {
+  TelegramButtonsPreview,
+  type TelegramButtonsPreviewData,
+  type TelegramDeliveryMode,
+} from '@/components/admin/social-telegram-buttons-preview';
+import {
   Badge,
   buttonClass,
   compactInputClass,
@@ -142,10 +147,15 @@ export function SocialDraftEditor({
   draft: initialDraft,
   images,
   jobs,
+  telegramButtons = null,
+  delivery,
 }: {
   draft: SocialDraftView;
   images: SocialDraftImage[];
   jobs: SocialQueueJob[];
+  /** D-203 — server-computed Telegram buttons/warnings (Telegram drafts only). */
+  telegramButtons?: TelegramButtonsPreviewData | null;
+  delivery?: TelegramDeliveryMode;
 }) {
   const [draft, setDraft] = useState<SocialDraftView>(initialDraft);
   const [deleted, setDeleted] = useState(false);
@@ -473,6 +483,10 @@ export function SocialDraftEditor({
             {parsedTags.map((tag) => `#${tag}`).join(' ')}
           </span>
         </div>
+
+        {draft.channel === 'TELEGRAM' && telegramButtons !== null ? (
+          <TelegramButtonsPreview preview={telegramButtons} delivery={delivery} />
+        ) : null}
 
         <SocialScheduleFields
           values={scheduleFields}

@@ -11,6 +11,10 @@
 
 import type { CommerceRepository, ProductEditRecord, ProductImageEditorRow } from './repository';
 import {
+  buildProductUrl,
+  telegramButtonsConfig,
+} from '../lib/social-publish-buttons';
+import {
   isSocialAspectRatio,
   type SocialAspectRatio,
   type SocialPublication,
@@ -68,7 +72,12 @@ export function publishProductInput(
   product: ProductEditRecord,
   env: Record<string, string | undefined> = process.env,
 ): PublishProductInput {
-  const storeBase = (env.SOCIAL_STORE_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  // D-203 — the website button and the top-level purchase URL use the SAME
+  // validated public site base: PUBLIC_SITE_URL wins, the legacy
+  // SOCIAL_STORE_BASE_URL is only a fallback when it is empty, and an invalid
+  // value omits the button instead of ever building a localhost URL.
+  const site = telegramButtonsConfig(env).site;
+  const purchaseUrl = site.ok ? (buildProductUrl(site.baseUrl, product.slug) ?? '') : '';
   const features = [
     product.fabricType.trim() === '' ? '' : `جنس: ${product.fabricType}`,
     product.season.trim() === '' ? '' : `فصل: ${product.season}`,
@@ -83,7 +92,7 @@ export function publishProductInput(
     descriptionRaw: product.descriptionRaw,
     metaDescription: product.metaDescription,
     priceToman: product.discountPrice ?? product.basePrice,
-    purchaseUrl: storeBase === '' ? '' : `${storeBase}/products/${product.slug}`,
+    purchaseUrl,
     features,
   };
 }

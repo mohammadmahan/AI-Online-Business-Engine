@@ -304,6 +304,49 @@ class DispatchTests(_Ledger):
         self.assertEqual(len([r for r in tg if str(r.get("event_id", ""))
                               .startswith("telegram|publish|")]), 1)
 
+    def test_mock_dispatch_carries_both_buttons_in_reply_markup(self):
+        request = _request()
+        request["purchase_url"] = "https://shop.example.com/products/silk-shirt"
+        request["telegram_admin_url"] = "https://t.me/shop_admin"
+        ledger = self.ledger()
+        staged = ledger.handle(request)
+        self.assertTrue(staged["ok"], staged)
+        expected = [[
+            {"text": spl.WEBSITE_BUTTON_LABEL,
+             "url": "https://shop.example.com/products/silk-shirt"},
+            {"text": spl.TELEGRAM_ORDER_BUTTON_LABEL,
+             "url": "https://t.me/shop_admin"},
+        ]]
+        self.assertEqual(
+            staged["snapshot"]["telegram"]["inline_keyboard"], expected)
+        approved = ledger.handle({"action": "approve", "actor": "admin",
+                                  "bundle_id": staged["bundle_id"]})
+        self.assertTrue(approved["ok"], approved)
+        with AdapterRecorder() as rec:
+            result = ledger.handle({"action": "dispatch", "actor": "admin",
+                                    "bundle_id": staged["bundle_id"]})
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["channels"]["telegram"]["status"], "PUBLISHED")
+        self.assertEqual(len(rec.telegram), 1)
+        call = rec.telegram[0].calls[0]
+        self.assertEqual(call["method"], "sendPhoto")
+        self.assertEqual(
+            call["payload"]["reply_markup"],
+            {"inline_keyboard": expected})
+
+    def test_historical_dispatch_without_buttons_remains_valid(self):
+        ledger, staged, _ = self.approved()
+        # Historical snapshots carry no button, and snapshot_view normalizes
+        # the absent keyboard to an empty list.
+        self.assertEqual(
+            staged["snapshot"]["telegram"]["inline_keyboard"], [])
+        with AdapterRecorder() as rec:
+            result = ledger.handle({"action": "dispatch", "actor": "admin",
+                                    "bundle_id": staged["bundle_id"]})
+        self.assertTrue(result["ok"], result)
+        call = rec.telegram[0].calls[0]
+        self.assertNotIn("reply_markup", call["payload"])
+
     def test_retry_of_the_same_publication_never_publishes_twice(self):
         ledger, staged, _ = self.approved()
         first = ledger.handle({"action": "dispatch", "actor": "admin",

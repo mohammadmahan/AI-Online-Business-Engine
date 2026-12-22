@@ -8,6 +8,7 @@ import {
   draftStageLabel,
   tehranFieldValues,
 } from '@/components/admin/social-draft-editor';
+import { telegramButtonsForProduct } from '@/lib/social-publish-buttons';
 import { toSocialDraftView, type SocialDraftRecord } from '@/lib/social-draft';
 
 /**
@@ -288,6 +289,37 @@ describe('queue actions are wired on the draft page', () => {
     assert.equal(html.includes('data-schedule-mode="now"'), false);
     assert.equal(html.includes('ارسال اکنون'), false);
     assert.match(html, /data-schedule-date/);
+  });
+});
+
+describe('D-203 Telegram buttons preview on the draft', () => {
+  function editorHtml(channel: 'TELEGRAM' | 'INSTAGRAM'): string {
+    return renderToStaticMarkup(
+      createElement(SocialDraftEditor, {
+        draft: toSocialDraftView(draft({ channel })),
+        images: IMAGES,
+        jobs: [],
+        telegramButtons: telegramButtonsForProduct('manto-katan', {
+          PUBLIC_SITE_URL: 'https://shop.example.com',
+          TELEGRAM_ADMIN_USERNAME: '@shop_admin',
+        }),
+        delivery: { live: false, telegramLive: false, instagramLive: false },
+      }),
+    );
+  }
+
+  it('shows both buttons and URLs on a Telegram draft', () => {
+    const html = editorHtml('TELEGRAM');
+    assert.match(html, /data-telegram-buttons-preview/);
+    assert.match(html, /https:\/\/shop\.example\.com\/products\/manto-katan/);
+    assert.match(html, /https:\/\/t\.me\/shop_admin/);
+    assert.match(html, /data-telegram-buttons-restage/);
+  });
+
+  it('keeps Instagram drafts free of the Telegram buttons preview', () => {
+    const html = editorHtml('INSTAGRAM');
+    assert.equal(html.includes('data-telegram-buttons-preview'), false);
+    assert.equal(html.includes('https://t.me/shop_admin'), false);
   });
 });
 

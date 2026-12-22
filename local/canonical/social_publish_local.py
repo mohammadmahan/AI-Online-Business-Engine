@@ -250,6 +250,10 @@ def _hashtags(raw) -> List[str]:
 
 
 PURCHASE_BUTTON_LABEL = "مشاهده و خرید محصول"
+# D-203 labels for the two-button Telegram post; the legacy single-button
+# path above keeps PURCHASE_BUTTON_LABEL unchanged.
+WEBSITE_BUTTON_LABEL = "🛍️ خرید از سایت"
+TELEGRAM_ORDER_BUTTON_LABEL = "💬 سفارش در تلگرام"
 
 
 def format_toman(amount) -> str:
@@ -291,15 +295,33 @@ def format_telegram_caption(title, price_toman=None, features=None,
 
 def _telegram_keyboard(telegram: Dict, product: Dict, request: Dict,
                        allowed_urls) -> List[List[Dict[str, str]]]:
-    """URL-only buy button: explicit rows, else the product's own URL."""
+    """URL-only buttons: explicit rows, else the merchant's configured links.
+
+    The legacy single buy button keeps its old label and remains byte-for-byte
+    compatible. When the direct Telegram admin URL (D-203) is configured, the
+    website button comes first and the Telegram order button second; either
+    missing destination omits only its own button.
+    """
     raw = telegram.get("inline_keyboard")
     if raw in (None, [], ()):
         raw = []
-        url = _text(request.get("purchase_url")
-                    or product.get("purchase_url")).strip()
-        if url:
-            label = _text(telegram.get("button_text")).strip()
-            raw = [[{"text": label or PURCHASE_BUTTON_LABEL, "url": url}]]
+        purchase_url = _text(request.get("purchase_url")
+                             or product.get("purchase_url")).strip()
+        admin_url = _text(request.get("telegram_admin_url")).strip()
+        buttons: List[Dict[str, str]] = []
+        if purchase_url:
+            if admin_url:
+                buttons.append({"text": WEBSITE_BUTTON_LABEL,
+                                "url": purchase_url})
+            else:
+                label = _text(telegram.get("button_text")).strip()
+                buttons.append({"text": label or PURCHASE_BUTTON_LABEL,
+                                "url": purchase_url})
+        if admin_url:
+            buttons.append({"text": TELEGRAM_ORDER_BUTTON_LABEL,
+                            "url": admin_url})
+        if buttons:
+            raw = [buttons]
     try:
         return validate_inline_keyboard(raw, allowed_urls=allowed_urls)
     except TelegramContractError as exc:
@@ -334,9 +356,10 @@ def build_payload(request: Dict) -> Tuple[Dict, str]:
     chat_id = telegram.get("chat_id")
     purchase_url = _text(request.get("purchase_url")
                          or product.get("purchase_url")).strip()
+    admin_url = _text(request.get("telegram_admin_url")).strip()
+    allowed = {url for url in (purchase_url, admin_url) if url}
     keyboard = _telegram_keyboard(
-        telegram, product, request,
-        {purchase_url} if purchase_url else None)
+        telegram, product, request, allowed or None)
     _require(caption.strip() != "", "INVALID_CHANNEL_PAYLOAD",
              "the Instagram text is empty")
     _require(text.strip() != "", "INVALID_CHANNEL_PAYLOAD",

@@ -143,6 +143,69 @@ class InlineKeyboardTests(unittest.TestCase):
         payload, _ = spl.build_payload(_request(purchase_url=""))
         self.assertNotIn("inline_keyboard", payload["telegram"])
 
+    def test_both_buttons_when_telegram_admin_url_is_configured(self):
+        admin_url = "https://t.me/shop_admin"
+        request = _request()
+        request["telegram_admin_url"] = admin_url
+        payload, _ = spl.build_payload(request)
+        expected = [[
+            {"text": spl.WEBSITE_BUTTON_LABEL, "url": URL},
+            {"text": spl.TELEGRAM_ORDER_BUTTON_LABEL, "url": admin_url},
+        ]]
+        self.assertEqual(payload["telegram"]["inline_keyboard"], expected)
+        self.assertEqual(validate_bundle_payload(payload), [])
+        self.assertEqual(
+            spl.snapshot_view(payload)["telegram"]["inline_keyboard"],
+            expected,
+        )
+
+    def test_admin_button_alone_when_site_url_is_missing(self):
+        # With the admin destination configured but no site URL, only the
+        # Telegram order button is built.
+        request = _request(purchase_url="")
+        request["telegram_admin_url"] = "https://t.me/shop_admin"
+        payload, _ = spl.build_payload(request)
+        self.assertEqual(payload["telegram"]["inline_keyboard"], [[{
+            "text": spl.TELEGRAM_ORDER_BUTTON_LABEL,
+            "url": "https://t.me/shop_admin",
+        }]])
+        self.assertEqual(validate_bundle_payload(payload), [])
+
+    def test_explicit_keyboard_can_carry_both_pinned_urls(self):
+        admin_url = "https://t.me/shop_admin"
+        keyboard = [[
+            {"text": spl.WEBSITE_BUTTON_LABEL, "url": URL},
+            {"text": spl.TELEGRAM_ORDER_BUTTON_LABEL, "url": admin_url},
+        ]]
+        request = _request(telegram={"inline_keyboard": keyboard})
+        request["telegram_admin_url"] = admin_url
+        payload, _ = spl.build_payload(request)
+        self.assertEqual(payload["telegram"]["inline_keyboard"], keyboard)
+        self.assertEqual(validate_bundle_payload(payload), [])
+
+        # Without the top-level admin URL, the t.me button is not an allowed
+        # destination and the explicit keyboard is refused (foreign URL rule).
+        request_without_admin = _request(telegram={"inline_keyboard": keyboard})
+        with self.assertRaises(spl.SocialPublishError) as caught:
+            spl.build_payload(request_without_admin)
+        self.assertEqual(caught.exception.code, "INVALID_CHANNEL_PAYLOAD")
+
+    def test_button_config_changes_the_bundle_key(self):
+        first_request = _request()
+        first_request["telegram_admin_url"] = "https://t.me/shop_admin"
+        first, _ = spl.build_payload(first_request)
+        second_request = _request()
+        second_request["telegram_admin_url"] = "https://t.me/another_admin"
+        second, _ = spl.build_payload(second_request)
+        self.assertNotEqual(first["bundle_key"], second["bundle_key"])
+
+    def test_historical_snapshot_without_buttons_stays_valid(self):
+        payload, _ = spl.build_payload(_request(purchase_url=""))
+        self.assertNotIn("inline_keyboard", payload["telegram"])
+        self.assertEqual(validate_bundle_payload(payload), [])
+        self.assertEqual(
+            spl.snapshot_view(payload)["telegram"]["inline_keyboard"], [])
+
     def test_live_photo_and_text_refs_carry_the_keyboard(self):
         payload, _ = spl.build_payload(_request())
         keyboard = payload["telegram"]["inline_keyboard"]
@@ -196,6 +259,7 @@ class MultipartKeyboardTests(unittest.TestCase):
             return _Response()
 
         url = "https://shoplifske.ir/p/sample-hoodie"
+        admin_url = "https://t.me/shop_admin"
         with tempfile.TemporaryDirectory() as tmp:
             photo = os.path.join(tmp, "hoodie.jpg")
             Path(photo).write_bytes(b"\xff\xd8\xff\xd9")
@@ -207,8 +271,11 @@ class MultipartKeyboardTests(unittest.TestCase):
                         "chat_id": "@shoplifske",
                         "photo": photo,
                         "caption": "هودی اسپرت",
-                        "reply_markup": {"inline_keyboard": [[{
-                            "text": "مشاهده و خرید محصول", "url": url}]]},
+                        "reply_markup": {"inline_keyboard": [[
+                            {"text": spl.WEBSITE_BUTTON_LABEL, "url": url},
+                            {"text": spl.TELEGRAM_ORDER_BUTTON_LABEL,
+                             "url": admin_url},
+                        ]]},
                     },
                 })
 
@@ -225,8 +292,10 @@ class MultipartKeyboardTests(unittest.TestCase):
         field = data[start:end].decode("utf-8")
         self.assertNotIn("'", field)
         keyboard = json.loads(field)["inline_keyboard"]
-        self.assertEqual(keyboard[0][0]["text"], "مشاهده و خرید محصول")
-        self.assertEqual(keyboard[0][0]["url"], url)
+        self.assertEqual(keyboard, [[
+            {"text": spl.WEBSITE_BUTTON_LABEL, "url": url},
+            {"text": spl.TELEGRAM_ORDER_BUTTON_LABEL, "url": admin_url},
+        ]])
 
 
 if __name__ == "__main__":

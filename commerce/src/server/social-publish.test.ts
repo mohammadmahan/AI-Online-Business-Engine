@@ -20,7 +20,12 @@ import {
   type SocialRequest,
 } from '@/server/social-publish';
 import {
+  TELEGRAM_ORDER_BUTTON_LABEL,
+  WEBSITE_BUTTON_LABEL,
+} from '@/lib/social-publish-buttons';
+import {
   absolutePublicUrl,
+  buildStageRequestFromTexts,
   currentInputs,
   enhancedTelegramText,
   formatToman,
@@ -124,6 +129,104 @@ describe('D-195 bridge — refusals are real refusals', () => {
     });
     assert.equal(result.ok, true);
     assert.equal(seen[0]?.action, 'stage');
+  });
+});
+
+describe('D-203 Telegram stage request buttons', () => {
+  const baseInput = {
+    actor: 'admin',
+    product: {
+      ...PRODUCT,
+      priceToman: 1_250_000,
+      purchaseUrl: 'https://shop.example.com/products/silk-shirt',
+      features: ['جنس: ابریشم'],
+    },
+    instagramCaption: 'کپشن آزمایشی',
+    telegramText: 'متن تلگرام آزمایشی',
+    hashtags: ['ابریشم'],
+    metaDescription: 'م'.repeat(80),
+    seoKeywords: ['ابریشم'],
+    media: MEDIA,
+    chatId: '@shop_demo',
+    slot: '2030-01-01T09:00:00Z',
+    aspectRatio: '4:5' as const,
+    source: {
+      copy_schema: 'social_draft.v1',
+      copy_task: 'merchant_authored_social_post',
+      copy_provider: 'merchant',
+      copy_model: 'manual-edit',
+    },
+  };
+
+  it('builds both inline buttons and carries the admin URL top-level', () => {
+    const built = buildStageRequestFromTexts({
+      ...baseInput,
+      telegramAdminUrl: 'https://t.me/shop_admin',
+    });
+    assert.equal(built.ok, true);
+    if (!built.ok) return;
+    assert.equal(built.request.purchase_url, 'https://shop.example.com/products/silk-shirt');
+    assert.equal(built.request.telegram_admin_url, 'https://t.me/shop_admin');
+    const channels = built.request.channels as {
+      telegram: { inline_keyboard?: Array<Array<{ text: string; url: string }>> };
+    };
+    assert.deepEqual(channels.telegram.inline_keyboard, [
+      [
+        {
+          text: WEBSITE_BUTTON_LABEL,
+          url: 'https://shop.example.com/products/silk-shirt',
+        },
+        {
+          text: TELEGRAM_ORDER_BUTTON_LABEL,
+          url: 'https://t.me/shop_admin',
+        },
+      ],
+    ]);
+  });
+
+  it('omits a missing admin button and omits both URLs when the site base is invalid', () => {
+    const noAdmin = buildStageRequestFromTexts({ ...baseInput, telegramAdminUrl: null });
+    assert.equal(noAdmin.ok, true);
+    if (!noAdmin.ok) return;
+    assert.equal('telegram_admin_url' in noAdmin.request, false);
+    const noAdminChannels = noAdmin.request.channels as {
+      telegram: { inline_keyboard?: Array<Array<{ text: string; url: string }>> };
+    };
+    assert.deepEqual(noAdminChannels.telegram.inline_keyboard, [
+      [{ text: WEBSITE_BUTTON_LABEL, url: 'https://shop.example.com/products/silk-shirt' }],
+    ]);
+
+    const invalidSite = buildStageRequestFromTexts({
+      ...baseInput,
+      product: { ...baseInput.product, purchaseUrl: 'https://localhost:3000/products/silk-shirt' },
+      telegramAdminUrl: 'https://t.me/shop_admin',
+    });
+    assert.equal(invalidSite.ok, true);
+    if (!invalidSite.ok) return;
+    assert.equal('purchase_url' in invalidSite.request, false);
+    assert.equal(invalidSite.request.telegram_admin_url, 'https://t.me/shop_admin');
+    const invalidChannels = invalidSite.request.channels as {
+      telegram: { inline_keyboard?: Array<Array<{ text: string; url: string }>> };
+    };
+    assert.deepEqual(invalidChannels.telegram.inline_keyboard, [
+      [{ text: TELEGRAM_ORDER_BUTTON_LABEL, url: 'https://t.me/shop_admin' }],
+    ]);
+  });
+
+  it('keeps a button-less request when neither destination is configured', () => {
+    const built = buildStageRequestFromTexts({
+      ...baseInput,
+      product: { ...baseInput.product, purchaseUrl: '' },
+      telegramAdminUrl: null,
+    });
+    assert.equal(built.ok, true);
+    if (!built.ok) return;
+    assert.equal('purchase_url' in built.request, false);
+    assert.equal('telegram_admin_url' in built.request, false);
+    const channels = built.request.channels as {
+      telegram: { inline_keyboard?: unknown };
+    };
+    assert.equal(channels.telegram.inline_keyboard, undefined);
   });
 });
 

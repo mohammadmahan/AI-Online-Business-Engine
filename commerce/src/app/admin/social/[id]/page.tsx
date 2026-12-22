@@ -7,6 +7,7 @@ import { DeliveryBanner, deliveryModeSummary } from '@/components/admin/social-d
 import { SocialDraftEditor } from '@/components/admin/social-draft-editor';
 import type { SocialQueueJob } from '@/components/admin/social-publish-queue';
 import { Badge, PageHeader, Placeholder, buttonClass } from '@/components/ui/primitives';
+import { telegramButtonsForProduct } from '@/lib/social-publish-buttons';
 import { SOCIAL_DRAFT_CHANNEL_LABELS, toSocialDraftView } from '@/lib/social-draft';
 import { PRODUCT_STATUS_LABELS } from '@/lib/product-status';
 import { getRepository } from '@/server/db-context';
@@ -105,6 +106,13 @@ async function DraftScreen({
       deliveryMode: job.deliveryMode,
     }));
 
+  const delivery = deliveryModeSummary();
+  // D-203 — computed on the server so the merchant sees the exact Telegram
+  // buttons and any config warning before staging. Instagram drafts stay
+  // untouched (and disabled) while Telegram is the active channel.
+  const telegramButtons =
+    draft.channel === 'TELEGRAM' ? telegramButtonsForProduct(product.slug, process.env) : null;
+
   return (
     <div className="flex flex-col gap-4">
       <p className="flex flex-wrap items-center gap-2 rounded-cp border border-edge bg-surface-muted p-3 text-cp-label text-ink-muted">
@@ -116,9 +124,15 @@ async function DraftScreen({
         <Badge tone="neutral">{SOCIAL_DRAFT_CHANNEL_LABELS[draft.channel]}</Badge>
       </p>
 
-      <DeliveryBanner summary={deliveryModeSummary()} />
+      <DeliveryBanner summary={delivery} />
 
-      <SocialDraftEditor draft={toSocialDraftView(draft)} images={images} jobs={queue} />
+      <SocialDraftEditor
+        draft={toSocialDraftView(draft)}
+        images={images}
+        jobs={queue}
+        telegramButtons={telegramButtons}
+        delivery={delivery}
+      />
     </div>
   );
 }

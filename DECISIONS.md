@@ -9856,3 +9856,135 @@ invented. Attribution was included at the end of each pilot post.
 - Preserved job `f80e8dd5-3845-4b8b-8089-8755c98e5bd4` remains `CANCELLED`,
   `attempts=0`, `delivery_mode=null`, untouched. The previous canary jobs
   remain `COMPLETED`/`live` with Telegram message IDs 8, 9, 10.
+
+
+
+## D-203 — Website and Telegram order buttons on social product posts (2026-12-22)
+
+**Status:** implemented and verified locally. No real Telegram post was sent, no
+canary was started, no scheduler was started, and nothing was deployed. Both
+live flags remained `false` (`TELEGRAM_LIVE_ENABLED=false`,
+`INSTAGRAM_LIVE_ENABLED=false`), the preserved mock server stayed on
+`127.0.0.1:13002`, and the only database target used was the harness
+`127.0.0.1:55431/commerce_smoke`.
+
+### Decision
+
+Every live Telegram product post carries up to two real Telegram
+`reply_markup.inline_keyboard` URL buttons below the photo/caption; they are
+never caption text URLs:
+
+| Position | Label | Destination |
+| --- | --- | --- |
+| 1 (website) | `🛍️ خرید از سایت` | `${PUBLIC_SITE_URL}/products/${encodeURIComponent(slug)}` |
+| 2 (Telegram order) | `💬 سفارش در تلگرام` | `https://t.me/<TELEGRAM_ADMIN_USERNAME>` |
+
+- **Configuration is environment-only; nothing is hard-coded.**
+  - `PUBLIC_SITE_URL` must be an HTTPS public domain. Trailing slashes are
+    normalized, a path prefix is preserved, and the product route is
+    `/products/<encoded slug>` (never the homepage). `localhost`, `*.localhost`,
+    `*.local`, `*.internal`, loopback/private IPv4/IPv6 literals and userinfo,
+    query or hash are refused. Missing/invalid omits only the website button
+    with a Persian warning; the post still succeeds.
+  - `TELEGRAM_ADMIN_USERNAME` may carry a leading `@`, which is stripped and
+    normalized. A conservative Telegram username rule is enforced (letters,
+    digits, underscore; 5–32 characters; starts with a letter). Missing/invalid
+    omits only the Telegram order button with a Persian warning; the post still
+    succeeds.
+  - `SOCIAL_STORE_BASE_URL` is kept only as the legacy fallback when
+    `PUBLIC_SITE_URL` is empty, and is validated by the SAME public-HTTPS rule,
+    so a legacy `localhost` value can never become a button. A non-empty
+    `PUBLIC_SITE_URL` always wins, even when it is invalid.
+- **One row, deterministic order.** Website first, Telegram order second when
+  both are valid; only the configured button when one is valid; no
+  `inline_keyboard` key at all when neither is valid.
+- **No caption URL duplication.** The caption keeps the merchant's exact text;
+  the buttons exist only in `reply_markup`.
+- **Staged snapshot/payload carries the buttons.** The TypeScript stage request
+  sends the explicit `channels.telegram.inline_keyboard` plus top-level
+  `purchase_url` and `telegram_admin_url` (only when valid). Python
+  `social_publish_local.build_payload` stores the explicit keyboard in the
+  bundle payload/snapshot, pins every button URL to the configured
+  `{purchase_url, telegram_admin_url}` set, and validates it against the
+  canonical Telegram contract (`validate_inline_keyboard`). No bundle schema
+  change was needed: `inline_keyboard` already existed in
+  `social_bundle_proposal.v1`.
+- **Mock and live paths both carry the buttons.** `MockTelegramAdapter` records
+  `reply_markup.inline_keyboard` in its call payload; the live photo/text refs
+  forward `inline_keyboard`, and `LiveTelegramAdapter` sends it as multipart
+  JSON `reply_markup`. The multi-photo album path retains its existing
+  follow-up CTA message because `sendMediaGroup` takes no keyboard.
+- **Buttons are part of the bundle identity.** `bundle_key_for` already includes
+  the keyboard. Changing `PUBLIC_SITE_URL` or `TELEGRAM_ADMIN_USERNAME` after a
+  draft was staged produces a different bundle id and therefore requires a new
+  stage + approve + schedule; the existing approval alone is refused with
+  `CONFLICT`. The admin preview and workspace state this restaging rule.
+- **Historical bundles and jobs stay valid and unchanged.** Bundles without
+  `inline_keyboard` remain schema-valid; `snapshot_view` normalizes an absent
+  keyboard to `[]`. Jobs with message IDs 8–17 and the preserved cancelled job
+  were not touched, dispatched, or edited. A post with no configured buttons
+  still stages and dispatches without a button.
+- **Instagram is unchanged and remains disabled.** The Instagram caption,
+  payload, and queue are untouched; only Telegram buttons are added.
+- **Admin UI preview.** The Telegram draft page renders the server-computed
+  buttons with exact labels and URLs, configuration warnings, the mock/live
+  delivery distinction, and the restaging requirement. The workspace page shows
+  the same configuration warnings. Instagram drafts render no Telegram preview.
+- **Tests cover the rules.** `social-publish-buttons.test.ts` covers URL
+  normalization, public-domain refusal, slug encoding, username normalization,
+  button order/omission, and legacy fallback; `social-publish-inputs.test.ts`
+  covers the exact product URL and fallback; `social-publish.test.ts` covers the
+  stage request; `social-drafts.test.ts` covers both buttons, no-config
+  omission, and the changed-config `CONFLICT`; the admin component tests cover
+  the preview/warnings/mock/live distinction; Python `test_d196_telegram_format.py`
+  and `test_social_publish_local.py` cover both-button construction, pinned
+  explicit keyboards, changed `bundle_key`, historical button-less snapshots,
+  mock `reply_markup`, and live multipart `reply_markup`.
+
+### Verification
+
+- `commerce`: `npm run test:build` OK; focused D-203/social tests 88/88 OK;
+  full `npm test` 1217/1217 OK; `npm run typecheck` OK; `npm run lint` OK.
+- `local`: `python3 -m unittest` for `test_social_publish_local`,
+  `test_d196_telegram_format`, `test_phase5_telegram_keyboard`,
+  `test_phase10_telegram`, `test_d196_instagram_live`,
+  `test_phase5_social_bundler` — 220 tests OK, 2 skipped. Focused
+  `test_social_publish_local` + `test_d196_telegram_format` — 49/49 OK.
+- Local harness, normal server (no `PUBLIC_SITE_URL` / no
+  `TELEGRAM_ADMIN_USERNAME`): `/healthz` 200; `/admin/social` and the existing
+  Telegram draft `22651cc8-05a8-4e7c-9f41-e545bc108114` return 200 with the
+  mock banner, both missing-config warnings, the empty-buttons state, the
+  restage note, and `data-telegram-buttons-delivery="mock"`. The Instagram
+  draft `fc2447d1-db19-4348-95f8-5a2da15c705b` renders no Telegram preview.
+- Temporary test-only server with
+  `PUBLIC_SITE_URL=https://shop.example.com` and
+  `TELEGRAM_ADMIN_USERNAME=@shop_admin` (both live flags false, no tokens, no
+  dispatch): the same Telegram draft shows both buttons in order with exact
+  URLs `https://shop.example.com/products/manto-notify-p6` and
+  `https://t.me/shop_admin`, labels `🛍️ خرید از سایت` and
+  `💬 سفارش در تلگرام`, no warnings, mock delivery mode, and the restage note.
+  The workspace showed no configuration warnings. No dispatch or send was
+  invoked.
+- Temporary test-only invalid config
+  (`PUBLIC_SITE_URL=https://localhost:3000`, `TELEGRAM_ADMIN_USERNAME=-bad`):
+  both `/admin/social` and the Telegram draft showed the invalid-config
+  warnings, no buttons and no localhost/t.me URLs.
+- Restored normal mock server: `/healthz` 200; mock banner; both warnings and
+  empty buttons returned; tokenless
+  `POST /api/internal/social-jobs/dispatch` returned 503
+  `SOCIAL_DISPATCH_NOT_CONFIGURED` and claimed nothing.
+- Read-only DB check on `127.0.0.1:55431/commerce_smoke`: 14 social jobs
+  total, 0 active (`PENDING`/`RUNNING`), unchanged status/mode counts; draft
+  revision/staged/approved values for the existing Telegram and Instagram
+  drafts unchanged (Telegram revision 9, Instagram revision 2). No scheduler
+  process was started.
+
+### Owner gate before any canary
+
+No canary post has been approved or sent. Before the first real Telegram post
+with buttons, the owner must confirm: the real `PUBLIC_SITE_URL` (HTTPS public
+storefront domain), the real `TELEGRAM_ADMIN_USERNAME`, the exact test product,
+and the exact scheduled time. Set those values in the live-session environment
+(not by editing historical bundles), re-stage and re-approve if the draft was
+already staged, and follow the one-post manual runbook. Stop on the first
+failure; do not send a second post without new owner approval.

@@ -7588,3 +7588,61 @@ Decision record: `DECISIONS.md` D-202. Runbook evidence:
       no Instagram job/message created.
 - [ ] **Next owner gate:** no further post is authorized. Any next publication
       requires a separate owner-approved copy, media and slot.
+
+
+
+### D-203 — Website and Telegram order buttons on social posts — implemented and verified, 2026-12-22
+
+Decision record: `DECISIONS.md` D-203. Runbook:
+`docs/runbooks/social-telegram-manual-publishing.md` §J. No real post was sent
+in this task; both live flags stayed false and no scheduler was started.
+
+- [x] **Two real Telegram inline buttons, never caption text URLs.**
+      `🛍️ خرید از سایت` opens `${PUBLIC_SITE_URL}/products/<encoded slug>`;
+      `💬 سفارش در تلگرام` opens
+      `https://t.me/<TELEGRAM_ADMIN_USERNAME>`. One row, website first,
+      Telegram order second. No `inline_keyboard` key when neither is valid.
+- [x] **Clean environment configuration.**
+      `PUBLIC_SITE_URL` requires HTTPS and a public domain; trailing slashes
+      are normalized, path prefixes kept, and `localhost`, loopback/private
+      IPs and IP literals refused. `TELEGRAM_ADMIN_USERNAME` normalizes a
+      leading `@` and enforces a conservative 5–32 character username rule.
+      Missing/invalid omits only its own button with a Persian warning; the
+      post still succeeds. Legacy `SOCIAL_STORE_BASE_URL` is only a fallback
+      when `PUBLIC_SITE_URL` is empty, validated by the same rule.
+- [x] **Stage request and canonical payload.** TypeScript sends explicit
+      `channels.telegram.inline_keyboard` plus top-level `purchase_url` and
+      `telegram_admin_url`; Python `social_publish_local.build_payload` stores
+      the keyboard in the bundle snapshot and pins/validates each button URL.
+      No `social_bundle_proposal.v1` schema change was needed.
+- [x] **Mock and live transport.** Mock adapter records
+      `reply_markup.inline_keyboard`; live photo/text refs forward it and the
+      live multipart transport sends it as JSON. Album follow-up CTA behavior
+      is unchanged. Instagram payload is untouched and disabled.
+- [x] **Admin preview and warnings.** Telegram draft preview shows both
+      labels and exact URLs, warnings, restage requirement, and mock/live
+      distinction; workspace shows configuration warnings. Instagram drafts
+      render no Telegram preview.
+- [x] **Restaging rule surfaced and tested.** Buttons are part of
+      `bundle_key`; changing either config variable after staging changes the
+      bundle id and scheduling refuses with `CONFLICT` until re-stage and
+      re-approve.
+- [x] **Historical bundles/jobs unchanged.** Button-less historical payloads
+      remain schema-valid and `snapshot_view` returns `[]`; existing jobs with
+      message IDs 8–17 and the preserved cancelled job were not touched. DB
+      check: 14 jobs, 0 active; Telegram revision 9 and Instagram revision 2
+      unchanged.
+- [x] **Example env and docs.** `commerce/.env.example` documents
+      `PUBLIC_SITE_URL`, `TELEGRAM_ADMIN_USERNAME`, and the legacy fallback;
+      runbook updated with button checks and restaging rule.
+- [x] **Checks.** TypeScript: 88 focused tests and 1217 full tests pass,
+      typecheck and lint pass. Python: 220 tests pass (2 skipped; focused 49
+      pass). Local harness `/healthz` 200; normal mock page shows mock banner
+      and both missing-config warnings; invalid localhost/`-bad` config shows
+      invalid warnings and no buttons; temporary test-only config shows both
+      buttons with exact URLs and no warnings; restored server shows mock
+      banner, warnings, tokenless dispatch 503, no scheduler.
+- [ ] **Owner gate before any canary:** owner must confirm real
+      `PUBLIC_SITE_URL`, real `TELEGRAM_ADMIN_USERNAME`, exact test product
+      and exact scheduled time. No Telegram post was sent; do not send until
+      confirmed in the manual runbook one-post procedure.

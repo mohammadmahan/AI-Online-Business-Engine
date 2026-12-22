@@ -279,6 +279,7 @@ interface RunnerCall {
   action: string;
   bundleId?: string;
   channel?: unknown;
+  request: Record<string, unknown>;
 }
 
 /**
@@ -298,6 +299,7 @@ function fakeRunner(options: { bundleFor?: (request: Record<string, unknown>) =>
       action,
       bundleId: typeof body.bundle_id === 'string' ? body.bundle_id : undefined,
       channel: body.channel,
+      request: body,
     });
     if (action === 'stage') {
       const id =
@@ -473,6 +475,90 @@ describe('stageSocialDraft', () => {
     assert.deepEqual(calls.map((call) => call.action), ['stage']);
     // Staging is not approval: nothing is accepted yet.
     assert.equal(result.draft.approvedRevision, null);
+  });
+
+  it('sends both Telegram buttons and the admin URL to the stage request', async () => {
+    const { repository, draft } = await seededDraft();
+    const { runner, calls } = fakeRunner();
+    const dir = await mediaDirectory();
+    const result = await stageSocialDraft(
+      repository,
+      runner,
+      { draftId: draft.id, scheduledAt: SLOT, actor: 'admin', now: NOW },
+      {
+        MEDIA_LOCAL_DIR: dir,
+        SOCIAL_TELEGRAM_CHAT_ID: '-100123',
+        PUBLIC_SITE_URL: 'https://shop.example.com/',
+        TELEGRAM_ADMIN_USERNAME: '@shop_admin',
+      },
+    );
+    assert.equal(result.ok, true);
+    const request = calls[0]?.request;
+    assert.equal(request?.purchase_url, 'https://shop.example.com/products/silk-shirt');
+    assert.equal(request?.telegram_admin_url, 'https://t.me/shop_admin');
+    const channels = request?.channels as {
+      telegram: { inline_keyboard?: Array<Array<{ text: string; url: string }>> };
+    };
+    assert.deepEqual(channels.telegram.inline_keyboard, [
+      [
+        { text: '🛍️ خرید از سایت', url: 'https://shop.example.com/products/silk-shirt' },
+        { text: '💬 سفارش در تلگرام', url: 'https://t.me/shop_admin' },
+      ],
+    ]);
+  });
+
+  it('omits the buttons and URLs when neither destination is configured', async () => {
+    const { repository, draft } = await seededDraft();
+    const { runner, calls } = fakeRunner();
+    const result = await stageSocialDraft(
+      repository,
+      runner,
+      { draftId: draft.id, scheduledAt: SLOT, actor: 'admin', now: NOW },
+      await env(),
+    );
+    assert.equal(result.ok, true);
+    const request = calls[0]?.request;
+    assert.equal('purchase_url' in (request ?? {}), false);
+    assert.equal('telegram_admin_url' in (request ?? {}), false);
+    const channels = request?.channels as { telegram: { inline_keyboard?: unknown } };
+    assert.equal(channels.telegram.inline_keyboard, undefined);
+  });
+
+  it('refuses to schedule when the button config changed after approval', async () => {
+    const { repository, draft } = await seededDraft();
+    const { runner } = fakeRunner();
+    const dir = await mediaDirectory();
+    const environment = {
+      MEDIA_LOCAL_DIR: dir,
+      SOCIAL_TELEGRAM_CHAT_ID: '-100123',
+      PUBLIC_SITE_URL: 'https://shop.example.com',
+      TELEGRAM_ADMIN_USERNAME: 'shop_admin',
+    };
+    const staged = await stageSocialDraft(
+      repository,
+      runner,
+      { draftId: draft.id, scheduledAt: SLOT, actor: 'admin', now: NOW },
+      environment,
+    );
+    assert.equal(staged.ok, true);
+    const approved = await approveSocialDraft(repository, runner, {
+      draftId: draft.id,
+      actor: 'admin',
+      now: NOW,
+    });
+    assert.equal(approved.ok, true);
+    // The buttons are part of the staged bundle: a changed admin username
+    // produces a different bundle id and the old approval no longer matches.
+    const scheduled = await scheduleSocialDraft(
+      repository,
+      runner,
+      { draftId: draft.id, scheduledAt: SLOT, actor: 'admin', now: NOW },
+      { ...environment, TELEGRAM_ADMIN_USERNAME: 'other_admin' },
+    );
+    assert.equal(scheduled.ok, false);
+    if (scheduled.ok) return;
+    assert.equal(scheduled.code, 'CONFLICT');
+    assert.match(scheduled.message, /تغییر کرده/);
   });
 
   it('refuses a slot less than a minute away', async () => {
