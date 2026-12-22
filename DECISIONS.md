@@ -9988,3 +9988,119 @@ and the exact scheduled time. Set those values in the live-session environment
 (not by editing historical bundles), re-stage and re-approve if the draft was
 already staged, and follow the one-post manual runbook. Stop on the first
 failure; do not send a second post without new owner approval.
+
+
+
+## D-204 — Visual Telegram buttons canary (3 posts, test-only placeholders) (2026-12-22)
+
+**Status:** COMPLETED and verified with exactly 3 live Telegram test posts.
+No fourth post was sent, no deploy was run, and Instagram stayed disabled.
+The owner must perform the final visual check on the 3 newest Telegram posts
+(message IDs 18, 19, 20) to confirm the buttons render and are clickable in
+the Telegram client.
+
+### Test-only placeholder configuration (NOT production)
+
+Real production values are not configured yet. For this visual canary only,
+the live server window temporarily used these placeholders in its process
+environment (never written to `commerce/.env`, any tracked config, or any
+commit):
+
+- `PUBLIC_SITE_URL=https://example.com`
+- `TELEGRAM_ADMIN_USERNAME=@shoplifske`
+
+`example.com` is a reserved placeholder domain and does not open the real shop.
+`@shoplifske` is the known Telegram channel identity, not necessarily the admin
+PV. These are test-only placeholders, not production configuration. They were
+absent from the normal server after the kill-switch.
+
+### Window and scheduled slots
+
+- T0: `2026-12-22T16:45:00.000Z` (20:15 Tehran). The scheduling script's timer
+  recorded `schedulingStartedAt = 2026-12-22T16:44:59.977Z` (23 ms before the
+  planned instant due to timer resolution).
+- Slot 1: `2026-12-22T16:47:00.000Z` (20:17 Tehran)
+- Slot 2: `2026-12-22T16:49:00.000Z` (20:19 Tehran)
+- Slot 3: `2026-12-22T16:51:00.000Z` (20:21 Tehran)
+
+### Posts and evidence
+
+Each product got a NEW Telegram draft revision (existing draft advanced:
+9→10, 2→3, 2→3; no consumed revision was reused). The approved product copy
+from D-202 was reused with the line «تست دکمه‌های خرید» inserted immediately
+after the title. The existing primary image was used. All 3 jobs were
+scheduled as `PENDING`, `attempts=0`, `delivery_mode=null`, then sent through
+the normal draft → stage → approve → schedule → one-shot runner → dispatch →
+worker → live adapter flow.
+
+| # | Product | Draft ID / rev | Job ID | Bundle ID | Slot UTC / Tehran | Completed UTC | Telegram message_id | Status | Buttons verified |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | مانتو کتان (`7f84624a-bf7c-445c-80cb-24af597ff420`) | `22651cc8-05a8-4e7c-9f41-e545bc108114` / 10 | `d01a6442-a0bd-447a-846c-81ce00ecc987` | `social-bundle\|8783d810769c90d07deac940d80e6eea` | 16:47Z / 20:17 | 16:47:03.975Z | **18** | COMPLETED / live / attempts 0 | Yes — both exact buttons in staged snapshot and ledger payload |
+| 2 | مانتو کمر بسته کتان (`244a3313-405d-4ec5-909e-fdc15eb01266`) | `6e503271-24fc-4039-900f-0c9f1aa38be2` / 3 | `2bafe535-b2ff-4827-93d8-26f00d6807d7` | `social-bundle\|695b1f0c448f25ce39d63ba98bd37260` | 16:49Z / 20:19 | 16:49:04.539Z | **19** | COMPLETED / live / attempts 0 | Yes — both exact buttons in staged snapshot and ledger payload |
+| 3 | مانتو مجلسی مشکی (`df391018-ccc5-4380-aa8e-90fb88bc0cc7`) | `c4809a34-ccec-4ce5-9043-b7e71b205e00` / 3 | `0644eecc-7f54-4f82-8dc9-fddd9be28961` | `social-bundle\|0903b7ee6e0aee683112f48f8132c89f` | 16:51Z / 20:21 | 16:51:03.465Z | **20** | COMPLETED / live / attempts 0 | Yes — both exact buttons in staged snapshot and ledger payload |
+
+Every one-shot runner pass reported `claimed=1 completed=1`; every new job
+ended `COMPLETED`, `delivery_mode='live'`, `attempts=0`, `last_error=null`.
+The ledger `PUBLISHED` transition for each publish key carried message IDs
+18, 19, 20, and each link/publish payload carried the same exact
+`inline_keyboard` below. Telegram was not called directly with curl/Python;
+the only send path was the normal local scheduler runner and dispatcher. No
+Telegram `getMessage`/menu-read call was made; the owner's visual check is the
+final client-side confirmation.
+
+Actual button URLs used (all TEST-ONLY placeholders):
+
+| # | Button 1 label / URL | Button 2 label / URL |
+| --- | --- | --- |
+| 1 | `🛍️ خرید از سایت` → `https://example.com/products/manto-notify-p6` | `💬 سفارش در تلگرام` → `https://t.me/shoplifske` |
+| 2 | `🛍️ خرید از سایت` → `https://example.com/products/pilot-manto-kamar-baste-katan` | `💬 سفارش در تلگرام` → `https://t.me/shoplifske` |
+| 3 | `🛍️ خرید از سایت` → `https://example.com/products/pilot-manto-majlesi-meshki` | `💬 سفارش در تلگرام` → `https://t.me/shoplifske` |
+
+Pre-send preview verification (temporary mock server with the placeholders and
+`TELEGRAM_LIVE_ENABLED=false`): the workspace showed the mock banner and no
+config warnings; each of the three Telegram draft pages showed both buttons
+with the exact URLs, the marker copy, the restage note, and no warnings. The
+staged proposal snapshots and in-memory staged `snapshot.telegram.inline_keyboard`
+also matched exactly.
+
+### Live window and kill-switch
+
+- Live window: `TELEGRAM_LIVE_ENABLED=true`, `INSTAGRAM_LIVE_ENABLED=false`,
+  `PUBLIC_SITE_URL=https://example.com`, `TELEGRAM_ADMIN_USERNAME=@shoplifske`,
+  throwaway `SOCIAL_JOBS_DISPATCH_TOKEN` from a mode-600 temp file outside the
+  repo (`/tmp/social_dispatch_token.txt`). The temp file was deleted after the
+  window. `/healthz` returned 200; the live banner was Telegram-only; the
+  button preview was visible; unauthenticated dispatch returned 401 and claimed
+  nothing.
+- Kill-switch: live server stopped; normal server restarted from `.env` on
+  `127.0.0.1:13002` (no placeholders/token in `.env`); token file deleted;
+  `/healthz` 200; mock banner restored; both live flags in `.env` are `false`;
+  `PUBLIC_SITE_URL` and `TELEGRAM_ADMIN_USERNAME` are absent from `.env`;
+  tokenless dispatch returned 503 `SOCIAL_DISPATCH_NOT_CONFIGURED` and claimed
+  nothing; no persistent scheduler was started; DB target stayed
+  `127.0.0.1:55431/commerce_smoke` only.
+- Final DB state: 17 social jobs total (14 historical + exactly 3 new), 0
+  active; the 3 new jobs are `COMPLETED`/`live`/attempts 0 with message IDs
+  18, 19, 20; preserved Dec 23 job digest matches the pre-canary digest;
+  Instagram stayed disabled (the one historical Instagram job
+  `908653d8-1cfc-42ea-bf2e-3482be655048`, COMPLETED/mock, was untouched; no
+  new Instagram job). Historical jobs/messages 8–17 were not touched. No
+  fourth post was sent.
+- Drafts after the canary: Telegram revisions 10, 3, 3 (all staged/approved);
+  the existing Instagram draft revision 2 was untouched.
+
+### Checks
+
+- `git diff --check` clean; `npm run test:build` OK; focused social tests
+  89/89 OK; `npm run typecheck` OK; `npm run lint` OK; full `npm test`
+  1218/1218 OK.
+- Python focused/relevant suites: 220 tests OK, 2 skipped; focused D-196 /
+  social publish local 49/49 OK.
+
+### Next production gate
+
+Replace the two test-only placeholders with the real `PUBLIC_SITE_URL` (once
+the storefront is publicly deployed) and the real admin Telegram username,
+re-stage/re-approve affected drafts (the buttons are part of the bundle key),
+then run a new owner-approved real-button canary. Do not reuse these
+placeholder values as production configuration.

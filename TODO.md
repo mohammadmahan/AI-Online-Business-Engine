@@ -7646,3 +7646,55 @@ in this task; both live flags stayed false and no scheduler was started.
       `PUBLIC_SITE_URL`, real `TELEGRAM_ADMIN_USERNAME`, exact test product
       and exact scheduled time. No Telegram post was sent; do not send until
       confirmed in the manual runbook one-post procedure.
+
+
+
+### D-204 — Visual Telegram buttons canary (3 posts) — completed and verified, 2026-12-22
+
+Decision record: `DECISIONS.md` D-204. Runbook:
+`docs/runbooks/social-telegram-manual-publishing.md` §K. Exactly 3 live test
+posts were sent (Telegram message IDs 18, 19, 20), 2 minutes apart; no fourth
+post, no deploy, Instagram disabled.
+
+- [x] **Test-only placeholders (NOT production):** temporarily used
+      `PUBLIC_SITE_URL=https://example.com` and
+      `TELEGRAM_ADMIN_USERNAME=@shoplifske` in the live server window only.
+      They were never written to `.env` or any tracked config, were absent
+      after the kill-switch, and are not production configuration.
+- [x] **New draft revisions:** existing drafts advanced 9→10, 2→3, 2→3;
+      previous approved D-202 copy reused with «تست دکمه‌های خرید» inserted
+      after the title; existing primary image used.
+- [x] **Staging/approval/preview:** staged and approved exact revisions;
+      workspace mock banner/no warnings and all three draft previews showed
+      both exact buttons/URLs and no warnings with placeholders; staged
+      proposal snapshots matched.
+- [x] **Slots and jobs:** T0 `2026-12-22T16:45:00Z` (scheduling call recorded
+      `16:44:59.977Z`); slots 16:47/16:49/16:51 UTC (20:17/20:19/20:21
+      Tehran). Jobs `d01a6442-a0bd-447a-846c-81ce00ecc987`,
+      `2bafe535-b2ff-4827-93d8-26f00d6807d7`,
+      `0644eecc-7f54-4f82-8dc9-fddd9be28961` created PENDING with attempts
+      0 and `delivery_mode=null`.
+- [x] **3 live sends:** one-shot runner reported `claimed=1 completed=1` each
+      time; message IDs **18, 19, 20**; all 3 jobs `COMPLETED`, `live`,
+      attempts 0, no error; ledger `PUBLISHED` transitions succeeded.
+- [x] **Buttons verified from ledger payloads:** each staged snapshot, link
+      payload, and queued publish payload had `🛍️ خرید از سایت` →
+      `https://example.com/products/<slug>` and `💬 سفارش در تلگرام` →
+      `https://t.me/shoplifske` in the exact order. No direct Telegram API
+      call was made; owner visual check is the final client-side confirmation.
+- [x] **Kill-switch:** live server stopped; normal server restored from `.env`
+      with mock banner; token file `/tmp/social_dispatch_token.txt` deleted;
+      tokenless dispatch 503 `SOCIAL_DISPATCH_NOT_CONFIGURED`; both live flags
+      false; placeholders/token absent from `.env`; no scheduler; DB only
+      55431; 17 jobs / 0 active; preserved Dec 23 digest unchanged; historical
+      message IDs 8–17 and Instagram untouched.
+- [x] **Checks:** `git diff --check`, `npm run test:build`, focused social
+      tests 89/89, `npm run typecheck`, `npm run lint`, full `npm test`
+      1218/1218, Python relevant suites 220 OK (2 skipped) all passed.
+- [ ] **Owner visual check:** open the 3 newest Telegram posts (message IDs
+      18, 19, 20) and confirm both buttons render below each post and are
+      clickable. No additional post is authorized.
+- [ ] **Production gate:** deploy the real site publicly, replace the
+      placeholders with the real `PUBLIC_SITE_URL` and real admin username,
+      re-stage/re-approve affected drafts (buttons are in the bundle key),
+      then run a new approved real-button canary.
