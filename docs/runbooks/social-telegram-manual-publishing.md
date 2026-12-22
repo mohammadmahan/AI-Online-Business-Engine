@@ -182,3 +182,67 @@ Full canary record: DECISIONS.md D-200.
   `SNAPSHOT_DRIFT` refusal; lock recovery after a crash; kill-switch stops live
   sends; alert on `FAILED`; logs contain no secrets; a full mock-mode run; and a
   final owner sign-off before any live activation.
+
+## G. PRODUCT_CATALOG_PILOT — 2026-12-22 (D-201, completed)
+
+Six real-photo women's manteau products were added to the local harness as
+`DRAFT` (not publicly purchasable) through the normal catalog services. No
+social draft, staged revision, approval, publish job, Telegram/Instagram post or
+scheduler action was created for them. Both live flags stayed false.
+
+All six primary images are real photographs downloaded from Wikimedia Commons
+(Museum Rotterdam collection photographs), not AI-generated and not hotlinked.
+They were stored through the existing local media mechanism under
+gitignored `commerce/.media-data/products/sha256/…`, one unique photo per
+product; the test image `3d4fd502-78ee-416a-b84d-75b4fc09bae6` was not used.
+All six use **CC BY-SA 3.0** (commercial use allowed; credit the author and link
+the license; the resized/re-encoded stored file is an adaptation under the same
+license). Owner must show attribution before any public publication.
+
+| # | Product ID | Title | Status | Price (تومان) | Stock / variants | Source page / direct image URL | Author / license | Downloaded dims, SHA-256 | Stored JPEG dims, SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `2f6e1cf2-ef6e-4230-a4d4-65916d67c453` | مانتو تابستانی نخی | DRAFT | 1,680,000 | S:4, M:6, L:3 | https://commons.wikimedia.org/wiki/File:Mantel_van_wit-cr%C3%A8me_katoenen_damast_met_wit_lakleer_biezen_en_garnering,_dubbele_rij_knopen,_%E2%80%9CCargelli%E2%80%9D,_objectnr_61935.JPG — https://upload.wikimedia.org/wikipedia/commons/5/58/Mantel_van_wit-cr%C3%A8me_katoenen_damast_met_wit_lakleer_biezen_en_garnering%2C_dubbele_rij_knopen%2C_%E2%80%9CCargelli%E2%80%9D%2C_objectnr_61935.JPG | Cargelli / CC BY-SA 3.0 | `summer-cotton.orig.jpg` 1920x2885, `72108e6af26d87faeab51f6a8eb09c7bfa6663d2617f6707d478fdff49921758` | 1198x1800, `7e512a20a1ab3c68b4116f78ac3268331b789e76ba69458022a86fee435c637c` |
+| 2 | `244a3313-405d-4ec5-909e-fdc15eb01266` | مانتو کمر بسته کتان | DRAFT | 1,890,000 | S:3, M:5, L:2 | https://commons.wikimedia.org/wiki/File:Trenchcoat_van_cr%C3%A8mekleurig_katoen_met_ingeweven_bloemmotief_en_los_ceintuur,_%E2%80%9CMARGIT_BRANDT%E2%80%9D,_objectnr_68768-1-2(1).JPG — https://upload.wikimedia.org/wikipedia/commons/d/d2/Trenchcoat_van_cr%C3%A8mekleurig_katoen_met_ingeweven_bloemmotief_en_los_ceintuur%2C_%E2%80%9CMARGIT_BRANDT%E2%80%9D%2C_objectnr_68768-1-2%281%29.JPG | Brandt & Salling / CC BY-SA 3.0 | `belted-trench.orig.jpg` 2848x4288, `7e54d5f26605117e083a1e447d251a4e30089bc82c86cf3411fbfae4062eb0b1` | 1196x1800, `8494e07668cd399c22123aa91496ff9fe0f392868d1d8942b1aea1eb390bbfe6` |
+| 3 | `df391018-ccc5-4380-aa8e-90fb88bc0cc7` | مانتو مجلسی مشکی | DRAFT | 2,450,000 | S:2, M:4, L:2 | https://commons.wikimedia.org/wiki/File:Zwarte_moir%C3%A9_damesmantel,_objectnr_68790(1).JPG — https://upload.wikimedia.org/wikipedia/commons/d/d8/Zwarte_moir%C3%A9_damesmantel%2C_objectnr_68790%281%29.JPG | Museum Rotterdam / CC BY-SA 3.0 | `black-formal.orig.jpg` 2848x4288, `b9d7b85512a71630a5773a371f7af3d8729070558aa41b079f5dfa03d3891ea1` | 1196x1800, `ffe0d932b35f840bbc2059856e0dca3d7f1b3ce2a570bbd968954d94e26c4eb6` |
+| 4 | `a1ad48b9-5467-4d55-a722-54bc84c483c4` | مانتو بلند چهارخانه | DRAFT | 2,290,000 | S:3, M:4, L:3 | https://commons.wikimedia.org/wiki/File:Mantel,_lange_jas_van_beige_wol_met_donker-_en_lichtblauwe_ingeweven_ruiten,_objectnr_79293-1-2(1).JPG — https://upload.wikimedia.org/wikipedia/commons/b/b9/Mantel%2C_lange_jas_van_beige_wol_met_donker-_en_lichtblauwe_ingeweven_ruiten%2C_objectnr_79293-1-2%281%29.JPG | Anthony Charles Koupy / CC BY-SA 3.0 | `long-plaid.orig.jpg` 1920x2891, `e429feb38ae157a984fe716c5074ff648f0e6fa67411aeef5357d4ab1482986a` | 1195x1800, `d4386ac54e9710a40db7bb9ec0aa80827cd58c48b4611364581ea7b91da1f8ec` |
+| 5 | `20b8574a-acec-41f8-9948-e9a09f613fb7` | مانتو کوتاه سرمه‌ای | DRAFT | 1,950,000 | S:4, M:5, L:2 | https://commons.wikimedia.org/wiki/File:Donkerblauwe_damesmantel,_objectnr_68801-1-2(1).JPG — https://upload.wikimedia.org/wikipedia/commons/8/89/Donkerblauwe_damesmantel%2C_objectnr_68801-1-2%281%29.JPG | Museum Rotterdam / CC BY-SA 3.0 | `short-navy.orig.jpg` 1920x2891, `ef4ea1686017f7fea8b6b83b4e54a49d545412dc5ab98ccfd9935030937992ec` | 1195x1800, `a5f94708b5fc91004296ec18363955f8c0aa1c0f2f27741865754613ad1c7369` |
+| 6 | `002e5049-1b36-4e35-b1fb-ecbce03fa380` | مانتو تویید قهوه‌ای | DRAFT | 2,150,000 | S:3, M:6, L:4 | https://commons.wikimedia.org/wiki/File:Bruine_tweedachtige_damesmantel,_objectnr_68770(1).JPG — https://upload.wikimedia.org/wikipedia/commons/f/f0/Bruine_tweedachtige_damesmantel%2C_objectnr_68770%281%29.JPG | Da Maestro / CC BY-SA 3.0 | `brown-tweed.orig.jpg` 2848x4288, `ac98bbb95aaeaef0ad6fd5b8e6bbd0c5daf02398a2c146cba34428dd6524382d` | 1196x1800, `8872414786bfb67b4270e2a743c2d68a9cd048b4994d63745c7787493dd2058b` |
+
+Stored files (gitignored, not committed):
+`commerce/.media-data/products/sha256/7e/7e512a20…jpg`,
+`84/8494e076…jpg`, `ff/ffe0d932…jpg`, `d4/d4386ac5…jpg`, `a5/a5f94708…jpg`,
+`88/88724147…jpg`; each also has a generated WebP thumbnail in the same store.
+Colours/fabrics/seasons follow the visual inspection and source object metadata;
+price/stock/S·M·L variants are pilot catalog entries. The "linen manteau" slot
+was replaced by «مانتو تویید قهوه‌ای» because no suitable freely reusable modern
+linen photograph was available.
+
+**Existing product correction:** `7f84624a-bf7c-445c-80cb-24af597ff420` title is
+now «مانتو کتان»; the test description was replaced with factual fields (کتان،
+مشکی، سایز S، قیمت ۱٬۸۵۰٬۰۰۰ تومان). Price 1,850,000, stock S:25, SKU
+`P6-BLK-S`, slug `manto-notify-p6`, image
+`3d4fd502-78ee-416a-b84d-75b4fc09bae6`, consumed draft revision 7 and all
+ledger/jobs are unchanged.
+
+**No social action:** no Telegram/Instagram draft, approval, schedule or post
+was created; the canary copy was not reused; both live flags remain false.
+
+## H. OLD_JOB_CLEANUP — preserved Dec 23 job cancelled (2026-12-22, D-201)
+
+- **Job ID:** `f80e8dd5-3845-4b8b-8089-8755c98e5bd4`.
+- **Pre-cancellation verification:** PENDING, TELEGRAM, attempts 0,
+  delivery_mode null, scheduled `2026-12-23T09:00:00Z`, bundle
+  `social-bundle|543d543ff79fdac0a9b79cef6e0269e4`, product
+  `7f84624a-bf7c-445c-80cb-24af597ff420`, `updated_at`
+  `2026-12-21T10:15:13.893Z`. Matched exactly before any write; never dispatched.
+- **Cancellation:** through the guarded `cancelSocialPublication` service (the
+  `/admin/social` cancel path) at `2026-12-22T15:02:34.028Z` (18:32 Tehran).
+- **Post-cancellation state:** `CANCELLED` (terminal), `attempts=0`,
+  `delivery_mode IS NULL`, same scheduled time/bundle, `updated_at` equal to the
+  cancellation time. Cancelled once only.
+- **Evidence:** ledger `events.json` mentions the job 0 times before and 0 times
+  after; `social_post_outbox` count 0; no published Telegram record and no new
+  `message_id`. The three canary jobs remain `COMPLETED` live with message_ids
+  8, 9, 10; other historical jobs unchanged.
+- **Note:** the §D rule against dispatching this job remains historical record;
+  the job is now cancelled and cannot be claimed by the worker.

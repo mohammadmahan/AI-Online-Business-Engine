@@ -7511,3 +7511,46 @@ Decision record: `DECISIONS.md` D-200. Runbook:
       pilot (product, exact copy, media, exact scheduled time) before any new
       post. No post was sent in this documentation task. Persistent scheduler
       is NOT implemented or enabled.
+
+
+
+## PRODUCT_CATALOG_PILOT — 2026-12-22 (completed, D-201)
+
+Six real-photo women's manteau products were created in `DRAFT` through the
+normal catalog services in the local harness (`127.0.0.1:55431`). All images are
+real downloaded Wikimedia Commons photographs (Museum Rotterdam collection,
+CC BY-SA 3.0), stored in gitignored local media storage; none was AI-generated,
+hotlinked or reused. Full source URLs, licenses, dimensions, SHA-256 values,
+stock and variant details: `DECISIONS.md` D-201 `PRODUCT_CATALOG_PILOT`.
+
+- [x] Category `manto` («مانتو») created.
+- [x] `2f6e1cf2-ef6e-4230-a4d4-65916d67c453` — مانتو تابستانی نخی — DRAFT —
+      1,680,000 — S:4/M:6/L:3.
+- [x] `244a3313-405d-4ec5-909e-fdc15eb01266` — مانتو کمر بسته کتان — DRAFT —
+      1,890,000 — S:3/M:5/L:2.
+- [x] `df391018-ccc5-4380-aa8e-90fb88bc0cc7` — مانتو مجلسی مشکی — DRAFT —
+      2,450,000 — S:2/M:4/L:2.
+- [x] `a1ad48b9-5467-4d55-a722-54bc84c483c4` — مانتو بلند چهارخانه — DRAFT —
+      2,290,000 — S:3/M:4/L:3.
+- [x] `20b8574a-acec-41f8-9948-e9a09f613fb7` — مانتو کوتاه سرمه‌ای — DRAFT —
+      1,950,000 — S:4/M:5/L:2.
+- [x] `002e5049-1b36-4e35-b1fb-ecbce03fa380` — مانتو تویید قهوه‌ای — DRAFT —
+      2,150,000 — S:3/M:6/L:4.
+- [x] Existing product `7f84624a-bf7c-445c-80cb-24af597ff420` title corrected to
+      «مانتو کتان» and test description replaced; price/stock/variants/slug/
+      media unchanged.
+- [x] No social draft, approval, schedule or post was created for any product.
+- [ ] Owner review of the draft catalog and selection of the first pilot
+      product (exact copy, media, scheduled time) before any further step.
+
+## OLD_JOB_CLEANUP — 2026-12-22 (completed, D-201)
+
+- [x] Pre-verified job `f80e8dd5-3845-4b8b-8089-8755c98e5bd4`: PENDING, TELEGRAM,
+      attempts 0, delivery_mode null, scheduled `2026-12-23T09:00:00Z`, bundle
+      `social-bundle|543d543ff79fdac0a9b79cef6e0269e4`.
+- [x] Cancelled only that job through the guarded `cancelSocialPublication`
+      service at `2026-12-22T15:02:34.028Z`; no dispatch.
+- [x] Post-state verified: `CANCELLED`, attempts 0, delivery_mode null, zero
+      ledger mentions, no new Telegram message_id, no outbox row.
+- [x] Three canary jobs and all other historical jobs unchanged. Full evidence:
+      `DECISIONS.md` D-201 `OLD_JOB_CLEANUP`.

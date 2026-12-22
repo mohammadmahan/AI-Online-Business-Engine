@@ -2078,3 +2078,20 @@ removed the throwaway token, and confirmed tokenless dispatch returns 503
 owner-approved publishing remains the only supported mode; the runbook is
 `docs/runbooks/social-telegram-manual-publishing.md`. A persistent scheduler is
 designed on paper only and is NOT implemented or enabled.
+
+
+
+**D-201 — real-product pilot catalog (DRAFT) and preserved Dec 23 job cleanup
+(2026-12-22).** Six real-photo women's manteau products were created in `DRAFT`
+through the normal catalog services (category `manto`); every primary image is a
+real Wikimedia Commons photograph (Museum Rotterdam, CC BY-SA 3.0), downloaded,
+not AI-generated or hotlinked, and stored in gitignored local media storage.
+The existing product `7f84624a-bf7c-445c-80cb-24af597ff420` was corrected to
+title «مانتو کتان» with a factual description; price/stock/variants/slug/media
+and the consumed Telegram draft revision 7 are unchanged. No social draft or
+post was created for the new products. The preserved job
+`f80e8dd5-3845-4b8b-8089-8755c98e5bd4` was pre-verified and cancelled once through
+the guarded cancel service (`CANCELLED`, attempts 0, delivery_mode null, no
+ledger message); the three canary jobs remain `COMPLETED` live with message_ids
+8, 9, 10. Both live flags stayed false, no scheduler ran, tokenless dispatch
+returned 503. Details: `DECISIONS.md` D-201, runbook §G–H.
