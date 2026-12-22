@@ -71,6 +71,7 @@ interface VerifyCall {
 interface Harness {
   repository: CommerceRepository;
   orderId: string;
+  amount: number;
   gateway: ReturnType<typeof createZarinPalGateway>;
   /** Every request the adapter sent to the provider, in order. */
   calls: VerifyCall[];
@@ -142,12 +143,16 @@ async function harness(options?: {
     store: createRepositoryPaymentAuthorizationStore(() => repository),
   });
 
+  const order = await repository.getOrderDetail(orderId);
+  assert.ok(order, 'the fixture order must exist to record its requested amount');
+  const amount = order.totalAmount;
+
   if (options?.record !== false) {
     const written = await repository.recordPaymentAuthorization({
       orderId,
       provider: options?.recordProvider ?? ZARINPAL_PROVIDER,
       authority: AUTHORITY,
-      amount: AMOUNT,
+      amount,
     });
     assert.equal(written, true, 'the fixture authorisation must be recorded');
   }
@@ -155,6 +160,7 @@ async function harness(options?: {
   return {
     repository,
     orderId,
+    amount,
     gateway,
     calls,
     order: async () => {
@@ -197,7 +203,7 @@ describe('GET /api/payments/zarinpal/callback — the browser return', () => {
     assert.equal(h.calls.length, 1, 'the return must verify exactly once');
     assert.match(h.calls[0]?.url ?? '', /\/pg\/v4\/payment\/verify\.json$/);
     assert.equal(h.calls[0]?.body.authority, AUTHORITY);
-    assert.equal(h.calls[0]?.body.amount, tomanToRial(AMOUNT));
+    assert.equal(h.calls[0]?.body.amount, tomanToRial(h.amount));
     assert.equal(h.calls[0]?.body.merchant_id, 'merchant-test-only');
 
     assert.deepEqual(await h.order(), { status: 'PAID', paymentRefId: REF_ID });
@@ -467,6 +473,62 @@ describe('GET /api/payments/zarinpal/callback — the browser return', () => {
       'one audit row for one transition',
     );
     assert.deepEqual(await h.order(), { status: 'PAID', paymentRefId: REF_ID });
+  });
+
+  it('an amount mismatch between requested payment and order is refused (402) and writes nothing', async () => {
+    const h = await harness();
+    const mismatched: CommerceRepository = {
+      ...h.repository,
+      findPaymentAuthorization: async () => ({
+        orderId: h.orderId,
+        provider: ZARINPAL_PROVIDER,
+        authority: AUTHORITY,
+        amount: h.amount - 1,
+      }),
+    };
+
+    const response = await handleZarinPalCallback(h.callback({ Authority: AUTHORITY, Status: 'OK' }), {
+      getRepository: () => mismatched,
+      gateway: h.gateway,
+    });
+
+    assert.equal(response.status, 402);
+    const body = (await response.json()) as Record<string, unknown>;
+    assert.equal(body.code, 'AMOUNT_MISMATCH');
+    assert.deepEqual(await h.order(), { status: 'PENDING', paymentRefId: null });
+    assert.equal((await h.trail()).length, 1, 'a refused amount writes no audit row');
+  });
+
+  it('a replay carrying a conflicting reference is refused (409) and never overwrites the stored one', async () => {
+    const h = await harness();
+    const deps = { getRepository: () => h.repository, gateway: h.gateway };
+
+    const first = await handleZarinPalCallback(
+      h.callback({ Authority: AUTHORITY, Status: 'OK' }),
+      deps,
+    );
+    assert.equal(first.status, 200);
+    const before = await h.trail();
+
+    const conflicting = {
+      ...h.gateway,
+      verifyCallback: async () => ({
+        status: 'AUTHORIZED' as const,
+        code: 'ZARINPAL_VERIFIED',
+        message: 'پرداخت با موفقیت تأیید شد.',
+        reference: 'ZP-REF-OTHER',
+      }),
+    };
+    const replay = await handleZarinPalCallback(
+      h.callback({ Authority: AUTHORITY, Status: 'OK' }),
+      { getRepository: () => h.repository, gateway: conflicting },
+    );
+
+    assert.equal(replay.status, 409);
+    const body = (await replay.json()) as Record<string, unknown>;
+    assert.equal(body.code, 'REFERENCE_MISMATCH');
+    assert.deepEqual(await h.order(), { status: 'PAID', paymentRefId: REF_ID });
+    assert.deepEqual(await h.trail(), before, 'a conflicting reference writes nothing');
   });
 
   it('refuses a late PAID on a SHIPPED order (409) and writes neither status nor reference', async () => {

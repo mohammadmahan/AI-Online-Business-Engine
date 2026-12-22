@@ -60,6 +60,8 @@ const STOCK: Record<string, number> = {
   'IDEM-D': 3,
 };
 
+const STOCK_SIZES = ['S', 'M', 'L', 'XL'] as const;
+
 describe(
   'checkout idempotency — live PostgreSQL exactly-once guarantees',
   { skip: skipReason() },
@@ -159,11 +161,11 @@ describe(
         fabricType: 'کتان',
         season: 'تابستان',
         status: 'PUBLISHED',
-        variants: Object.entries(STOCK).map(([sku, stockQuantity]) => ({
+        variants: Object.entries(STOCK).map(([sku, stockQuantity], index) => ({
           sku,
           colorName: 'مشکی',
           colorHex: '#111111',
-          size: sku.slice(-1),
+          size: STOCK_SIZES[index] ?? 'M',
           stockQuantity,
         })),
         images: [],

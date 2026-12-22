@@ -474,6 +474,59 @@ mobile create/edit, 12/24-frame batches, rejections, recovery, storefront tab,
 0 fail; typecheck, lint and db:check exit 0. No plan phase, payment/SMS/AI flow,
 credential, deploy or production gate changed (D-045/D-139 unchanged).
 
+**D-198 System Evolution Roadmap — closeout correction (2026-12-20).**
+Milestones 1–3 are complete locally: Milestone 1 (order and checkout
+integrity), Milestone 2 (deployable worker, social retry/dead-letter, media
+variants, payment-verification policy, failure alerting, stock history/restock
+ledger) and Milestone 3 (structured address, approved fashion vocabulary,
+admin analytics, server-side pagination, job/log view, gallery thumbnails).
+Milestone 4 is partial: A6 (Bale/Eitaa sandbox adapters) and C7 (creative
+caption variations) are implemented, while transactional email and account/OTP
+checkout remain open. This supersedes earlier wording that implied all four
+milestones were complete. Full scope and evidence are in `DECISIONS.md`
+D-198 §§12–16 and `TODO.md` (D-198 milestone and Phase 1–4 evidence); no
+credential, live provider call, production migration, deploy or push is claimed
+(D-045/D-139). Audit note: drizzle-kit loaded the gitignored `.env`, so the
+demo database `127.0.0.1:55433` also recorded migration `0016_operational_alerts`
+(journal id 18, 2026-12-20T16:35:32Z) and `0017_stock_movements` (journal id
+19, 2026-12-20T16:55:36Z); both tables contain 0 rows, and the loopback
+harness `127.0.0.1:55431` remained the live-test target.
+
+**D-197 Phase 2 — social workspace and revision-bound approval (2026-12-21).**
+The social publishing surface now has its own admin section instead of living
+only inside the product edit page: `/admin/social` lists editable drafts (one per
+product and channel) and `/admin/social/[id]` edits, previews, stages, approves
+and schedules one. The correctness change is that the draft's `revision` is the
+unit of approval — an edit bumps it and clears the staging in the same statement,
+so an approval can never come to describe text the merchant did not approve — and
+that a schedule takes its channel from the draft rather than from the request, so
+a job can only ever send the channel it was approved for. Text is seeded from the
+existing deterministic B7 mock renderer and is then merchant-authored; no
+[redacted] or paid provider is required. Recurrence stays disabled for
+Telegram/Instagram. Each row also carries that draft's publication history, projected from the
+stored job rows (counts per lifecycle group, the newest status with its Tehran
+time, and a failed row's diagnostic) — read in one query, fabricated never.
+Evidence: focused suites 52 pass / 0 fail, history rules and rendering 22 pass /
+0 fail, repository-wide `npm test` 1143 pass / 0 fail, Python
+`test_social_publish_local` 32 pass, and typecheck/lint/`db:check` exit 0. Migration `0019` was applied only to the
+isolated harness `127.0.0.1:55431`; no demo, staging or production database was
+migrated and no live provider call was made (D-045/D-139).
+
+**D-197 Phase 3 — delivery honesty and an operable queue (2026-12-22).**
+A completed job now records HOW it was delivered (`delivery_mode`: mock or live,
+NULL = unrecorded) written by the dispatcher from the same flag-and-credential
+gates the bridge reads, and the panel labels a mock run «ثبت آزمایشی» instead of
+«منتشر شد»; a completion with no recorded mode reads «ثبتشده (نامشخص)». Both
+workspace pages state the delivery mode in a persistent banner. The queue's
+cancel/retry/dismiss controls are wired (and absent when unwired), draft deletion
+refuses while a live job exists, the schedule fields hydrate from the approved
+slot, publish codes render as Persian sentences, and the runner's default
+endpoint moves to the commerce dev port with its token documented in
+`.env.example`. Evidence: repository-wide `npm test` 1194 pass / 0 fail;
+typecheck, lint, `db:check` and `build` exit 0. Migration `0020` was applied only
+to the harness `127.0.0.1:55431`; no live send, no scheduler run and no dispatch
+of a queued job (D-045/D-139 unchanged).
+
 **Status of record (recorded 2026-10-23).** The canonical governance set is
 this file, `PROJECT_RULES.md`, `TODO.md`, `DECISIONS.md`, and the records those
 documents link (the read-before-work order is `PROJECT_RULES.md` §2).

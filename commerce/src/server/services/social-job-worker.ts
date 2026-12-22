@@ -9,8 +9,10 @@ import {
   socialJobRetryDelayMs,
   type SocialPublishJobRecord,
 } from '@/lib/social-schedule';
+import { socialJobDeadLetterAlert } from '@/lib/operational-alert';
 
 import type { CommerceRepository } from '../repository';
+import { recordOperationalAlert } from './operational-alerts';
 
 /**
  * D-197 Phase 2 — the scheduler worker.
@@ -140,6 +142,21 @@ export async function runDueSocialJobs(
         stack,
       });
       report[finished ? 'deadLettered' : 'lost'] += 1;
+      if (finished) {
+        // D-198 Milestone 2 — the dead-letter transition is the failure hook.
+        // The alert write is best-effort inside the service, so it cannot
+        // change the report or the terminal job row.
+        await recordOperationalAlert(
+          repository,
+          socialJobDeadLetterAlert({
+            id: job.id,
+            productId: job.productId,
+            channel: job.channel,
+            attempts,
+          }),
+          now,
+        );
+      }
       return;
     }
     const retried = await repository.retrySocialPublishJob(job.id, {

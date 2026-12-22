@@ -9,8 +9,10 @@ import {
   renderNotificationBody,
   smsBackoffSeconds,
 } from '@/lib/notification-rules';
+import { notificationTerminalFailureAlert } from '@/lib/operational-alert';
 
 import type { CommerceRepository, NotificationWorkItem } from '../repository';
+import { recordOperationalAlert } from '../services/operational-alerts';
 import type { SmsChannel, SmsSendResult } from './sms';
 
 /**
@@ -128,6 +130,34 @@ type DispatchOutcome =
   | { kind: 'retried' | 'failed' | 'skipped' };
 
 /**
+ * D-198 Milestone 2 — a terminal notification failure is an operational alert.
+ *
+ * Only terminal failures (`retryAt === null`) reach this helper: a transient
+ * retry that can still succeed must not page the merchant, and a later success
+ * must not silently resolve an alert.
+ */
+async function recordTerminalFailure(
+  repository: CommerceRepository,
+  item: NotificationWorkItem,
+  code: string,
+  now: Date,
+): Promise<void> {
+  await recordOperationalAlert(
+    repository,
+    notificationTerminalFailureAlert(
+      {
+        id: item.id,
+        orderId: item.orderId,
+        channel: item.channel,
+        attempts: item.attempts,
+      },
+      code,
+    ),
+    now,
+  );
+}
+
+/**
  * One claimed row. The order of the checks is the contract:
  *
  *  1. an unknown kind/channel is refused before anything is read (a row from a
@@ -148,19 +178,43 @@ async function dispatchOne(
     (item.kind !== ORDER_CONFIRMED_KIND && item.kind !== ORDER_SHIPPED_KIND) ||
     item.channel !== SMS_CHANNEL
   ) {
-    await repository.markNotificationFailed(item.id, 'unsupported_kind', null, now);
+    const marked = await repository.markNotificationFailed(
+      item.id,
+      'unsupported_kind',
+      null,
+      now,
+    );
+    if (marked) {
+      await recordTerminalFailure(repository, item, 'unsupported_kind', now);
+    }
     return { kind: 'skipped' };
   }
 
   const order = await repository.getOrderDetail(item.orderId);
   if (order === null) {
-    await repository.markNotificationFailed(item.id, 'order_missing', null, now);
+    const marked = await repository.markNotificationFailed(
+      item.id,
+      'order_missing',
+      null,
+      now,
+    );
+    if (marked) {
+      await recordTerminalFailure(repository, item, 'order_missing', now);
+    }
     return { kind: 'skipped' };
   }
 
   const recipient = normalizeSmsRecipient(order.customerPhone);
   if (recipient === null) {
-    await repository.markNotificationFailed(item.id, 'invalid_recipient', null, now);
+    const marked = await repository.markNotificationFailed(
+      item.id,
+      'invalid_recipient',
+      null,
+      now,
+    );
+    if (marked) {
+      await recordTerminalFailure(repository, item, 'invalid_recipient', now);
+    }
     return { kind: 'skipped' };
   }
 
@@ -175,7 +229,15 @@ async function dispatchOne(
     trackingCode: order.trackingCode,
   });
   if (body === null) {
-    await repository.markNotificationFailed(item.id, 'body_unavailable', null, now);
+    const marked = await repository.markNotificationFailed(
+      item.id,
+      'body_unavailable',
+      null,
+      now,
+    );
+    if (marked) {
+      await recordTerminalFailure(repository, item, 'body_unavailable', now);
+    }
     return { kind: 'skipped' };
   }
 
@@ -200,7 +262,10 @@ async function dispatchOne(
         )
       : null;
 
-  await repository.markNotificationFailed(item.id, result.code, retryAt, now);
+  const marked = await repository.markNotificationFailed(item.id, result.code, retryAt, now);
+  if (retryAt === null && marked) {
+    await recordTerminalFailure(repository, item, result.code, now);
+  }
   return { kind: retryAt === null ? 'failed' : 'retried' };
 }
 

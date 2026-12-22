@@ -242,6 +242,7 @@ describe('D-172 Phase 2 — live PostgreSQL smoke suite (disposable harness)', {
           'coupons',
           'customers',
           'notification_outbox',
+          'operational_alerts',
           'order_items',
           'order_status_history',
           'orders',
@@ -249,8 +250,10 @@ describe('D-172 Phase 2 — live PostgreSQL smoke suite (disposable harness)', {
           'product_variants',
           'products',
           'social_post_outbox',
+          'social_publish_jobs',
+          'stock_movements',
         ],
-        'the seven roadmap tables (0000), the §2.4 coupons table (0001), the audit table (0002), the §6.2 notification outbox (0004) and the B7 social outbox (0010) must exist',
+        'the roadmap tables (0000), the §2.4 coupons table (0001), the audit table (0002), the §6.2 notification outbox (0004), the B7 social outbox (0010), the social publish jobs table (0013), the operational alerts table (0016) and the stock movements ledger (0017) must exist',
       );
 
       // 0003 qualifies the payment columns: the adapter records WHAT it asked
@@ -265,8 +268,14 @@ describe('D-172 Phase 2 — live PostgreSQL smoke suite (disposable harness)', {
       );
       assert.deepEqual(
         paymentColumns.rows.map((row) => row.n),
-        ['payment_amount', 'payment_authority', 'payment_provider', 'payment_ref_id'],
-        'the 0000 payment_ref_id column and the 0003 authorization triple must exist on orders',
+        [
+          'payment_amount',
+          'payment_authority',
+          'payment_method',
+          'payment_provider',
+          'payment_ref_id',
+        ],
+        'the 0000 payment_ref_id column, the 0003 authorization triple and the D-198 A1 payment method must exist on orders',
       );
 
       const enums = await pool.query<{ n: string }>(
@@ -281,11 +290,18 @@ describe('D-172 Phase 2 — live PostgreSQL smoke suite (disposable harness)', {
           'discount_type',
           'notification_channel',
           'notification_status',
+          'operational_alert_kind',
+          'operational_alert_severity',
+          'operational_alert_status',
+          'order_payment_method',
           'order_status',
           'order_status_source',
           'product_status',
           'social_channel',
           'social_post_status',
+          'social_publish_job_status',
+          'stock_movement_kind',
+          'stock_movement_source',
         ],
       );
 
@@ -343,6 +359,9 @@ describe('D-172 Phase 2 — live PostgreSQL smoke suite (disposable harness)', {
         'order_status_history_creation_has_no_origin',
         'orders_payment_amount_positive',
         'orders_payment_authorization_complete',
+        'stock_movements_resulting_stock_non_negative',
+        'stock_movements_quantity_delta_non_zero',
+        'stock_movements_reason_length',
       ]) {
         assert.ok(names.includes(expected), `CHECK ${expected} must exist`);
       }
@@ -351,6 +370,7 @@ describe('D-172 Phase 2 — live PostgreSQL smoke suite (disposable harness)', {
         'product_variants_matrix_unique',
         'order_status_history_order_to_status_unique',
         'orders_payment_authority_unique',
+        'stock_movements_order_driven_unique',
       ]) {
         const indexes = await pool.query<{ n: string }>(
           `select indexname as n from pg_indexes
@@ -869,7 +889,7 @@ describe('D-172 Phase 2 — live PostgreSQL smoke suite (disposable harness)', {
 
     it('refuses a status the enum does not define', async () => {
       const refused = await refusalOf(() =>
-        pool.query(`update commerce.orders set status = 'REFUNDED' where id = $1`, [orderId]),
+        pool.query(`update commerce.orders set status = 'ARCHIVED' where id = $1`, [orderId]),
       );
       assert.equal(refused.state, '22P02', 'PostgreSQL refuses an unknown enum label');
       assert.equal(await statusOf(orderId), 'SHIPPED');

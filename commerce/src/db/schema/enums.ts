@@ -1,3 +1,17 @@
+import {
+  OPERATIONAL_ALERT_KINDS,
+  OPERATIONAL_ALERT_SEVERITIES,
+  OPERATIONAL_ALERT_STATUSES,
+  type OperationalAlertKind,
+  type OperationalAlertSeverity,
+  type OperationalAlertStatus,
+} from '../../lib/operational-alert';
+import {
+  STOCK_MOVEMENT_KINDS,
+  STOCK_MOVEMENT_SOURCES,
+  type StockMovementKind,
+  type StockMovementSource,
+} from '../../lib/stock-ledger';
 import { commerce } from './schema';
 
 /** D-172 §1.2 — product lifecycle: DRAFT → PUBLISHED → ARCHIVED. */
@@ -158,6 +172,41 @@ export const socialPublishJobStatus = commerce.enum('social_publish_job_status',
   'DEAD_LETTER',
 ]);
 
+/**
+ * D-198 Milestone 2 — the closed operational-alert vocabulary.
+ *
+ * The arrays live in `@/lib/operational-alert` so the pure validator, the
+ * database enums and the admin screen read ONE list. Adding a value there is a
+ * migration too (`operational_alerts_kind` / `_severity` / `_status`), never a
+ * free-text column that accumulates values no screen can label.
+ */
+export const operationalAlertKind = commerce.enum('operational_alert_kind', [
+  ...OPERATIONAL_ALERT_KINDS,
+] as [OperationalAlertKind, ...OperationalAlertKind[]]);
+
+export const operationalAlertSeverity = commerce.enum('operational_alert_severity', [
+  ...OPERATIONAL_ALERT_SEVERITIES,
+] as [OperationalAlertSeverity, ...OperationalAlertSeverity[]]);
+
+export const operationalAlertStatus = commerce.enum('operational_alert_status', [
+  ...OPERATIONAL_ALERT_STATUSES,
+] as [OperationalAlertStatus, ...OperationalAlertStatus[]]);
+
+/**
+ * D-198 Milestone 2 — the stock history / restock ledger vocabulary.
+ *
+ * The arrays live in `@/lib/stock-ledger` so the pure rules, the database
+ * enums, the repository writers and the admin ledger table read ONE set.
+ * Adding a movement kind or source is a migration, never free text.
+ */
+export const stockMovementKind = commerce.enum('stock_movement_kind', [
+  ...STOCK_MOVEMENT_KINDS,
+] as [StockMovementKind, ...StockMovementKind[]]);
+
+export const stockMovementSource = commerce.enum('stock_movement_source', [
+  ...STOCK_MOVEMENT_SOURCES,
+] as [StockMovementSource, ...StockMovementSource[]]);
+
 export type ProductStatus = (typeof productStatus.enumValues)[number];
 export type OrderStatus = (typeof orderStatus.enumValues)[number];
 export type OrderPaymentMethod = (typeof orderPaymentMethod.enumValues)[number];
@@ -168,3 +217,9 @@ export type NotificationStatus = (typeof notificationStatus.enumValues)[number];
 export type SocialChannel = (typeof socialChannel.enumValues)[number];
 export type SocialPostStatus = (typeof socialPostStatus.enumValues)[number];
 export type SocialPublishJobStatus = (typeof socialPublishJobStatus.enumValues)[number];
+export type {
+  OperationalAlertKind,
+  OperationalAlertSeverity,
+  OperationalAlertStatus,
+};
+export type { StockMovementKind, StockMovementSource };

@@ -6,8 +6,10 @@ import { ArrowRight, Printer } from 'lucide-react';
 import { ConnectionMissing } from '@/components/admin/connection-notice';
 import { PackingSlip } from '@/components/admin/packing-slip';
 import { PrintButton } from '@/components/admin/print-button';
+import { StockLedgerTable } from '@/components/admin/stock-ledger-table';
 import { buttonClass } from '@/components/ui/primitives';
 import { getRepository } from '@/server/db-context';
+import { listOrderStockMovements } from '@/server/services/inventory';
 import { getOrder } from '@/server/services/orders';
 
 /**
@@ -78,5 +80,19 @@ async function OrderSlip({
   if (order === null) {
     notFound();
   }
-  return <PackingSlip order={order} />;
+  const movements = await listOrderStockMovements(repository, order.id);
+  return (
+    <>
+      <PackingSlip order={order} />
+      <div className="cp-no-print mt-4">
+        <StockLedgerTable
+          rows={movements}
+          title="گردش موجودی این سفارش"
+          description="رزرو، لغو و مرجوعی موجودی این سفارش؛ این بخش فقط می‌خواند و در برگهٔ چاپی نمی‌آید."
+          emptyMessage="برای این سفارش حرکتی در دفترچهٔ موجودی ثبت نشده است."
+          caption="گردش موجودی سفارش"
+        />
+      </div>
+    </>
+  );
 }

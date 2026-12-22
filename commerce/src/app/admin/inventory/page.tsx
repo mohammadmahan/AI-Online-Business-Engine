@@ -3,12 +3,17 @@ import Link from 'next/link';
 
 import { ConnectionMissing } from '@/components/admin/connection-notice';
 import { InventoryWorkspace } from '@/components/admin/inventory-workspace';
+import { StockLedgerTable } from '@/components/admin/stock-ledger-table';
 import { PaginationBar } from '@/components/ui/pagination';
 import { PageHeader, Placeholder, buttonClass } from '@/components/ui/primitives';
 import { formatCountFa } from '@/lib/format';
 import { parsePageRequest } from '@/lib/pagination';
 import { getRepository } from '@/server/db-context';
-import { listInventoryPage } from '@/server/services/inventory';
+import {
+  RECENT_STOCK_MOVEMENT_LIMIT,
+  listInventoryPage,
+  listRecentStockMovements,
+} from '@/server/services/inventory';
 
 /**
  * D-172 §2.2 — inventory & inline management.
@@ -38,7 +43,10 @@ export default async function InventoryPage({ searchParams }: { searchParams: Se
   }
 
   const params = await searchParams;
-  const page = await listInventoryPage(repository, parsePageRequest(params));
+  const [page, recentMovements] = await Promise.all([
+    listInventoryPage(repository, parsePageRequest(params)),
+    listRecentStockMovements(repository, RECENT_STOCK_MOVEMENT_LIMIT),
+  ]);
 
   return (
     <>
@@ -70,6 +78,14 @@ export default async function InventoryPage({ searchParams }: { searchParams: Se
           />
         </>
       )}
+      <StockLedgerTable
+        rows={recentMovements}
+        title="دفترچهٔ تغییرات موجودی"
+        description="آخرین تغییرات موجودی گونه‌ها؛ رزرو سفارش، لغو، مرجوعی و اصلاح دستی. این بخش فقط می‌خواند."
+        emptyMessage="هنوز هیچ تغییری در موجودی ثبت نشده است."
+        caption="دفترچهٔ تغییرات موجودی"
+        showOrderLink
+      />
     </>
   );
 }

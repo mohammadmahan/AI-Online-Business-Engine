@@ -16,7 +16,13 @@ import {
   orderReference,
 } from '@/lib/notification-rules';
 import { stockLevelFor } from '@/lib/inventory-rules';
-import { RESTOCKING_STATUSES, REVENUE_STATUSES, normalizeOrderNumber } from '@/lib/order-rules';
+import { REVENUE_STATUSES, normalizeOrderNumber } from '@/lib/order-rules';
+import {
+  STOCK_MOVEMENT_REASONS,
+  stockMovementKindForRestock,
+  type StockMovementKind,
+  type StockMovementSource,
+} from '@/lib/stock-ledger';
 import type { SocialPostRecord, SocialPostStatus } from '@/lib/social-copy';
 import type {
   SocialJobFinish,
@@ -39,7 +45,9 @@ import {
   type CommerceRepository,
   type InventoryRow,
   type NewCouponInput,
+  type NewOperationalAlert,
   type NewProductGraph,
+  type OperationalAlertRecord,
   type OrderDetail,
   type OrderItemView,
   type OrderListItem,
@@ -50,6 +58,8 @@ import {
   type PlaceOrderWriteResult,
   type ProductListFilter,
   type ProductListItem,
+  type StockMovementLedgerRow,
+  type StockMovementRecord,
   type StorefrontHeadRow,
 } from './repository';
 
@@ -439,6 +449,87 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
    * a test can assert the stored instant without guessing.
    */
   const socialPublishJobsTable: SocialPublishJobRecord[] = [];
+
+
+  /**
+   * D-198 Milestone 2 — durable failure alerts.
+   *
+   * The double models the ONE storage rule the partial unique index adds: one
+   * OPEN row per `dedupeKey`. A second occurrence updates that open row, while
+   * a resolved row no longer matches and a later failure opens a new one. No
+   * automatic resolution exists here either.
+   */
+  const operationalAlertsTable: OperationalAlertRecord[] = [];
+
+  function cloneOperationalAlert(row: OperationalAlertRecord): OperationalAlertRecord {
+    return {
+      ...row,
+      metadata: { ...row.metadata },
+      lastOccurredAt: new Date(row.lastOccurredAt.getTime()),
+      createdAt: new Date(row.createdAt.getTime()),
+      updatedAt: new Date(row.updatedAt.getTime()),
+      resolvedAt: row.resolvedAt === null ? null : new Date(row.resolvedAt.getTime()),
+    };
+  }
+
+  /**
+   * D-198 Milestone 2 — append-only stock history.
+   *
+   * The double models the partial unique index for order-driven movements:
+   * one reservation, one cancel or one return per order line; a duplicate
+   * throws instead of silently appending. Manual adjustments have no order id
+   * and may repeat. Timestamps are synthetic and monotonic so "newest first"
+   * does not depend on how fast the test ran.
+   */
+  const stockMovementsTable: StockMovementRecord[] = [];
+  const STOCK_MOVEMENT_EPOCH = new Date('2026-07-01T00:00:00.000Z');
+  let stockMovementCursor = 0;
+
+  function appendStockMovement(input: {
+    variantId: string;
+    orderId: string | null;
+    movementKind: StockMovementKind;
+    quantityDelta: number;
+    resultingStock: number;
+    source: StockMovementSource;
+    reason: string;
+  }): StockMovementRecord {
+    if (input.orderId !== null && input.movementKind !== 'MANUAL_ADJUST') {
+      const duplicate = stockMovementsTable.some(
+        (row) =>
+          row.orderId === input.orderId &&
+          row.variantId === input.variantId &&
+          row.movementKind === input.movementKind,
+      );
+      if (duplicate) {
+        throw new Error('order-driven stock movement already posted');
+      }
+    }
+    stockMovementCursor += 1;
+    const createdAt = new Date(
+      STOCK_MOVEMENT_EPOCH.getTime() + stockMovementCursor * 60_000,
+    );
+    const row: StockMovementRecord = {
+      id: nextId(),
+      ...input,
+      createdAt,
+    };
+    stockMovementsTable.push(row);
+    return row;
+  }
+
+  function ledgerRowOf(row: StockMovementRecord): StockMovementLedgerRow {
+    const variant = variantsTable.find((entry) => entry.variantId === row.variantId);
+    return {
+      ...row,
+      productId: variant?.productId ?? '',
+      productTitle: variant?.productTitle ?? '',
+      sku: variant?.sku ?? '',
+      size: variant?.size ?? '',
+      colorName: variant?.colorName ?? '',
+      createdAt: new Date(row.createdAt.getTime()),
+    };
+  }
 
   function enqueueOrderNotifications(
     orderId: string,
@@ -1151,8 +1242,43 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       if (!row) {
         return false;
       }
+      const delta = stockQuantity - row.stockQuantity;
+      if (delta === 0) {
+        return true;
+      }
       row.stockQuantity = stockQuantity;
+      appendStockMovement({
+        variantId,
+        orderId: null,
+        movementKind: 'MANUAL_ADJUST',
+        quantityDelta: delta,
+        resultingStock: stockQuantity,
+        source: 'MERCHANT_PANEL',
+        reason: STOCK_MOVEMENT_REASONS.MANUAL_ADJUSTMENT,
+      });
       return true;
+    },
+
+    async listRecentStockMovements(limit) {
+      return [...stockMovementsTable]
+        .sort(
+          (left, right) =>
+            right.createdAt.getTime() - left.createdAt.getTime() ||
+            right.id.localeCompare(left.id),
+        )
+        .slice(0, Math.max(0, Math.trunc(limit)))
+        .map(ledgerRowOf);
+    },
+
+    async listOrderStockMovements(orderId) {
+      return stockMovementsTable
+        .filter((row) => row.orderId === orderId)
+        .sort(
+          (left, right) =>
+            left.createdAt.getTime() - right.createdAt.getTime() ||
+            left.id.localeCompare(right.id),
+        )
+        .map(ledgerRowOf);
     },
 
     async updateVariantPrice(variantId, priceOverride) {
@@ -1205,16 +1331,38 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         return true;
       }
       // Cancelling or receiving a RETURNED parcel returns the stock the order
-      // consumed — the same rule the SQL path applies (D-198 A3).
-      if (RESTOCKING_STATUSES.includes(status)) {
+      // consumed — the same rule the SQL path applies (D-198 A3). The ledger
+      // row is written with the stock update, so the shelf and history agree.
+      const restockKind = stockMovementKindForRestock(status);
+      if (restockKind !== null) {
+        const quantities = new Map<string, number>();
         for (const item of order.items) {
           if (item.variantId === null) {
             continue;
           }
-          const variant = variantsTable.find((entry) => entry.variantId === item.variantId);
-          if (variant) {
-            variant.stockQuantity += item.quantity;
+          quantities.set(
+            item.variantId,
+            (quantities.get(item.variantId) ?? 0) + item.quantity,
+          );
+        }
+        for (const [variantId, quantity] of quantities) {
+          const variant = variantsTable.find((entry) => entry.variantId === variantId);
+          if (!variant) {
+            continue;
           }
+          variant.stockQuantity += quantity;
+          appendStockMovement({
+            variantId,
+            orderId,
+            movementKind: restockKind,
+            quantityDelta: quantity,
+            resultingStock: variant.stockQuantity,
+            source: trigger.source,
+            reason:
+              restockKind === 'CANCEL'
+                ? STOCK_MOVEMENT_REASONS.ORDER_CANCELLED
+                : STOCK_MOVEMENT_REASONS.ORDER_RETURNED,
+          });
         }
       }
       const previous = order.status;
@@ -1283,13 +1431,31 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         ) {
           continue;
         }
+        const quantities = new Map<string, number>();
         for (const item of order.items) {
-          const variant = item.variantId
-            ? variantsTable.find((entry) => entry.variantId === item.variantId)
-            : undefined;
-          if (variant) {
-            variant.stockQuantity += item.quantity;
+          if (item.variantId === null) {
+            continue;
           }
+          quantities.set(
+            item.variantId,
+            (quantities.get(item.variantId) ?? 0) + item.quantity,
+          );
+        }
+        for (const [variantId, quantity] of quantities) {
+          const variant = variantsTable.find((entry) => entry.variantId === variantId);
+          if (!variant) {
+            continue;
+          }
+          variant.stockQuantity += quantity;
+          appendStockMovement({
+            variantId,
+            orderId: order.id,
+            movementKind: 'CANCEL',
+            quantityDelta: quantity,
+            resultingStock: variant.stockQuantity,
+            source: 'SYSTEM',
+            reason: STOCK_MOVEMENT_REASONS.ABANDONED_PENDING_TIMEOUT,
+          });
         }
         order.status = 'CANCELLED';
         appendStatusHistory({
@@ -1616,13 +1782,30 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       });
 
       // Stock is consumed only after the order owns this intent, mirroring the
-      // SQL transaction's insert-before-effects order.
+      // SQL transaction's insert-before-effects order. One ledger row per
+      // variant records the reservation and resulting quantity.
+      const quantities = new Map<string, number>();
       for (const item of input.items) {
-        const variant = variantsTable.find((entry) => entry.variantId === item.variantId);
+        quantities.set(
+          item.variantId,
+          (quantities.get(item.variantId) ?? 0) + item.quantity,
+        );
+      }
+      for (const [variantId, quantity] of quantities) {
+        const variant = variantsTable.find((entry) => entry.variantId === variantId);
         if (!variant) {
           continue;
         }
-        variant.stockQuantity -= item.quantity;
+        variant.stockQuantity -= quantity;
+        appendStockMovement({
+          variantId,
+          orderId,
+          movementKind: 'RESERVATION',
+          quantityDelta: -quantity,
+          resultingStock: variant.stockQuantity,
+          source: input.source,
+          reason: STOCK_MOVEMENT_REASONS.CHECKOUT_RESERVATION,
+        });
       }
 
       if (coupon) {
@@ -1767,6 +1950,64 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       return notificationOutboxTable
         .filter((row) => row.orderId === orderId)
         .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
+    },
+
+    async recordOperationalAlert(input: NewOperationalAlert, now = new Date()) {
+      const existing = operationalAlertsTable.find(
+        (row) => row.status === 'OPEN' && row.dedupeKey === input.dedupeKey,
+      );
+      if (existing !== undefined) {
+        existing.severity = input.severity;
+        existing.metadata = { ...input.metadata };
+        existing.occurrences += 1;
+        existing.lastOccurredAt = new Date(now.getTime());
+        existing.updatedAt = new Date(now.getTime());
+        return cloneOperationalAlert(existing);
+      }
+      const row: OperationalAlertRecord = {
+        id: nextId(),
+        kind: input.kind,
+        severity: input.severity,
+        dedupeKey: input.dedupeKey,
+        status: 'OPEN',
+        metadata: { ...input.metadata },
+        occurrences: 1,
+        lastOccurredAt: new Date(now.getTime()),
+        createdAt: new Date(now.getTime()),
+        updatedAt: new Date(now.getTime()),
+        resolvedAt: null,
+      };
+      operationalAlertsTable.push(row);
+      return cloneOperationalAlert(row);
+    },
+
+    async listOpenOperationalAlerts(limit) {
+      return operationalAlertsTable
+        .filter((row) => row.status === 'OPEN')
+        .sort(
+          (left, right) =>
+            right.lastOccurredAt.getTime() - left.lastOccurredAt.getTime() ||
+            right.createdAt.getTime() - left.createdAt.getTime(),
+        )
+        .slice(0, Math.max(0, Math.trunc(limit)))
+        .map(cloneOperationalAlert);
+    },
+
+    async countOpenOperationalAlerts() {
+      return operationalAlertsTable.filter((row) => row.status === 'OPEN').length;
+    },
+
+    async resolveOperationalAlert(id, now = new Date()) {
+      const row = operationalAlertsTable.find(
+        (entry) => entry.id === id && entry.status === 'OPEN',
+      );
+      if (row === undefined) {
+        return false;
+      }
+      row.status = 'RESOLVED';
+      row.resolvedAt = new Date(now.getTime());
+      row.updatedAt = new Date(now.getTime());
+      return true;
     },
   };
 }

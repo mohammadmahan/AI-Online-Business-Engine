@@ -8869,9 +8869,207 @@ rule and the page service against the memory repository). Browser verification o
 the loopback harness `127.0.0.1:55431` with four synthetic rows: 4/4 unfiltered,
 1 FAILED, 2 TELEGRAM, 1 FAILED+TELEGRAM, pager «۱ تا ۴ از ۴», two expandable
 stacks reachable by keyboard, 0 axe WCAG 2.2 AA violations at 1280×800 and
-390×844, `dir="rtl"`, no document overflow. The demo database on
-`127.0.0.1:55433` was not written to. No live SMS/payment/Telegram/AI provider
-call, deployment or push in this stage.
+390×844, `dir="rtl"`, no document overflow. The loopback harness
+`127.0.0.1:55431` was the live-test target; audit note (2026-12-20):
+drizzle-kit loaded the gitignored `.env`, and the demo database on
+`127.0.0.1:55433` also recorded migration `0016_operational_alerts` (journal
+id 18, 2026-12-20T16:35:32Z) and migration `0017_stock_movements` (journal id
+19, 2026-12-20T16:55:36Z); both tables contain 0 rows. No live
+SMS/payment/Telegram/AI provider call, deployment or push in this stage.
+
+### 12. Milestone 1 browser verification — COD checkout and public tracking (2026-12-20)
+
+**Amendment (append-only).** The browser prerequisite that kept D-198
+Milestone 1 open is now satisfied. On loopback
+`http://127.0.0.1:13005`, backed by the disposable harness PostgreSQL at
+`127.0.0.1:55431` (the loopback harness was the live-test target; audit note
+(2026-12-20): drizzle-kit loaded the gitignored `.env`, and the demo database
+on `127.0.0.1:55433` also recorded migration `0016_operational_alerts` (journal
+id 18, 2026-12-20T16:35:32Z) and migration `0017_stock_movements` (journal id
+19, 2026-12-20T16:55:36Z); both tables contain 0 rows), Chrome drove the real
+storefront flow
+with synthetic data: product «مانتو کتان آزمون M1»
+(`m1-cod-verify-2026-12-20`, SKU `M1-COD-BLK-M`, stock 7), customer
+«مشتری آزمایشی M1» (`09120000198`), address «خیابان آزمایشی، کوچهٔ آزمون،
+پلاک ۱۲» and postal code `1999999999`.
+
+Chrome selected size M, added the line to the cart, chose
+`TIPAX_PAY_ON_DELIVERY` (payment route `CASH_ON_DELIVERY`) and submitted
+checkout. The COD receipt showed «سفارش ثبت شد», the collection-on-delivery
+copy, payment label «پرداخت هنگام تحویل» with code `CASH_ON_DELIVERY`, total
+`۱٬۲۵۰٬۰۰۰ تومان`, and no online gateway redirect. Order
+`7585c970-4201-4455-9100-7530beb1cf36` persisted as `PENDING` /
+`CASH_ON_DELIVERY` with `carrier_id=TIPAX_PAY_ON_DELIVERY`; its
+`order_status_history` held one opening row (`from_status=NULL`,
+`to_status=PENDING`, `source=STOREFRONT`), stock moved 7→6 once, no payment
+reference or online authority existed, and no notification outbox row was
+written.
+
+The public `/orders/track` page, reached from the receipt and by direct GET
+form submission, displayed reference `7585C970`, status «در انتظار پرداخت»,
+carrier «تیپاکس», payment route «پرداخت هنگام تحویل», «هنوز ثبت نشده» for the
+tracking code and total «۱٬۲۵۰٬۰۰۰ تومان» without exposing the address or
+postal code. A wrong phone produced the single not-found message, and the
+tracking page had no horizontal overflow at 390px. No external requests beyond
+loopback were made. Commands and results: `npm test` → 1001 tests pass / 0
+fail (264 suites); `npm run typecheck` exit 0; `npm run lint` exit 0;
+`npm run db:check` clean; `npm run db:up`;
+`COMMERCE_DATABASE_URL=… npm run db:migrate` applied the committed migrations
+to the disposable harness; the Chrome verification script exited 0 with all
+assertions passing. Only owner-gated live credentials, deployment and live
+provider calls remain unverified.
+
+### 13. Milestone 2 slice — shared payment-verification policy (2026-12-20)
+
+**Scope.** `commerce/src/lib/payment-verification.ts` is a pure, deterministic
+decision shared by the ZarinPal browser return and the signed webhook through
+`applyPaymentCallback`. It checks the provider verification result, provider and
+authority identity/correlation, requested amount against the order total,
+payment-route state, reference consistency, duplicate/replay behavior (a
+missing reference may be filled once, never overwritten) and lifecycle legality.
+The signed webhook accepts optional `provider`/`authority`/`amount` assertions
+while existing payloads without them remain valid; the ZarinPal return passes
+its durable authorisation record and provider result through the same policy.
+The concurrent-transition retry re-applies the same policy so only an
+already-target order converges as a duplicate. No migration, schema change,
+operational alerting or stock ledger was added.
+
+**Evidence.** New focused tests, 21: `lib/payment-verification.test.ts` (17)
+plus two each in `payment-callback.test.ts` and `payment-webhook.test.ts`;
+existing callback coverage was preserved, with the callback fixture updated to
+record the persisted order total as the requested amount. Commands: `npm run
+typecheck` exit 0; `npm run lint` exit 0; `npm test` **1022 tests pass / 0
+fail** (267 top-level tests, 259 suites); `npm run db:check` clean. No live
+payment provider, credential, deployment or push was used. Failure alerting and
+the stock history/restock ledger remain the open Milestone 2 slices.
+
+### 14. Milestone 2 slice — operational failure alerts (2026-12-20)
+
+**Scope.** A durable `commerce.operational_alerts` model with a closed kind
+vocabulary (`SOCIAL_JOB_DEAD_LETTER`, `NOTIFICATION_DELIVERY_FAILED`,
+`PAYMENT_VERIFICATION_FAILED`), closed severity (`WARNING`, `ERROR`,
+`CRITICAL`), a failure dedupe key, OPEN/RESOLVED state, `occurrences`,
+`created_at` / `last_occurred_at` / `updated_at` / `resolved_at` and safe
+allow-listed metadata (kind, channel, failure code, order/notification/job ids,
+source, status, attempts — no credentials, secrets, customer PII or raw provider
+payloads). Migration
+`commerce/drizzle/0016_operational_alerts.sql` creates the three enums, the
+table, a partial unique index enforcing at most one OPEN row per dedupe key
+and CHECK constraints for key length, positive occurrences, metadata object
+shape and OPEN/RESOLVED timestamp consistency. Repository support was added in
+PostgreSQL and the in-memory double (`recordOperationalAlert`,
+`listOpenOperationalAlerts`, `countOpenOperationalAlerts`,
+`resolveOperationalAlert`).
+
+**Connected failure paths.** Only three hooks record alerts: social-job
+`DEAD_LETTER` in `social-job-worker.ts`; terminal notification-dispatch
+failures (`retryAt === null`, including permanent provider refusals and pre-send
+refusals) in `notifications/dispatcher.ts`; and payment verification/illegal
+transition failures in `payment-webhook.ts` plus the early ZarinPal browser
+return refusals in `payment-callback.ts`. The same key updates the existing
+OPEN row (incrementing occurrences and latest metadata/timestamp) and a second
+occurrence never creates a second open row; a resolved row leaves the partial
+index so a later failure opens a fresh alert. Resolution is explicit only
+(`resolveOperationalAlert`); no success path resolves an alert automatically.
+Alert writes are best-effort inside the service, so a store failure cannot
+change the primary failure result, HTTP status or order/job state. The admin
+dashboard renders a read-only open-alert count and latest-rows section; no
+resolve controls or external pager/email/SMS delivery were added.
+
+**Evidence.** Focused tests, 31 new: `lib/operational-alert.test.ts` (6),
+`server/services/operational-alerts.test.ts` (8),
+`server/services/operational-alert-hooks.test.ts` (10),
+`components/admin/open-alerts-card.test.ts` (3) and live harness
+`__tests__/live-db/d198-operational-alerts-live.test.ts` (4). Commands:
+`npm run typecheck` exit 0; `npm run lint` exit 0; `npm test` **1049 tests
+pass / 0 fail** (274 top-level tests, 266 suites); `npm run db:check` clean.
+Migration `0016_operational_alerts.sql` and migration `0017_stock_movements.sql`
+were recorded in the disposable loopback harness `127.0.0.1:55431`
+(`commerce-db-harness-postgres`), which remained the live-test target. Audit
+note (2026-12-20): drizzle-kit loaded the gitignored `.env`, and the demo
+database on `127.0.0.1:55433` also recorded `0016_operational_alerts` (journal
+id 18, 2026-12-20T16:35:32Z) and `0017_stock_movements` (journal id 19,
+2026-12-20T16:55:36Z); both tables contain 0 rows. `npm run smoke:db` against that
+harness: **100 pass / 0 fail** (stale live-suite expectations for existing
+migrations 0012/0013 and fixture sizes were aligned to the current schema so
+the smoke suite is green). System Chrome on loopback `127.0.0.1:13006` (built
+production server, synthetic open alerts only) verified `dir="rtl"`, no document
+overflow at 320, 390 and 1440 px, 0 axe WCAG 2.2 AA violations at each width,
+a read-only card (0 buttons/links), the count/rows and a keyboard-focusable
+`aria-label` table region. No live provider, credential, deployment, production
+migration or push was used; stock history/restock ledger remains the next open
+Milestone 2 slice.
+
+### 15. Milestone 2 closed — stock history / restock ledger (2026-12-20)
+
+**Amendment (append-only).** The final open D-198 Milestone 2 slice is
+implemented, so **Milestone 2 is COMPLETE locally.** No credential, live
+payment/SMS/email/provider call, production migration, deploy or push is
+authorized by this record (D-045/D-139 unchanged).
+
+**Scope.** An append-only `commerce.stock_movements` ledger records one stock
+change per row with `variant_id`, optional `order_id`, closed `movement_kind`
+(`RESERVATION`, `CANCEL`, `RETURN`, `MANUAL_ADJUST`), signed `quantity_delta`,
+`resulting_stock`, closed `source` (`STOREFRONT`, `MERCHANT_PANEL`,
+`PAYMENT_CALLBACK`, `SYSTEM`), `reason` and `created_at`. Migration
+`commerce/drizzle/0017_stock_movements.sql` creates both enums, the table,
+CHECK constraints (`resulting_stock >= 0`, non-zero delta, bounded reason) and
+the partial unique index `stock_movements_order_driven_unique` on
+`(order_id, variant_id, movement_kind)` for `RESERVATION`/`CANCEL`/`RETURN`
+(manual adjustments have no order id and may repeat). `order_id` is
+`ON DELETE SET NULL` so deleting an order never erases history; variant
+deletion is restricted while history exists.
+
+**Atomic writes.** Every existing stock-changing transaction now inserts its
+ledger row in the same transaction as the quantity update: checkout reservation
+(`RESERVATION`, negative delta, `STOREFRONT`, `CHECKOUT_RESERVATION`), order
+cancellation (`CANCEL`, positive delta, `ORDER_CANCELLED`), return restock
+(`RETURN`, positive delta, `ORDER_RETURNED`), abandoned-order sweep (`CANCEL`,
+`SYSTEM`, `ABANDONED_PENDING_TIMEOUT`) and manual inventory adjustment
+(`MANUAL_ADJUST`, delta from previous to new value, `MERCHANT_PANEL`,
+`MANUAL_ADJUSTMENT`). Duplicate order-driven posting is refused by the unique
+index, and replayed transitions/idempotent checkouts write exactly one movement;
+a failed ledger insert rolls the stock/order write back with it. `CommerceRepository`
+gained `listRecentStockMovements(limit)` and `listOrderStockMovements(orderId)`
+in PostgreSQL and the in-memory double. The admin inventory page and the order
+detail/slip page render read-only ledger tables (`StockLedgerTable`, hidden in
+print on the slip) using the existing server-rendered table/card patterns.
+
+**Evidence.** Focused tests, 19 new: `lib/stock-ledger.test.ts` (3),
+`server/services/stock-ledger.test.ts` (7),
+`components/admin/stock-ledger-table.test.ts` (3) and live harness
+`__tests__/live-db/d198-stock-ledger-live.test.ts` (6, covering migration
+contract, reservation/replay/duplicate-index refusal, cancel/return replay,
+abandoned sweep, manual adjustment, injected ledger-failure rollback for manual
+adjustment and checkout, and PostgreSQL/in-memory read parity). Commands:
+`npm run typecheck` exit 0; `npm run lint` exit 0; `npm test` **1062 tests
+pass / 0 fail** (281 top-level tests, 273 suites); `npm run db:check` clean.
+Migration `0016_operational_alerts.sql` and migration `0017_stock_movements.sql`
+were recorded in the disposable loopback harness `127.0.0.1:55431`
+(`commerce-db-harness-postgres`), which remained the live-test target. Audit
+note (2026-12-20): drizzle-kit loaded the gitignored `.env`, and the demo
+database on `127.0.0.1:55433` also recorded `0016_operational_alerts` (journal
+id 18, 2026-12-20T16:35:32Z) and `0017_stock_movements` (journal id 19,
+2026-12-20T16:55:36Z); both tables contain 0 rows. `npm run smoke:db`
+against the harness **106 pass / 0 fail**. System Chrome on loopback `127.0.0.1:13006` (production
+build, synthetic product/order/ledger data only) verified `dir="rtl"`, no
+document overflow at 320/390/1440 px, 0 axe WCAG 2.2 AA violations at each
+width on both the inventory ledger and the order slip ledger, read-only sections
+(0 buttons/forms), a keyboard-focusable inventory ledger region and the order
+ledger hidden under print media. Not verified: production migration/deployment,
+live provider calls, and pagination/filtering beyond the bounded latest-25
+inventory ledger read. Milestone 3 was already complete (2026-12-20); the
+remaining D-198 step is the final track sync/closeout record.
+
+### 16. D-198 closeout correction (2026-12-20)
+
+**Amendment (append-only).** Milestones 1–3 are complete locally; Milestone 4
+is partial. A6 (Bale/Eitaa sandbox adapters) and C7 (creative caption
+variations, with admin preview) are implemented; transactional email and
+account/OTP checkout remain open as separate owner-approved steps. This
+supersedes earlier wording in D-198 that implied all four milestones were
+complete. No credential, live provider call, production migration, deploy or
+push is authorized by this closeout (D-045/D-139).
 
 ## D-199: 360° product spin viewer and merchant batch upload pipeline
 

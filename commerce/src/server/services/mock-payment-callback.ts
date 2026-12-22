@@ -84,6 +84,11 @@ export type MockCallbackRefusalCode =
   | 'VERIFY_UNAVAILABLE'
   | 'VERIFICATION_FAILED'
   | 'ORDER_NOT_FOUND'
+  | 'PROVIDER_MISMATCH'
+  | 'AUTHORITY_MISMATCH'
+  | 'UNKNOWN_AUTHORITY'
+  | 'AMOUNT_MISMATCH'
+  | 'REFERENCE_MISMATCH'
   | 'ILLEGAL_TRANSITION'
   | 'ILLEGAL_STATE'
   | 'VALIDATION_ERROR'
@@ -97,17 +102,23 @@ function httpStatusFor(code: MockCallbackRefusalCode): number {
   switch (code) {
     case 'MOCK_MODE_DISABLED':
     case 'ORDER_NOT_FOUND':
+    case 'UNKNOWN_AUTHORITY':
       return 404;
     case 'REFERENCE_MISSING':
     case 'REFERENCE_INVALID':
+    case 'PROVIDER_MISMATCH':
+    case 'AUTHORITY_MISMATCH':
+    case 'VALIDATION_ERROR':
       return 400;
     case 'DB_NOT_CONFIGURED':
     case 'VERIFY_UNAVAILABLE':
       return 503;
+    case 'AMOUNT_MISMATCH':
     case 'VERIFICATION_FAILED':
       return 402;
     case 'ILLEGAL_TRANSITION':
     case 'ILLEGAL_STATE':
+    case 'REFERENCE_MISMATCH':
       return 409;
     case 'UNEXPECTED':
     default:

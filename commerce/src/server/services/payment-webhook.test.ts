@@ -374,6 +374,75 @@ describe('POST /api/webhooks/payment — the fail-closed pipeline', () => {
     assert.equal((await getOrder(order.repository, order.orderId))?.paymentRefId, REFERENCE);
   });
 
+  it('verifies provider, authority and asserted amount against the durable authorisation', async () => {
+    const order = await harness();
+    const detail = await order.repository.getOrderDetail(order.orderId);
+    assert.ok(detail, 'the fixture order must exist');
+    const authority = 'A-WEBHOOK-VERIFY-1';
+    assert.equal(
+      await order.repository.recordPaymentAuthorization({
+        orderId: order.orderId,
+        provider: 'zarinpal',
+        authority,
+        amount: detail.totalAmount,
+      }),
+      true,
+    );
+
+    const deps = { secret: SECRET, getRepository: () => order.repository };
+    const response = await handlePaymentWebhook(
+      callback(
+        paidPayload(order.orderId, {
+          provider: 'zarinpal',
+          authority,
+          amount: detail.totalAmount,
+        }),
+      ),
+      deps,
+    );
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.equal((await getOrder(order.repository, order.orderId))?.status, 'PAID');
+    assert.equal((await getOrder(order.repository, order.orderId))?.paymentRefId, REFERENCE);
+  });
+
+  it('refuses an unknown authority, a wrong asserted amount and a conflicting reference replay', async () => {
+    const order = await harness();
+    const detail = await order.repository.getOrderDetail(order.orderId);
+    assert.ok(detail, 'the fixture order must exist');
+    const deps = { secret: SECRET, getRepository: () => order.repository };
+
+    const unknown = await handlePaymentWebhook(
+      callback(paidPayload(order.orderId, { provider: 'zarinpal', authority: 'A-never-issued' })),
+      deps,
+    );
+    assert.equal(unknown.status, 404);
+    assert.equal((await bodyOf(unknown)).code, 'UNKNOWN_AUTHORITY');
+    assert.equal((await getOrder(order.repository, order.orderId))?.status, 'PENDING');
+
+    const wrongAmount = await handlePaymentWebhook(
+      callback(paidPayload(order.orderId, { amount: detail.totalAmount - 1 })),
+      deps,
+    );
+    assert.equal(wrongAmount.status, 402);
+    assert.equal((await bodyOf(wrongAmount)).code, 'AMOUNT_MISMATCH');
+    assert.equal((await getOrder(order.repository, order.orderId))?.status, 'PENDING');
+    assert.equal((await order.trail()).length, 1);
+
+    assert.equal(
+      (await handlePaymentWebhook(callback(paidPayload(order.orderId)), deps)).status,
+      200,
+    );
+    const before = await order.trail();
+    const conflicting = await handlePaymentWebhook(
+      callback(paidPayload(order.orderId, { eventId: 'evt-2', reference: 'GW-REF-OTHER' })),
+      deps,
+    );
+    assert.equal(conflicting.status, 409);
+    assert.equal((await bodyOf(conflicting)).code, 'REFERENCE_MISMATCH');
+    assert.deepEqual(await order.trail(), before, 'a conflicting reference writes nothing');
+    assert.equal((await getOrder(order.repository, order.orderId))?.paymentRefId, REFERENCE);
+  });
+
   it('returns the stock on a cancelled callback, exactly once', async () => {
     const order = await harness();
     const deps = { secret: SECRET, getRepository: () => order.repository };
@@ -466,6 +535,41 @@ describe('payment webhook — payload parsing', () => {
       ok: true,
       payload: { orderId: 'abc', status: 'CANCELLED', reference: null },
     });
+
+    const asserted = parsePaymentWebhookPayload({
+      orderId: 'abc',
+      status: 'PAID',
+      provider: '  zarinpal  ',
+      authority: '  A-1  ',
+      amount: 2_500_000,
+    });
+    assert.deepEqual(asserted, {
+      ok: true,
+      payload: {
+        orderId: 'abc',
+        status: 'PAID',
+        reference: null,
+        provider: 'zarinpal',
+        authority: 'A-1',
+        amount: 2_500_000,
+      },
+    });
+
+    for (const amount of [0, -1, 1.5, '1000']) {
+      assert.equal(
+        parsePaymentWebhookPayload({ orderId: 'abc', status: 'PAID', amount }).ok,
+        false,
+        `amount ${String(amount)}`,
+      );
+    }
+    assert.equal(
+      parsePaymentWebhookPayload({ orderId: 'abc', status: 'PAID', provider: '  ' }).ok,
+      false,
+    );
+    assert.equal(
+      parsePaymentWebhookPayload({ orderId: 'abc', status: 'PAID', authority: '  ' }).ok,
+      false,
+    );
 
     for (const value of [null, 'text', 7, [], {}]) {
       assert.equal(parsePaymentWebhookPayload(value).ok, false, JSON.stringify(value));

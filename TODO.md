@@ -13,16 +13,20 @@ Living task list for the AI-First Online Business Engine.
 > finding are retained as history. The latest isolated evidence is in
 > `docs/audits/remediation-2026-11-11.md`.
 >
-> **Track (2026-12-14): D-198 — all four milestones implemented locally.**
-> Phase 1 (order and checkout integrity), Phase 2 (deployable worker, social
-> retry/dead-letter, media variants), Phase 3 (structured address, approved
-> fashion vocabulary, admin analytics, server-side pagination) and Phase 4
-> (Bale/Eitaa sandbox adapters, creative caption variations) are implemented.
-> The D-198 roadmap is recorded in `DECISIONS.md`; the milestone list and the
-> Phase 1–4 evidence are at the end of this file. Everything stayed local and
-> headless: no credential, no live payment/SMS/provider call, no production
-> migration, no deploy. No new track is open; the unverified items are browser
-> reviews and live runs, both owner-gated.
+> **Track (updated 2026-12-20): D-198 — Milestones 1–3 complete locally;
+> Milestone 4 partial.**
+> Milestone 1 (order and checkout integrity), Milestone 2 (deployable worker,
+> social retry/dead-letter, media variants, payment-verification policy, failure
+> alerting, stock history/restock ledger) and Milestone 3 (structured address,
+> approved fashion vocabulary, admin analytics, server-side pagination, job/log
+> view, gallery thumbnails) are complete locally. Milestone 4 is partial: A6
+> (Bale/Eitaa sandbox adapters) and C7 (creative caption variations) are
+> implemented; transactional email and account/OTP checkout remain open. The
+> D-198 roadmap is recorded in `DECISIONS.md`; the milestone list and Phase 1–4
+> evidence are at the end of this file. Everything stayed local and headless:
+> no credential, no live payment/SMS/provider call, no production migration, no
+> deploy. No new track is open; the unverified items are browser reviews and
+> live runs, both owner-gated.
 
 - Conventions: `[ ]` open, `[x]` done. Completed items stay until the
   phase closes.
@@ -6853,16 +6857,19 @@ order; each is worked locally and headlessly, and no milestone authorizes a
 credential, a live payment/SMS call, a production migration or a deploy
 (D-045/D-139).
 
-- [ ] **Milestone 1 — Order & Checkout Integrity (Phase 1) — DONE, 2026-12-14**
-      (implementation listed below; the milestone stays open until a browser
-      click-through of the COD receipt and tracking page is recorded).
-- [ ] **Milestone 2 — Operational Reliability**: deployable/observable
-      schedulers, social publish retries, failure alerting, payment-verification
-      checks, stock history/restock ledger and a dead-letter path. **Partially
-      DONE, 2026-12-14** — B1 (deployable worker with health and graceful
-      shutdown), B2/A10 (retry, backoff, dead-letter, manual retry/dismiss) and
-      A7 (media variants) are implemented; failure alerting,
-      payment-verification checks and the stock/restock ledger stay open.
+- [x] **Milestone 1 — Order & Checkout Integrity (Phase 1) — DONE, 2026-12-14;
+      browser verification completed 2026-12-20** (implementation listed
+      below; the COD receipt and `/orders/track` browser click-through is
+      recorded in the Phase 1 evidence below).
+- [x] **Milestone 2 — Operational Reliability — DONE, 2026-12-20**:
+      deployable/observable schedulers, social publish retries, failure
+      alerting, payment-verification checks, stock history/restock ledger and a
+      dead-letter path. B1 (deployable worker with health and graceful
+      shutdown), B2/A10 (retry, backoff, dead-letter, manual retry/dismiss), A7
+      (media variants), the payment-verification policy (2026-12-20), failure
+      alerting (2026-12-20) and the stock history/restock ledger (2026-12-20)
+      are implemented locally; no live credential, production migration or
+      deploy is claimed.
 - [x] **Milestone 3 — Admin UX**: sales analytics, job/log view, paginated
       lists and gallery thumbnails in the merchant panel. **DONE, 2026-12-20** —
       A9 (revenue/status/low-stock/top-seller overview), C6 (server-side
@@ -6919,10 +6926,10 @@ credential, a live payment/SMS call, a production migration or a deploy
       SameSite=Lax, Secure in production, sign-out clears only the browser
       cookie; no server-side session store or schema change. Sanity gate:
       typecheck, lint, 964 tests pass / 0 fail. No schema, live SMS/payment/
-      Telegram/AI provider call, deploy or push. D-198 Milestone 3 itself stays
-      partially done: the gallery-thumbnail display shipped afterwards (see the
-      Milestone 3 entry above), and the job/log view remains open, so this
-      remediation does not close Milestone 3.
+      Telegram/AI provider call, deploy or push. At that earlier checkpoint
+      D-198 Milestone 3 was still partial; the gallery-thumbnail display and
+      the job/log view shipped later (see the Milestone 3 entry above and
+      `DECISIONS.md` §11), completing Milestone 3 on 2026-12-20.
 
 **Phase 1 deliverables — DONE, 2026-12-14**
 
@@ -6957,9 +6964,40 @@ credential, a live payment/SMS call, a production migration or a deploy
       `__tests__/live-db/d198-phase1-live.test.ts` (4/4 on loopback).
       Full suite 822 pass, 0 fail; `tsc --noEmit` exit 0; `drizzle-kit check`
       clean.
-- [ ] **Unverified:** a browser click-through of the COD checkout receipt and
-      `/orders/track` (headless data path and copy are tested; the pages were
-      not opened), and any behaviour needing live credentials or deployment.
+- [x] **Browser verification (2026-12-20):** passed on loopback
+      `http://127.0.0.1:13005` backed by the disposable harness PostgreSQL at
+      `127.0.0.1:55431` (the loopback harness was the live-test target; audit
+      note (2026-12-20): drizzle-kit loaded the gitignored `.env`, and the demo
+      database `55433` also recorded migration `0016_operational_alerts` (journal
+      id 18, 2026-12-20T16:35:32Z) and migration `0017_stock_movements`
+      (journal id 19, 2026-12-20T16:55:36Z); both tables contain 0 rows).
+      Synthetic data: product «مانتو کتان آزمون M1»
+      (`m1-cod-verify-2026-12-20`, SKU `M1-COD-BLK-M`, stock 7), customer
+      «مشتری آزمایشی M1» (`09120000198`), address «خیابان آزمایشی، کوچهٔ آزمون،
+      پلاک ۱۲», postal code `1999999999`. Chrome selected size M, added to cart,
+      chose `TIPAX_PAY_ON_DELIVERY` (payment route `CASH_ON_DELIVERY`), and
+      submitted checkout. The receipt showed «سفارش ثبت شد», the COD collection
+      copy, payment label «پرداخت هنگام تحویل» with code `CASH_ON_DELIVERY`, total
+      `۱٬۲۵۰٬۰۰۰ تومان`, and no gateway redirect. Order
+      `7585c970-4201-4455-9100-7530beb1cf36` persisted as `PENDING` /
+      `CASH_ON_DELIVERY` with `carrier_id=TIPAX_PAY_ON_DELIVERY`; its history
+      had one opening row (`from_status=NULL`, `to_status=PENDING`,
+      `source=STOREFRONT`), stock moved 7→6 once, no payment reference or
+      online authority existed, and no notification outbox row was written. The
+      public `/orders/track` page, reached from the receipt and by direct GET
+      form submission, showed reference `7585C970`, status «در انتظار پرداخت»,
+      carrier «تیپاکس», payment route «پرداخت هنگام تحویل», «هنوز ثبت نشده» for
+      tracking, and total «۱٬۲۵۰٬۰۰۰ تومان» without exposing the address or
+      postal code; a wrong phone returned the single not-found message; the
+      tracking page had no horizontal overflow at 390px. All browser assertions
+      passed with no external requests beyond loopback. Commands:
+      `npm test` → 1001 tests pass / 0 fail (264 suites);
+      `npm run typecheck` exit 0; `npm run lint` exit 0; `npm run db:check`
+      clean; `npm run db:up`; `COMMERCE_DATABASE_URL=... npm run db:migrate`;
+      browser verification script exit 0.
+- [ ] **Still unverified:** behaviour needing live credentials or deployment
+      (owner-gated); no live payment, SMS, email or other provider call was
+      made.
 
 **Phase 2 deliverables — implemented, 2026-12-14**
 
@@ -6980,6 +7018,104 @@ credential, a live payment/SMS call, a production migration or a deploy
       and a WebP frame inside 1600 px, original preserved and still stored first;
       `product_images.thumbnail_path/thumbnail_url`; the upload response returns
       both variants; the PDP image refs expose `thumbnailUrl`.
+- [x] **Payment-verification policy (2026-12-20):** pure deterministic module
+      `commerce/src/lib/payment-verification.ts` shared by the ZarinPal browser
+      return and signed webhook through `applyPaymentCallback`; checks the
+      provider result (`AUTHORIZED`/`DECLINED`/`UNAVAILABLE`), provider and
+      authority identity/correlation, requested amount versus order total,
+      online payment-route state, reference consistency, duplicate/replay
+      behavior (including a missing-reference fill at most once), lifecycle
+      legality and illegal state. The signed webhook accepts optional
+      `provider`/`authority`/`amount` assertions while legacy payloads remain
+      valid; `applyPaymentCallback` re-applies the same policy after a
+      concurrent-transition race so only an already-target order converges as a
+      duplicate. No migration or schema change; no operational alerting or
+      stock ledger. Focused tests added: `lib/payment-verification.test.ts`
+      (17: valid browser/webhook paths, determinism, amount mismatch, invalid
+      amount, provider mismatch, authority/order mismatch, unknown authority,
+      duplicate/replay, reference mismatch, late callback, unavailable/declined
+      provider, cash-on-delivery illegal state), `payment-callback.test.ts` (+2:
+      amount mismatch refusal and conflicting-reference replay),
+      `payment-webhook.test.ts` (+2: asserted provider/authority/amount
+      verification, unknown-authority/amount-mismatch/conflicting-reference
+      refusals). The existing callback fixture records the persisted order
+      total as its requested amount. Commands: `npm run typecheck` exit 0;
+      `npm run lint` exit 0; `npm test` **1022 tests pass / 0 fail** (267
+      top-level tests, 259 suites); `npm run db:check` clean. All payment
+      seams remained offline/mock-only.
+- [x] **Operational failure alerts (2026-12-20):** closed vocabulary
+      `SOCIAL_JOB_DEAD_LETTER` / `NOTIFICATION_DELIVERY_FAILED` /
+      `PAYMENT_VERIFICATION_FAILED`, severity `WARNING` / `ERROR` / `CRITICAL`,
+      dedupe key, OPEN/RESOLVED state, timestamps, occurrences and safe
+      allow-listed metadata; migration
+      `commerce/drizzle/0016_operational_alerts.sql` creates the enums,
+      `operational_alerts` table, partial unique index (one OPEN row per key)
+      and CHECK constraints. `CommerceRepository` gained
+      `recordOperationalAlert` / `listOpenOperationalAlerts` /
+      `countOpenOperationalAlerts` / `resolveOperationalAlert` in PostgreSQL
+      and the in-memory double. Hooks only three paths: social-job
+      `DEAD_LETTER`, terminal notification-dispatch failures
+      (`retryAt === null`, including pre-send permanent refusals) and payment
+      verification/illegal-transition failures. The admin dashboard gained a
+      read-only open-alert count/section; resolution is explicit only, never
+      automatic. Focused tests added: 31 in total —
+      `lib/operational-alert.test.ts` (6),
+      `server/services/operational-alerts.test.ts` (8),
+      `server/services/operational-alert-hooks.test.ts` (10),
+      `components/admin/open-alerts-card.test.ts` (3) and live harness
+      `__tests__/live-db/d198-operational-alerts-live.test.ts` (4). Commands:
+      `npm run typecheck` exit 0; `npm run lint` exit 0; `npm test`
+      **1049 tests pass / 0 fail** (274 top-level tests, 266 suites);
+      `npm run db:check` clean; migration applied to the disposable loopback
+      harness `127.0.0.1:55431`; `npm run smoke:db` **100 pass / 0 fail**
+      (stale live-suite expectations for migrations 0012/0013 and fixture
+      sizes were aligned). Audit note (2026-12-20): drizzle-kit loaded the
+      gitignored `.env`, and the demo database `127.0.0.1:55433` also recorded
+      migration `0016_operational_alerts` (journal id 18,
+      2026-12-20T16:35:32Z) and migration `0017_stock_movements` (journal id
+      19, 2026-12-20T16:55:36Z); both tables contain 0 rows, and the loopback
+      harness `127.0.0.1:55431` remained the live-test target; system
+      Chrome on loopback `127.0.0.1:13006` with synthetic open alerts showed
+      RTL, no document overflow at 320/390/1440, 0 axe WCAG 2.2 AA
+      violations at each width, read-only card (0 buttons/links) and a
+      keyboard-focusable alert table region. No external pager/email/SMS
+      delivery, live provider call, production migration or deploy.
+- [x] **Stock history / restock ledger (2026-12-20):** append-only
+      `commerce.stock_movements` table with closed `movement_kind`
+      (`RESERVATION`, `CANCEL`, `RETURN`, `MANUAL_ADJUST`) and `source`
+      (`STOREFRONT`, `MERCHANT_PANEL`, `PAYMENT_CALLBACK`, `SYSTEM`), optional
+      `order_id`, signed `quantity_delta`, `resulting_stock`, `reason` and
+      timestamp; migration `commerce/drizzle/0017_stock_movements.sql` adds
+      the enums, table, CHECK constraints and partial unique index
+      `stock_movements_order_driven_unique` on
+      `(order_id, variant_id, movement_kind)` for `RESERVATION`/`CANCEL`/
+      `RETURN` to prevent double-posting. Ledger writes live inside the same
+      transaction as checkout reservation, order cancellation, return restock,
+      abandoned-order sweep and manual inventory adjustment in PostgreSQL and
+      the in-memory double; `listRecentStockMovements` /
+      `listOrderStockMovements` read models back the read-only ledger sections
+      on `/admin/inventory` and `/admin/orders/[id]/slip`. Focused tests added:
+      19 in total — `lib/stock-ledger.test.ts` (3),
+      `server/services/stock-ledger.test.ts` (7),
+      `components/admin/stock-ledger-table.test.ts` (3) and live harness
+      `__tests__/live-db/d198-stock-ledger-live.test.ts` (6, including an
+      injected ledger-failure rollback and duplicate order-driven insert
+      refusal). Commands: `npm run typecheck` exit 0; `npm run lint` exit 0;
+      `npm test` **1062 tests pass / 0 fail** (281 top-level tests, 273
+      suites); `npm run db:check` clean; `0017_stock_movements.sql` applied to
+      the disposable loopback harness `127.0.0.1:55431`; `npm run smoke:db`
+      **106 pass / 0 fail**. Audit note (2026-12-20): drizzle-kit loaded the
+      gitignored `.env`, and the demo database `127.0.0.1:55433` also recorded
+      migration `0016_operational_alerts` (journal id 18,
+      2026-12-20T16:35:32Z) and migration `0017_stock_movements` (journal id
+      19, 2026-12-20T16:55:36Z); both tables contain 0 rows, and the loopback
+      harness `127.0.0.1:55431` remained the live-test target. System Chrome
+      on loopback `127.0.0.1:13006` with
+      synthetic data showed RTL and no document overflow at 320/390/1440, 0
+      axe WCAG 2.2 AA violations at each width on both the inventory and order
+      slip ledger sections, read-only cards (0 buttons/forms), a keyboard-focusable
+      inventory ledger table region and the order ledger hidden in print. No
+      production migration, deploy, live provider call or push.
 - [x] Lint debt: `social-publish-panel.tsx` no longer triggers
       `react-hooks/set-state-in-effect`; `eslint .` reports no errors.
 - [x] Migration `commerce/drizzle/0013_social_job_retry_and_media_variants.sql`

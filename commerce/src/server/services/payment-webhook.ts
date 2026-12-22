@@ -1,5 +1,10 @@
 import type { OrderStatus } from '@/db/schema';
 import { ORDER_CONFIRMED_KIND, SMS_CHANNEL } from '@/lib/notification-rules';
+import {
+  evaluatePaymentVerification,
+  type PaymentVerificationProviderResult,
+} from '@/lib/payment-verification';
+import { paymentVerificationFailureAlert } from '@/lib/operational-alert';
 
 import { DB_NOT_CONFIGURED_MESSAGE, getRepository } from '../db-context';
 import {
@@ -7,8 +12,13 @@ import {
   verifyWebhookSignature,
   webhookSecret,
 } from '../payments/webhook-signature';
-import type { CommerceRepository, OrderNotificationIntent } from '../repository';
+import type {
+  CommerceRepository,
+  OrderNotificationIntent,
+  PaymentAuthorizationRecord,
+} from '../repository';
 import { transitionOrder } from './orders';
+import { recordOperationalAlert } from './operational-alerts';
 
 /**
  * D-172 Phase 4 transition / §6.1 — the ASYNC payment callback, processed.
@@ -67,6 +77,15 @@ export interface PaymentWebhookPayload {
   status: 'PAID' | 'CANCELLED';
   /** The provider reference; recorded when the callback actually carries one. */
   reference?: string | null;
+  /**
+   * Optional verification facts a signed callback may assert. Present only in
+   * the payload, never guessed: `provider` + `authority` resolve the durable
+   * authorisation record and `amount` is checked against the requested amount.
+   * A legacy payload without them still checks order state/reference/replay.
+   */
+  provider?: string;
+  authority?: string;
+  amount?: number;
 }
 
 export type PaymentWebhookRefusalCode =
@@ -79,6 +98,11 @@ export type PaymentWebhookRefusalCode =
   | 'INVALID_EVENT'
   | 'DB_NOT_CONFIGURED'
   | 'ORDER_NOT_FOUND'
+  | 'PROVIDER_MISMATCH'
+  | 'AUTHORITY_MISMATCH'
+  | 'UNKNOWN_AUTHORITY'
+  | 'AMOUNT_MISMATCH'
+  | 'REFERENCE_MISMATCH'
   /*
    * The lifecycle service's own refusal codes pass through UNMAPPED: a callback
    * that wants an illegal edge should be told exactly what the merchant panel is
@@ -86,6 +110,8 @@ export type PaymentWebhookRefusalCode =
    */
   | 'ILLEGAL_TRANSITION'
   | 'ILLEGAL_STATE'
+  | 'VERIFY_UNAVAILABLE'
+  | 'VERIFICATION_FAILED'
   | 'VALIDATION_ERROR'
   | 'UNEXPECTED';
 
@@ -121,10 +147,20 @@ function httpStatusFor(code: PaymentWebhookRefusalCode): number {
     case 'SIGNATURE_MISMATCH':
       return 401;
     case 'ORDER_NOT_FOUND':
+    case 'UNKNOWN_AUTHORITY':
       return 404;
+    case 'PROVIDER_MISMATCH':
+    case 'AUTHORITY_MISMATCH':
+      return 400;
+    case 'AMOUNT_MISMATCH':
+    case 'VERIFICATION_FAILED':
+      return 402;
     case 'ILLEGAL_TRANSITION':
     case 'ILLEGAL_STATE':
+    case 'REFERENCE_MISMATCH':
       return 409;
+    case 'VERIFY_UNAVAILABLE':
+      return 503;
     case 'BODY_TOO_LARGE':
       return 413;
     case 'INVALID_JSON':
@@ -180,6 +216,28 @@ export function parsePaymentWebhookPayload(
       ? record.eventId.trim()
       : undefined;
 
+  const provider =
+    typeof record.provider === 'string' && record.provider.trim().length > 0
+      ? record.provider.trim()
+      : undefined;
+  if (record.provider !== undefined && provider === undefined) {
+    return { ok: false, message: 'نام ارائه‌دهندهٔ پرداخت در بازگشت معتبر نیست.' };
+  }
+  const authority =
+    typeof record.authority === 'string' && record.authority.trim().length > 0
+      ? record.authority.trim()
+      : undefined;
+  if (record.authority !== undefined && authority === undefined) {
+    return { ok: false, message: 'شناسهٔ پرداخت در بازگشت معتبر نیست.' };
+  }
+  const amount = record.amount;
+  if (
+    amount !== undefined &&
+    (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0)
+  ) {
+    return { ok: false, message: 'مبلغ بازگشت باید عدد صحیح مثبت باشد.' };
+  }
+
   return {
     ok: true,
     payload: {
@@ -187,6 +245,9 @@ export function parsePaymentWebhookPayload(
       status: status as 'PAID' | 'CANCELLED',
       reference,
       ...(eventId === undefined ? {} : { eventId }),
+      ...(provider === undefined ? {} : { provider }),
+      ...(authority === undefined ? {} : { authority }),
+      ...(amount === undefined ? {} : { amount: amount as number }),
     },
   };
 }
@@ -212,6 +273,16 @@ export interface PaymentCallbackVerdict {
   status: 'PAID' | 'CANCELLED';
   /** The provider reference, or `null` when the callback carried none. */
   reference: string | null;
+  /** Asserted provider / authority / amount from the transport, when present. */
+  provider?: string | null;
+  authority?: string | null;
+  amount?: number | null;
+  /** The durable authorisation already resolved by a redirect return. */
+  authorization?: PaymentAuthorizationRecord | null;
+  /** Which transport verified this claim; the policy is shared by both. */
+  source?: 'BROWSER_RETURN' | 'SIGNED_WEBHOOK';
+  /** The provider's verification result, when a redirect return asked it. */
+  providerResult?: PaymentVerificationProviderResult | null;
   /** Extra facts for the audit row (e.g. a provider event id). Never PII. */
   metadata?: Record<string, unknown>;
 }
@@ -227,6 +298,30 @@ export interface PaymentCallbackVerdict {
 const PAID_NOTIFICATIONS: OrderNotificationIntent[] = [
   { kind: ORDER_CONFIRMED_KIND, channel: SMS_CHANNEL },
 ];
+
+/**
+ * D-198 Milestone 2 — a failed payment-verification decision or an illegal
+ * lifecycle transition becomes one deduplicated operational alert.
+ *
+ * The write is best-effort inside `recordOperationalAlert`, so the callback's
+ * own refusal code, HTTP status and untouched order state stay exactly as they
+ * were. No alert is resolved here, not even when a later callback succeeds.
+ */
+async function recordPaymentVerificationFailure(
+  repository: CommerceRepository,
+  input: {
+    orderId?: string | null;
+    authority?: string | null;
+    failureCode: string;
+    source: 'BROWSER_RETURN' | 'SIGNED_WEBHOOK';
+    status?: string | null;
+  },
+): Promise<void> {
+  await recordOperationalAlert(
+    repository,
+    paymentVerificationFailureAlert(input),
+  );
+}
 
 export type PaymentCallbackResult =
   | {
@@ -247,8 +342,15 @@ export type PaymentCallbackResult =
       ok: false;
       code:
         | 'ORDER_NOT_FOUND'
+        | 'PROVIDER_MISMATCH'
+        | 'AUTHORITY_MISMATCH'
+        | 'UNKNOWN_AUTHORITY'
+        | 'AMOUNT_MISMATCH'
+        | 'REFERENCE_MISMATCH'
         | 'ILLEGAL_TRANSITION'
         | 'ILLEGAL_STATE'
+        | 'VERIFY_UNAVAILABLE'
+        | 'VERIFICATION_FAILED'
         | 'VALIDATION_ERROR'
         | 'UNEXPECTED';
       message: string;
@@ -266,17 +368,56 @@ export async function applyPaymentCallback(
       return { ok: false, code: 'ORDER_NOT_FOUND', message: 'سفارشی با این شناسه ثبت نشده است.' };
     }
 
-    // THE IDEMPOTENCY BOUNDARY. The order is already where this callback wants
-    // it, so the transition it asks for has already happened: answer success
-    // (a provider that sees an error will retry, and retrying forever is how a
-    // webhook endpoint becomes an outage) and write NOTHING — no second audit
-    // row, no second restock. The one exception is a reference the first attempt
-    // did not manage to store, and only into a NULL field.
-    if (order.status === status) {
-      if (status === 'PAID' && reference !== null && order.paymentRefId === null) {
+    const authorization =
+      verdict.authorization !== undefined
+        ? verdict.authorization
+        : verdict.provider !== undefined &&
+            verdict.provider !== null &&
+            verdict.authority !== undefined &&
+            verdict.authority !== null
+          ? await repository.findPaymentAuthorization(verdict.provider, verdict.authority)
+          : null;
+
+    const decide = (current: typeof order | null) =>
+      evaluatePaymentVerification({
+        source: verdict.source ?? 'SIGNED_WEBHOOK',
+        claim: {
+          orderId,
+          status,
+          reference,
+          provider: verdict.provider ?? null,
+          authority: verdict.authority ?? null,
+          amount: verdict.amount ?? null,
+        },
+        order: current
+          ? {
+              status: current.status,
+              paymentRefId: current.paymentRefId,
+              paymentMethod: current.paymentMethod,
+              totalAmount: current.totalAmount,
+            }
+          : null,
+        authorization,
+        providerResult: verdict.providerResult ?? null,
+      });
+
+    const decision = decide(order);
+    if (!decision.ok) {
+      await recordPaymentVerificationFailure(repository, {
+        orderId,
+        authority: verdict.authority ?? null,
+        failureCode: decision.code,
+        source: verdict.source ?? 'SIGNED_WEBHOOK',
+        status,
+      });
+      return { ok: false, code: decision.code, message: decision.message };
+    }
+
+    if (decision.action === 'DUPLICATE') {
+      if (decision.writeReference && reference !== null) {
         await repository.setOrderPaymentRef(orderId, reference);
       }
-      return { ok: true, orderId, status: order.status, duplicate: true };
+      return { ok: true, orderId, status: decision.status, duplicate: true };
     }
 
     const outcome = await transitionOrder(
@@ -305,22 +446,42 @@ export async function applyPaymentCallback(
       // arriving second — and answering 409 makes a browser retry, or a webhook
       // provider re-deliver, a payment that already succeeded.
       //
-      // Convergence is deliberately narrow: the order is re-read and the answer is
-      // only "duplicate" when it is ALREADY exactly where this verdict asked for.
-      // A genuinely forbidden move (a late `PAID` on a `SHIPPED` or `CANCELLED`
-      // order) still re-reads to a different status and is refused unchanged.
+      // The SAME policy decides the converged answer: only an already-target
+      // order is a duplicate; a genuinely forbidden move (a late `PAID` on a
+      // `SHIPPED` or `CANCELLED` order) is still refused unchanged. A conflicting
+      // reference on an already-paid order is refused by reference consistency.
       if (outcome.code === 'ILLEGAL_TRANSITION') {
         const current = await repository.getOrderDetail(orderId);
-        if (current?.status === status) {
-          if (status === 'PAID' && reference !== null && current.paymentRefId === null) {
+        const retried = decide(current);
+        if (retried.ok && retried.action === 'DUPLICATE') {
+          if (retried.writeReference && reference !== null) {
             await repository.setOrderPaymentRef(orderId, reference);
           }
-          return { ok: true, orderId, status: current.status, duplicate: true };
+          return { ok: true, orderId, status: retried.status, duplicate: true };
+        }
+        if (!retried.ok) {
+          await recordPaymentVerificationFailure(repository, {
+            orderId,
+            authority: verdict.authority ?? null,
+            failureCode: retried.code,
+            source: verdict.source ?? 'SIGNED_WEBHOOK',
+            status,
+          });
+          return { ok: false, code: retried.code, message: retried.message };
         }
       }
+      const failureCode =
+        outcome.code === 'NOT_FOUND' ? 'ORDER_NOT_FOUND' : outcome.code;
+      await recordPaymentVerificationFailure(repository, {
+        orderId,
+        authority: verdict.authority ?? null,
+        failureCode,
+        source: verdict.source ?? 'SIGNED_WEBHOOK',
+        status,
+      });
       return {
         ok: false,
-        code: outcome.code === 'NOT_FOUND' ? 'ORDER_NOT_FOUND' : outcome.code,
+        code: failureCode,
         message: outcome.message,
       };
     }
@@ -328,7 +489,7 @@ export async function applyPaymentCallback(
     // Recorded only for a move that actually happened: a refused callback writes
     // nothing at all. The window between the two writes is covered by the audit
     // metadata above, and a replay completes it.
-    if (status === 'PAID' && reference !== null) {
+    if (decision.writeReference && reference !== null) {
       await repository.setOrderPaymentRef(orderId, reference);
     }
 
@@ -395,6 +556,10 @@ export async function handlePaymentWebhook(
     orderId,
     status,
     reference,
+    provider: parsed.payload.provider ?? null,
+    authority: parsed.payload.authority ?? null,
+    amount: parsed.payload.amount ?? null,
+    source: 'SIGNED_WEBHOOK',
     metadata:
       parsed.payload.eventId === undefined ? undefined : { eventId: parsed.payload.eventId },
   });

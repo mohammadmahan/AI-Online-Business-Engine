@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ActivityChart } from '@/components/admin/activity-chart';
 import { ConnectionMissing } from '@/components/admin/connection-notice';
 import { KpiStrip, type KpiTile } from '@/components/admin/kpi-strip';
+import { OpenAlertsCard } from '@/components/admin/open-alerts-card';
 import {
   Badge,
   Card,
@@ -23,6 +24,7 @@ import { ORDER_STATUS_LABELS } from '@/lib/order-rules';
 import { PRODUCT_STATUS_LABELS } from '@/lib/product-status';
 import { getRepository } from '@/server/db-context';
 import { getAnalyticsOverview } from '@/server/services/analytics';
+import { getOpenOperationalAlertSummary } from '@/server/services/operational-alerts';
 import { listProductsPage } from '@/server/services/products';
 
 /**
@@ -77,15 +79,17 @@ export default async function AdminOverviewPage() {
     );
   }
 
-  const [recentProducts, overview, inventory, allOrders, pendingJobs] = await Promise.all([
-    // Five rows, not the catalog: the list has its own page now (D-198 Milestone 3).
-    listProductsPage(repository, { page: 1, pageSize: 5, offset: 0 }),
-    getAnalyticsOverview(repository),
-    repository.listInventory(),
-    // The activity window is computed from the same rows the cards aggregate.
-    repository.listOrders(),
-    repository.countSocialJobLog({ status: 'PENDING' }),
-  ]);
+  const [recentProducts, overview, inventory, allOrders, pendingJobs, alertSummary] =
+    await Promise.all([
+      // Five rows, not the catalog: the list has its own page now (D-198 Milestone 3).
+      listProductsPage(repository, { page: 1, pageSize: 5, offset: 0 }),
+      getAnalyticsOverview(repository),
+      repository.listInventory(),
+      // The activity window is computed from the same rows the cards aggregate.
+      repository.listOrders(),
+      repository.countSocialJobLog({ status: 'PENDING' }),
+      getOpenOperationalAlertSummary(repository),
+    ]);
   const products = recentProducts.rows;
   const summary = inventorySummary(inventory, LOW_STOCK_THRESHOLD);
   const activity = buildActivityWindow(allOrders);
@@ -180,6 +184,8 @@ export default async function AdminOverviewPage() {
       />
 
       <KpiStrip tiles={tiles} />
+
+      <OpenAlertsCard count={alertSummary.count} rows={alertSummary.rows} />
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">

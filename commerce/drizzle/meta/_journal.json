@@ -113,6 +113,20 @@
       "when": 1797590016115,
       "tag": "0015_product_spin_frames",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797784532112,
+      "tag": "0016_operational_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797785736669,
+      "tag": "0017_stock_movements",
+      "breakpoints": true
     }
   ]
 }

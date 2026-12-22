@@ -6,7 +6,11 @@ import {
 } from '@/lib/validation';
 import { buildPage, type Page, type PageRequest } from '@/lib/pagination';
 
-import type { CommerceRepository, InventoryRow } from '../repository';
+import type {
+  CommerceRepository,
+  InventoryRow,
+  StockMovementLedgerRow,
+} from '../repository';
 
 /**
  * D-172 §2.2 — inventory service (server half).
@@ -26,6 +30,33 @@ export async function listInventoryPage(
     repo.countInventory(),
   ]);
   return buildPage(rows, total, request);
+}
+
+/** D-198 Milestone 2 — how many recent ledger rows the inventory page shows. */
+export const RECENT_STOCK_MOVEMENT_LIMIT = 25;
+
+export async function listRecentStockMovements(
+  repo: CommerceRepository,
+  limit: number = RECENT_STOCK_MOVEMENT_LIMIT,
+): Promise<StockMovementLedgerRow[]> {
+  if (!Number.isFinite(limit) || limit <= 0) {
+    return [];
+  }
+  return repo.listRecentStockMovements(Math.min(100, Math.trunc(limit)));
+}
+
+/**
+ * D-198 Milestone 2 — one order's ledger rows. A malformed/unknown id answers
+ * an empty list rather than reaching PostgreSQL's uuid cast.
+ */
+export async function listOrderStockMovements(
+  repo: CommerceRepository,
+  orderId: string,
+): Promise<StockMovementLedgerRow[]> {
+  if (!isUuid(orderId)) {
+    return [];
+  }
+  return repo.listOrderStockMovements(orderId);
 }
 
 export type InventoryMutationResult =

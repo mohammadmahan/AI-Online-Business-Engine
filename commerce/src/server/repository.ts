@@ -14,13 +14,24 @@ import type { CommerceDb } from '@/db';
 import { sortSizes } from '@/lib/catalog-filters';
 import { computeCheckoutTotals, evaluateCoupon } from '@/lib/checkout-rules';
 import { stockLevelFor } from '@/lib/inventory-rules';
-import { RESTOCKING_STATUSES, REVENUE_STATUSES, normalizeOrderNumber } from '@/lib/order-rules';
+import {
+  STOCK_MOVEMENT_REASONS,
+  stockMovementKindForRestock,
+  type StockMovementKind,
+  type StockMovementSource,
+} from '@/lib/stock-ledger';
+import { REVENUE_STATUSES, normalizeOrderNumber } from '@/lib/order-rules';
 import type {
   SocialChannel,
   SocialPostDraft,
   SocialPostRecord,
   SocialPostStatus,
 } from '@/lib/social-copy';
+import type {
+  OperationalAlertKind,
+  OperationalAlertSeverity,
+  OperationalAlertStatus,
+} from '@/lib/operational-alert';
 import type {
   NewSocialPublishJob,
   SocialJobFinish,
@@ -48,9 +59,11 @@ import {
   coupons,
   customers,
   notificationOutbox,
+  operationalAlerts,
   orderItems,
   socialPostOutbox,
   socialPublishJobs,
+  stockMovements,
   orderStatusHistory,
   orders,
   productImages,
@@ -189,6 +202,28 @@ export interface InventoryRow {
   priceOverride: number | null;
   basePrice: number;
   isActive: boolean;
+}
+
+/** D-198 Milestone 2 — one append-only stock-ledger row as read back. */
+export interface StockMovementRecord {
+  id: string;
+  variantId: string;
+  orderId: string | null;
+  movementKind: StockMovementKind;
+  quantityDelta: number;
+  resultingStock: number;
+  source: StockMovementSource;
+  reason: string;
+  createdAt: Date;
+}
+
+/** One ledger row plus the variant/product identity the admin view shows. */
+export interface StockMovementLedgerRow extends StockMovementRecord {
+  productId: string;
+  productTitle: string;
+  sku: string;
+  size: string;
+  colorName: string;
 }
 
 export interface OrderListItem {
@@ -693,6 +728,29 @@ export interface NotificationWorkItem {
   payload: Record<string, unknown>;
 }
 
+/**
+ * D-198 Milestone 2 — one operational alert write, already validated by the
+ * pure rules in `@/lib/operational-alert`.
+ */
+export interface NewOperationalAlert {
+  kind: OperationalAlertKind;
+  severity: OperationalAlertSeverity;
+  dedupeKey: string;
+  /** Safe context only; no credentials, secrets or raw provider payloads. */
+  metadata: Record<string, unknown>;
+}
+
+/** D-198 Milestone 2 — an alert row as stored and read back. */
+export interface OperationalAlertRecord extends NewOperationalAlert {
+  id: string;
+  status: OperationalAlertStatus;
+  occurrences: number;
+  lastOccurredAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+  resolvedAt: Date | null;
+}
+
 /** §1.1 — a stored category as the panel's management page reads it. */
 export interface CategoryRecord {
   id: string;
@@ -1034,6 +1092,19 @@ export interface CommerceRepository {
   listTopSellingProducts(limit: number): Promise<TopSellingProduct[]>;
   updateVariantStock(variantId: string, stockQuantity: number): Promise<boolean>;
   updateVariantPrice(variantId: string, priceOverride: number | null): Promise<boolean>;
+
+  /**
+   * D-198 Milestone 2 — the newest stock-ledger movements for the admin
+   * inventory page, newest first and bounded by `limit`.
+   */
+  listRecentStockMovements(limit: number): Promise<StockMovementLedgerRow[]>;
+
+  /**
+   * D-198 Milestone 2 — the ledger movements caused by one order, oldest
+   * first. An unknown/unrelated order answers an empty list.
+   */
+  listOrderStockMovements(orderId: string): Promise<StockMovementLedgerRow[]>;
+
   listOrders(window?: ListWindow, status?: OrderStatus): Promise<OrderListItem[]>;
   getOrderDetail(orderId: string): Promise<OrderDetail | null>;
 
@@ -1245,6 +1316,39 @@ export interface CommerceRepository {
 
   /** The order's queued notifications, oldest first (empty when unknown). */
   listOrderNotifications(orderId: string): Promise<OrderNotification[]>;
+
+  /**
+   * D-198 Milestone 2 — record one failure occurrence for `dedupeKey`.
+   *
+   * At most one OPEN alert exists per key: when an open row already has this
+   * key it is UPDATED (`occurrences + 1`, latest metadata and
+   * `lastOccurredAt`), otherwise a new OPEN row is INSERTED. A resolved row
+   * never blocks a new occurrence, so resolving closes only the alert that
+   * exists now. This write never resolves anything automatically.
+   */
+  recordOperationalAlert(
+    input: NewOperationalAlert,
+    now?: Date,
+  ): Promise<OperationalAlertRecord>;
+
+  /**
+   * D-198 Milestone 2 — the open alerts, latest occurrence first, bounded by
+   * `limit`; the dashboard reads this together with the count below.
+   */
+  listOpenOperationalAlerts(limit: number): Promise<OperationalAlertRecord[]>;
+
+  /** D-198 Milestone 2 — how many alerts are currently OPEN. */
+  countOpenOperationalAlerts(): Promise<number>;
+
+  /**
+   * D-198 Milestone 2 — the EXPLICIT resolution path.
+   *
+   * Conditional on `status = 'OPEN'`, so a second resolve cannot overwrite the
+   * instant the alert was actually resolved; `false` means unknown or already
+   * resolved. Nothing in a failure hook calls this — a later success must not
+   * silently close an alert.
+   */
+  resolveOperationalAlert(id: string, now?: Date): Promise<boolean>;
 }
 
 /**
@@ -1420,6 +1524,94 @@ function toSocialPublishJobRecord(row: {
     attempts: row.attempts,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+  };
+}
+
+const OPERATIONAL_ALERT_COLUMNS = {
+  id: operationalAlerts.id,
+  kind: operationalAlerts.kind,
+  severity: operationalAlerts.severity,
+  dedupeKey: operationalAlerts.dedupeKey,
+  status: operationalAlerts.status,
+  metadata: operationalAlerts.metadata,
+  occurrences: operationalAlerts.occurrences,
+  lastOccurredAt: operationalAlerts.lastOccurredAt,
+  createdAt: operationalAlerts.createdAt,
+  updatedAt: operationalAlerts.updatedAt,
+  resolvedAt: operationalAlerts.resolvedAt,
+} as const;
+
+function toOperationalAlertRecord(row: {
+  id: string;
+  kind: string;
+  severity: string;
+  dedupeKey: string;
+  status: string;
+  metadata: Record<string, unknown>;
+  occurrences: number;
+  lastOccurredAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+  resolvedAt: Date | null;
+}): OperationalAlertRecord {
+  return {
+    id: row.id,
+    kind: row.kind as OperationalAlertKind,
+    severity: row.severity as OperationalAlertSeverity,
+    dedupeKey: row.dedupeKey,
+    status: row.status as OperationalAlertStatus,
+    metadata: row.metadata,
+    occurrences: row.occurrences,
+    lastOccurredAt: row.lastOccurredAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    resolvedAt: row.resolvedAt,
+  };
+}
+
+const STOCK_MOVEMENT_COLUMNS = {
+  id: stockMovements.id,
+  variantId: stockMovements.variantId,
+  orderId: stockMovements.orderId,
+  movementKind: stockMovements.movementKind,
+  quantityDelta: stockMovements.quantityDelta,
+  resultingStock: stockMovements.resultingStock,
+  source: stockMovements.source,
+  reason: stockMovements.reason,
+  createdAt: stockMovements.createdAt,
+} as const;
+
+function toStockMovementLedgerRow(row: {
+  id: string;
+  variantId: string;
+  orderId: string | null;
+  movementKind: string;
+  quantityDelta: number;
+  resultingStock: number;
+  source: string;
+  reason: string;
+  createdAt: Date;
+  productId: string;
+  productTitle: string;
+  sku: string;
+  size: string;
+  colorName: string;
+}): StockMovementLedgerRow {
+  return {
+    id: row.id,
+    variantId: row.variantId,
+    orderId: row.orderId,
+    movementKind: row.movementKind as StockMovementKind,
+    quantityDelta: row.quantityDelta,
+    resultingStock: row.resultingStock,
+    source: row.source as StockMovementSource,
+    reason: row.reason,
+    createdAt: row.createdAt,
+    productId: row.productId,
+    productTitle: row.productTitle,
+    sku: row.sku,
+    size: row.size,
+    colorName: row.colorName,
   };
 }
 /** Postgres implementation — the only file that speaks SQL/schema. */
@@ -2296,12 +2488,74 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
     },
 
     async updateVariantStock(variantId, stockQuantity) {
+      return db.transaction(async (tx) => {
+        const [current] = await tx
+          .select({ stockQuantity: productVariants.stockQuantity })
+          .from(productVariants)
+          .where(eq(productVariants.id, variantId))
+          .for('update');
+        if (!current) {
+          return false;
+        }
+        const delta = stockQuantity - current.stockQuantity;
+        if (delta === 0) {
+          return true;
+        }
+        const [updated] = await tx
+          .update(productVariants)
+          .set({ stockQuantity })
+          .where(eq(productVariants.id, variantId))
+          .returning({ stockQuantity: productVariants.stockQuantity });
+        if (!updated) {
+          return false;
+        }
+        await tx.insert(stockMovements).values({
+          variantId,
+          orderId: null,
+          movementKind: 'MANUAL_ADJUST',
+          quantityDelta: delta,
+          resultingStock: updated.stockQuantity,
+          source: 'MERCHANT_PANEL',
+          reason: STOCK_MOVEMENT_REASONS.MANUAL_ADJUSTMENT,
+        });
+        return true;
+      });
+    },
+
+    async listRecentStockMovements(limit) {
       const rows = await db
-        .update(productVariants)
-        .set({ stockQuantity })
-        .where(eq(productVariants.id, variantId))
-        .returning({ id: productVariants.id });
-      return rows.length === 1;
+        .select({
+          ...STOCK_MOVEMENT_COLUMNS,
+          productId: productVariants.productId,
+          productTitle: products.title,
+          sku: productVariants.sku,
+          size: productVariants.size,
+          colorName: productVariants.colorName,
+        })
+        .from(stockMovements)
+        .innerJoin(productVariants, eq(stockMovements.variantId, productVariants.id))
+        .innerJoin(products, eq(productVariants.productId, products.id))
+        .orderBy(desc(stockMovements.createdAt), desc(stockMovements.id))
+        .limit(Math.max(0, Math.trunc(limit)));
+      return rows.map(toStockMovementLedgerRow);
+    },
+
+    async listOrderStockMovements(orderId) {
+      const rows = await db
+        .select({
+          ...STOCK_MOVEMENT_COLUMNS,
+          productId: productVariants.productId,
+          productTitle: products.title,
+          sku: productVariants.sku,
+          size: productVariants.size,
+          colorName: productVariants.colorName,
+        })
+        .from(stockMovements)
+        .innerJoin(productVariants, eq(stockMovements.variantId, productVariants.id))
+        .innerJoin(products, eq(productVariants.productId, products.id))
+        .where(eq(stockMovements.orderId, orderId))
+        .orderBy(asc(stockMovements.createdAt), asc(stockMovements.id));
+      return rows.map(toStockMovementLedgerRow);
     },
 
     async updateVariantPrice(variantId, priceOverride) {
@@ -2430,17 +2684,43 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         // Only reachable on a real move now, so the `previous !== 'CANCELLED'`
         // guard the earlier version needed is implied by the branch above.
         // D-198 A3 — a RETURNED parcel puts its goods back on the shelf, so it
-        // restocks by the same rule as a cancellation.
-        if (RESTOCKING_STATUSES.includes(status)) {
+        // restocks by the same rule as a cancellation. The movement row is
+        // written IN THE SAME TRANSACTION as the stock update and the order
+        // move: the ledger and the shelf cannot commit apart.
+        const restockKind = stockMovementKindForRestock(status);
+        if (restockKind !== null) {
           const lines = await tx
             .select({ variantId: orderItems.variantId, quantity: orderItems.quantity })
             .from(orderItems)
             .where(eq(orderItems.orderId, orderId));
+          const quantities = new Map<string, number>();
           for (const line of lines) {
-            await tx
+            quantities.set(
+              line.variantId,
+              (quantities.get(line.variantId) ?? 0) + line.quantity,
+            );
+          }
+          for (const [variantId, quantity] of quantities) {
+            const [restocked] = await tx
               .update(productVariants)
-              .set({ stockQuantity: sql`${productVariants.stockQuantity} + ${line.quantity}` })
-              .where(eq(productVariants.id, line.variantId));
+              .set({ stockQuantity: sql`${productVariants.stockQuantity} + ${quantity}` })
+              .where(eq(productVariants.id, variantId))
+              .returning({ stockQuantity: productVariants.stockQuantity });
+            if (!restocked) {
+              throw new Error('stock restock returned no row');
+            }
+            await tx.insert(stockMovements).values({
+              variantId,
+              orderId,
+              movementKind: restockKind,
+              quantityDelta: quantity,
+              resultingStock: restocked.stockQuantity,
+              source: trigger.source,
+              reason:
+                restockKind === 'CANCEL'
+                  ? STOCK_MOVEMENT_REASONS.ORDER_CANCELLED
+                  : STOCK_MOVEMENT_REASONS.ORDER_RETURNED,
+            });
           }
         }
 
@@ -2603,11 +2883,31 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
             .select({ variantId: orderItems.variantId, quantity: orderItems.quantity })
             .from(orderItems)
             .where(eq(orderItems.orderId, order.id));
+          const quantities = new Map<string, number>();
           for (const line of lines) {
-            await tx
+            quantities.set(
+              line.variantId,
+              (quantities.get(line.variantId) ?? 0) + line.quantity,
+            );
+          }
+          for (const [variantId, quantity] of quantities) {
+            const [restocked] = await tx
               .update(productVariants)
-              .set({ stockQuantity: sql`${productVariants.stockQuantity} + ${line.quantity}` })
-              .where(eq(productVariants.id, line.variantId));
+              .set({ stockQuantity: sql`${productVariants.stockQuantity} + ${quantity}` })
+              .where(eq(productVariants.id, variantId))
+              .returning({ stockQuantity: productVariants.stockQuantity });
+            if (!restocked) {
+              throw new Error('abandoned-order restock returned no row');
+            }
+            await tx.insert(stockMovements).values({
+              variantId,
+              orderId: order.id,
+              movementKind: 'CANCEL',
+              quantityDelta: quantity,
+              resultingStock: restocked.stockQuantity,
+              source: 'SYSTEM',
+              reason: STOCK_MOVEMENT_REASONS.ABANDONED_PENDING_TIMEOUT,
+            });
           }
           await tx
             .update(orders)
@@ -3068,20 +3368,39 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
           // error: it THROWS so the whole transaction rolls back (an order must
           // never exist without the stock it consumed), and the catch below turns
           // it into the ordinary refusal.
+          const quantities = new Map<string, number>();
           for (const item of input.items) {
+            quantities.set(
+              item.variantId,
+              (quantities.get(item.variantId) ?? 0) + item.quantity,
+            );
+          }
+          for (const [variantId, quantity] of quantities) {
             const consumed = await tx
               .update(productVariants)
-              .set({ stockQuantity: sql`${productVariants.stockQuantity} - ${item.quantity}` })
+              .set({ stockQuantity: sql`${productVariants.stockQuantity} - ${quantity}` })
               .where(
                 and(
-                  eq(productVariants.id, item.variantId),
-                  gte(productVariants.stockQuantity, item.quantity),
+                  eq(productVariants.id, variantId),
+                  gte(productVariants.stockQuantity, quantity),
                 ),
               )
-              .returning({ id: productVariants.id });
-            if (consumed.length !== 1) {
-              throw new StockConflictError(item.variantId);
+              .returning({
+                id: productVariants.id,
+                stockQuantity: productVariants.stockQuantity,
+              });
+            if (consumed.length !== 1 || consumed[0] === undefined) {
+              throw new StockConflictError(variantId);
             }
+            await tx.insert(stockMovements).values({
+              variantId,
+              orderId: order.id,
+              movementKind: 'RESERVATION',
+              quantityDelta: -quantity,
+              resultingStock: consumed[0].stockQuantity,
+              source: input.source,
+              reason: STOCK_MOVEMENT_REASONS.CHECKOUT_RESERVATION,
+            });
           }
 
           await tx.insert(orderItems).values(
@@ -3359,6 +3678,73 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         channel: row.channel as OrderNotificationChannel,
         status: row.status as NotificationStatus,
       }));
+    },
+
+    async recordOperationalAlert(input, now = new Date()) {
+      const [row] = await db
+        .insert(operationalAlerts)
+        .values({
+          kind: input.kind,
+          severity: input.severity,
+          dedupeKey: input.dedupeKey,
+          status: 'OPEN',
+          metadata: input.metadata,
+          occurrences: 1,
+          lastOccurredAt: now,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: operationalAlerts.dedupeKey,
+          targetWhere: sql`${operationalAlerts.status} = 'OPEN'`,
+          set: {
+            severity: input.severity,
+            metadata: input.metadata,
+            occurrences: sql`${operationalAlerts.occurrences} + 1`,
+            lastOccurredAt: now,
+            updatedAt: now,
+          },
+        })
+        .returning(OPERATIONAL_ALERT_COLUMNS);
+      if (row === undefined) {
+        throw new Error('operational alert upsert returned no row');
+      }
+      return toOperationalAlertRecord(row);
+    },
+
+    async listOpenOperationalAlerts(limit) {
+      const rows = await db
+        .select(OPERATIONAL_ALERT_COLUMNS)
+        .from(operationalAlerts)
+        .where(eq(operationalAlerts.status, 'OPEN'))
+        .orderBy(
+          desc(operationalAlerts.lastOccurredAt),
+          desc(operationalAlerts.createdAt),
+        )
+        .limit(Math.max(0, Math.trunc(limit)));
+      return rows.map(toOperationalAlertRecord);
+    },
+
+    async countOpenOperationalAlerts() {
+      const [row] = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(operationalAlerts)
+        .where(eq(operationalAlerts.status, 'OPEN'));
+      return Number(row?.count ?? 0);
+    },
+
+    async resolveOperationalAlert(id, now = new Date()) {
+      const rows = await db
+        .update(operationalAlerts)
+        .set({ status: 'RESOLVED', resolvedAt: now, updatedAt: now })
+        .where(
+          and(
+            eq(operationalAlerts.id, id),
+            eq(operationalAlerts.status, 'OPEN'),
+          ),
+        )
+        .returning({ id: operationalAlerts.id });
+      return rows.length === 1;
     },
   };
 }

@@ -1,10 +1,13 @@
 import type { OrderStatus } from '@/db/schema';
+import { evaluatePaymentVerification } from '@/lib/payment-verification';
+import { paymentVerificationFailureAlert } from '@/lib/operational-alert';
 
 import { DB_NOT_CONFIGURED_MESSAGE, getRepository } from '../db-context';
 import type { PaymentGateway } from '../payments/gateway';
 import { getPaymentGateway } from '../payments/gateway-runtime';
 import { ZARINPAL_PROVIDER } from '../payments/zarinpal';
 import type { CommerceRepository, PaymentAuthorizationRecord } from '../repository';
+import { recordOperationalAlert } from './operational-alerts';
 import { applyPaymentCallback } from './payment-webhook';
 
 /**
@@ -47,6 +50,10 @@ import { applyPaymentCallback } from './payment-webhook';
 export type ZarinPalCallbackRefusalCode =
   | 'AUTHORITY_MISSING'
   | 'UNKNOWN_AUTHORITY'
+  | 'PROVIDER_MISMATCH'
+  | 'AUTHORITY_MISMATCH'
+  | 'AMOUNT_MISMATCH'
+  | 'REFERENCE_MISMATCH'
   | 'DB_NOT_CONFIGURED'
   | 'STORE_UNAVAILABLE'
   | 'VERIFY_UNAVAILABLE'
@@ -82,6 +89,8 @@ type ZarinPalCallbackCode = Exclude<ZarinPalCallbackOutcome, { ok: true }>['code
 function httpStatusFor(code: ZarinPalCallbackCode): number {
   switch (code) {
     case 'AUTHORITY_MISSING':
+    case 'PROVIDER_MISMATCH':
+    case 'AUTHORITY_MISMATCH':
     case 'VALIDATION_ERROR':
       return 400;
     case 'UNKNOWN_AUTHORITY':
@@ -91,8 +100,10 @@ function httpStatusFor(code: ZarinPalCallbackCode): number {
     case 'STORE_UNAVAILABLE':
     case 'VERIFY_UNAVAILABLE':
       return 503;
+    case 'AMOUNT_MISMATCH':
     case 'VERIFICATION_FAILED':
       return 402;
+    case 'REFERENCE_MISMATCH':
     case 'ILLEGAL_TRANSITION':
     case 'ILLEGAL_STATE':
       return 409;
@@ -114,6 +125,33 @@ function jsonResponse(status: number, body: ZarinPalCallbackOutcome): Response {
 
 function refuse(code: ZarinPalCallbackCode, message: string): Response {
   return jsonResponse(httpStatusFor(code), { ok: false, code, message });
+}
+
+/**
+ * D-198 Milestone 2 — an early verification failure before the shared
+ * `applyPaymentCallback` pipeline is reached.
+ *
+ * The write is best-effort inside `recordOperationalAlert`; the callback's
+ * refusal code, HTTP status and untouched order remain the same. The shared
+ * pipeline records its own policy/transition failures, so this helper is only
+ * for the branches that return before calling it.
+ */
+async function recordVerificationFailure(
+  repository: CommerceRepository,
+  input: {
+    orderId?: string | null;
+    authority?: string | null;
+    failureCode: string;
+    status?: string | null;
+  },
+): Promise<void> {
+  await recordOperationalAlert(
+    repository,
+    paymentVerificationFailureAlert({
+      ...input,
+      source: 'BROWSER_RETURN',
+    }),
+  );
 }
 
 /**
@@ -162,6 +200,10 @@ export async function handleZarinPalCallback(
   try {
     record = await repository.findPaymentAuthorization(ZARINPAL_PROVIDER, authority);
   } catch {
+    await recordVerificationFailure(repository, {
+      authority,
+      failureCode: 'STORE_UNAVAILABLE',
+    });
     return refuse(
       'STORE_UNAVAILABLE',
       'خواندن اطلاعات پرداخت از پایگاهِ دادهٔ مرجع انجام نشد؛ سفارش تغییر نکرد و بازکردن دوبارهٔ این نشانی ممکن است.',
@@ -172,6 +214,10 @@ export async function handleZarinPalCallback(
     // Never issued here, or issued by a different provider: both are "not ours
     // to verify", and verifying anyway would ask ZarinPal about an amount this
     // order never requested.
+    await recordVerificationFailure(repository, {
+      authority,
+      failureCode: 'UNKNOWN_AUTHORITY',
+    });
     return refuse(
       'UNKNOWN_AUTHORITY',
       'این شناسهٔ پرداخت برای هیچ سفارشی در این فروشگاه ثبت نشده است؛ پرداخت تأیید نشد و سفارش تغییر نکرد.',
@@ -186,6 +232,12 @@ export async function handleZarinPalCallback(
   } catch {
     // The adapter answers this itself; the guard exists so an adapter that
     // throws can never turn a payment return into an unhandled 500.
+    await recordVerificationFailure(repository, {
+      orderId: record.orderId,
+      authority,
+      failureCode: 'VERIFY_UNAVAILABLE',
+      status: 'PAID',
+    });
     return refuse(
       'VERIFY_UNAVAILABLE',
       'ارتباط با درگاه زرین‌پال برای تأیید پرداخت برقرار نشد؛ سفارش تغییر نکرد و تأیید دوباره ممکن است.',
@@ -193,21 +245,55 @@ export async function handleZarinPalCallback(
   }
 
   if (attempt.status !== 'AUTHORIZED') {
-    return refuse(
-      attempt.status === 'UNAVAILABLE' ? 'VERIFY_UNAVAILABLE' : 'VERIFICATION_FAILED',
-      // The adapter's own Persian explanation, never a raw provider payload.
-      attempt.message,
-    );
+    // The shared policy owns the provider-result verdict too; this branch also
+    // keeps the provider's own Persian explanation instead of replacing it.
+    const decision = evaluatePaymentVerification({
+      source: 'BROWSER_RETURN',
+      claim: {
+        orderId: record.orderId,
+        status: 'PAID',
+        reference: attempt.reference,
+        provider: ZARINPAL_PROVIDER,
+        authority,
+        amount: null,
+      },
+      order: null,
+      authorization: record,
+      providerResult: {
+        status: attempt.status === 'UNAVAILABLE' ? 'UNAVAILABLE' : 'DECLINED',
+        reference: attempt.reference,
+      },
+    });
+    const failureCode =
+      decision.ok && attempt.status === 'UNAVAILABLE'
+        ? 'VERIFY_UNAVAILABLE'
+        : decision.ok
+          ? 'VERIFICATION_FAILED'
+          : decision.code === 'VERIFY_UNAVAILABLE'
+            ? 'VERIFY_UNAVAILABLE'
+            : 'VERIFICATION_FAILED';
+    await recordVerificationFailure(repository, {
+      orderId: record.orderId,
+      authority,
+      failureCode,
+      status: 'PAID',
+    });
+    return refuse(failureCode, attempt.message);
   }
 
   // THE ONE WRITE PATH. `applyPaymentCallback` owns the lifecycle map, the audit
   // row, the reference write and the replay boundary — the same function the
-  // signed webhook calls. A refresh of this URL reaches the "already PAID"
-  // branch and writes nothing.
+  // signed webhook calls, now backed by the same pure verification policy. A
+  // refresh of this URL reaches the "already PAID" branch and writes nothing.
   const applied = await applyPaymentCallback(repository, {
     orderId: record.orderId,
     status: 'PAID',
     reference: attempt.reference,
+    source: 'BROWSER_RETURN',
+    provider: ZARINPAL_PROVIDER,
+    authority,
+    authorization: record,
+    providerResult: { status: attempt.status, reference: attempt.reference },
     metadata: { provider: ZARINPAL_PROVIDER, authority, verification: attempt.code },
   });
 

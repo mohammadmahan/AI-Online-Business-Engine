@@ -15,6 +15,11 @@ export {
   socialChannel,
   socialPostStatus,
   socialPublishJobStatus,
+  operationalAlertKind,
+  operationalAlertSeverity,
+  operationalAlertStatus,
+  stockMovementKind,
+  stockMovementSource,
 } from './enums';
 export type {
   ProductStatus,
@@ -27,12 +32,19 @@ export type {
   SocialChannel,
   SocialPostStatus,
   SocialPublishJobStatus,
+  OperationalAlertKind,
+  OperationalAlertSeverity,
+  OperationalAlertStatus,
+  StockMovementKind,
+  StockMovementSource,
 } from './enums';
 export { categories, products, productVariants, productImages } from './catalog';
 export { customers, orders, orderItems, orderStatusHistory } from './ordering';
 export { notificationOutbox } from './notifications';
 export { socialPostOutbox } from './social';
 export { socialPublishJobs } from './social-publish-jobs';
+export { operationalAlerts } from './operational-alerts';
+export { stockMovements } from './stock-movements';
 export { coupons } from './promotions';
 export {
   categoriesRelations,
