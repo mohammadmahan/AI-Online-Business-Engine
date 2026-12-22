@@ -246,3 +246,39 @@ was created; the canary copy was not reused; both live flags remain false.
   8, 9, 10; other historical jobs unchanged.
 - **Note:** the §D rule against dispatching this job remains historical record;
   the job is now cancelled and cannot be claimed by the worker.
+
+
+## I. Batch evidence — 2026-12-22 (D-202, owner-authorized)
+
+Owner authorized exactly **7 real Telegram posts** to the confirmed channel, one
+per existing product, at 2-minute slots; Instagram disabled; stop on first
+failure. The 6 DRAFT pilot products were published through the normal product
+flow first; the existing product remained PUBLISHED. T0
+`2026-12-22T15:38:00Z` (19:08 Tehran); first scheduling call at
+`15:38:00.662Z`; a validation retry created jobs 2–7 at `15:39:28Z`; slots
+were not shifted.
+
+| # | Slot Tehran | Product | Draft rev | Job ID | Completed UTC | delivery_mode | message_id | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2026-12-22 19:10 Tehran | مانتو کتان (`7f84624a-bf7c-445c-80cb-24af597ff420`) | 9 | `955c8849-68f3-4e3a-95c9-125debac8015` | 2026-12-22T15:41:01.863Z | `live` | 11 | COMPLETED |
+| 2 | 2026-12-22 19:12 Tehran | مانتو تابستانی نخی (`2f6e1cf2-ef6e-4230-a4d4-65916d67c453`) | 2 | `adb27943-2173-475e-8ec7-993dc0a24b3c` | 2026-12-22T15:42:15.159Z | `live` | 12 | COMPLETED |
+| 3 | 2026-12-22 19:14 Tehran | مانتو کمر بسته کتان (`244a3313-405d-4ec5-909e-fdc15eb01266`) | 2 | `a8ca2084-2fb6-43f6-87bc-1bb0028484b8` | 2026-12-22T15:44:06.219Z | `live` | 13 | COMPLETED |
+| 4 | 2026-12-22 19:16 Tehran | مانتو مجلسی مشکی (`df391018-ccc5-4380-aa8e-90fb88bc0cc7`) | 2 | `9d1096f0-b990-4368-a331-612076ae8111` | 2026-12-22T15:46:05.227Z | `live` | 14 | COMPLETED |
+| 5 | 2026-12-22 19:18 Tehran | مانتو بلند چهارخانه (`a1ad48b9-5467-4d55-a722-54bc84c483c4`) | 2 | `9fd082f5-0492-4c03-9fd8-dfad9e07f6d6` | 2026-12-22T15:48:05.972Z | `live` | 15 | COMPLETED |
+| 6 | 2026-12-22 19:20 Tehran | مانتو کوتاه سرمه‌ای (`20b8574a-acec-41f8-9948-e9a09f613fb7`) | 2 | `e3231f3c-c790-47a4-a898-30a9cbe608e3` | 2026-12-22T15:50:07.324Z | `live` | 16 | COMPLETED |
+| 7 | 2026-12-22 19:22 Tehran | مانتو تویید قهوه‌ای (`002e5049-1b36-4e35-b1fb-ecbce03fa380`) | 2 | `90ed107e-600e-4b0b-b63e-9750fec3e94e` | 2026-12-22T15:52:05.717Z | `live` | 17 | COMPLETED |
+
+All 7 jobs are `COMPLETED`, `delivery_mode='live'`, `attempts=0`, with
+Telegram message IDs 11–17. No eighth post was sent; no Instagram job exists;
+no PENDING/RUNNING job remains. Final copy and attributions for each post are
+recorded in `DECISIONS.md` D-202. Attribution was included for the six
+Wikimedia/CC BY-SA 3.0 pilot images; the existing image had no recorded
+attribution and was omitted. Post 1 copy uses visible colour «آبی» (primary
+image) instead of catalog colour «مشکی»; post 3 uses verified fabric «نخ (پنبه)».
+
+**Kill-switch:** temporary live server stopped; normal mock server restored on
+`127.0.0.1:13002`; `/healthz` 200; mock banner active; both live flags false;
+temp dispatch token file deleted; tokenless dispatch 503
+`SOCIAL_DISPATCH_NOT_CONFIGURED`; no scheduler running; DB only 55431. Preserved
+Dec 23 job remains `CANCELLED`, attempts 0, delivery_mode null; the three
+previous canary jobs remain live with message IDs 8, 9, 10.

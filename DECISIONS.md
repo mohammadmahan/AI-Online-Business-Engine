@@ -9605,3 +9605,254 @@ are unchanged.
   `SOCIAL_DISPATCH_NOT_CONFIGURED`; no scheduler process running. Checks:
   `git diff --check`, `npm run test:build`, focused product/media/social tests
   (46 tests, 0 failures), `npm run typecheck`, `npm run lint` all passed.
+
+
+## D-202 — Owner-authorized seven-product Telegram publishing batch (2026-12-22)
+
+**Status:** COMPLETED and verified on the local harness `127.0.0.1:55431`
+(`commerce_smoke`) with the commerce app on `127.0.0.1:13002`. Owner authorization
+covered **exactly seven real Telegram posts to the confirmed channel**, one per
+product, spaced exactly two minutes apart; Instagram remained disabled; the batch
+was to stop on the first failure. No deployment, push, production migration,
+scheduler daemon or additional post was authorized.
+
+### Authorization and preparation
+
+- The 6 DRAFT pilot products were published through the normal application
+  product-update flow before creating their social drafts; the existing product
+  `7f84624a-bf7c-445c-80cb-24af597ff420` («مانتو کتان») was already PUBLISHED.
+- All 7 products are now PUBLISHED and readable through the storefront; no pilot
+  price, stock, variant or image was changed.
+- For «مانتو کتان» the existing Telegram draft was advanced to **revision 9**
+  (canary revision 7 was not reused). Each pilot received a new Telegram draft at
+  revision 2.
+- Each draft was saved with the exact final copy below, its single primary image,
+  staged at the assigned slot, and approved at that exact revision before any
+  scheduling.
+- **T0:** `2026-12-22T15:38:00Z` (first scheduling call at
+  `15:38:00.662Z`). A validation retry delayed creation of jobs 2–7 to
+  `15:39:28Z`; the seven slots were not shifted and remained exactly two
+  minutes apart.
+- **Factual copy correction:** product 1's primary image visibly shows a blue
+  illustrated garment, while the catalog variant/description data says مشکی.
+  Because the image, variants, stock and price had to remain unchanged, the post
+  copy uses the visible colour **آبی**; the product title remained «مانتو کتان».
+  Product 3's verified fabric field is «نخ (پنبه)», so the post's fabric bullet
+  uses that verified value rather than claiming کتان.
+
+### Published jobs
+
+| # | Slot (Tehran, UTC+03:30) | Product | Revision | Job ID | Completed (UTC) | delivery_mode | Telegram message_id | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2026-12-22 19:10 Tehran | مانتو کتان (`7f84624a-bf7c-445c-80cb-24af597ff420`) | 9 | `955c8849-68f3-4e3a-95c9-125debac8015` | 2026-12-22T15:41:01.863Z | `live` | 11 | COMPLETED |
+| 2 | 2026-12-22 19:12 Tehran | مانتو تابستانی نخی (`2f6e1cf2-ef6e-4230-a4d4-65916d67c453`) | 2 | `adb27943-2173-475e-8ec7-993dc0a24b3c` | 2026-12-22T15:42:15.159Z | `live` | 12 | COMPLETED |
+| 3 | 2026-12-22 19:14 Tehran | مانتو کمر بسته کتان (`244a3313-405d-4ec5-909e-fdc15eb01266`) | 2 | `a8ca2084-2fb6-43f6-87bc-1bb0028484b8` | 2026-12-22T15:44:06.219Z | `live` | 13 | COMPLETED |
+| 4 | 2026-12-22 19:16 Tehran | مانتو مجلسی مشکی (`df391018-ccc5-4380-aa8e-90fb88bc0cc7`) | 2 | `9d1096f0-b990-4368-a331-612076ae8111` | 2026-12-22T15:46:05.227Z | `live` | 14 | COMPLETED |
+| 5 | 2026-12-22 19:18 Tehran | مانتو بلند چهارخانه (`a1ad48b9-5467-4d55-a722-54bc84c483c4`) | 2 | `9fd082f5-0492-4c03-9fd8-dfad9e07f6d6` | 2026-12-22T15:48:05.972Z | `live` | 15 | COMPLETED |
+| 6 | 2026-12-22 19:20 Tehran | مانتو کوتاه سرمه‌ای (`20b8574a-acec-41f8-9948-e9a09f613fb7`) | 2 | `e3231f3c-c790-47a4-a898-30a9cbe608e3` | 2026-12-22T15:50:07.324Z | `live` | 16 | COMPLETED |
+| 7 | 2026-12-22 19:22 Tehran | مانتو تویید قهوه‌ای (`002e5049-1b36-4e35-b1fb-ecbce03fa380`) | 2 | `90ed107e-600e-4b0b-b63e-9750fec3e94e` | 2026-12-22T15:52:05.717Z | `live` | 17 | COMPLETED |
+
+T0 `2026-12-22T15:38:00Z` = 19:08 Tehran; slots are 19:10 through 19:22
+Tehran. Every runner pass reported `claimed=1 completed=1`, exit 0; every job is
+`COMPLETED`, `delivery_mode='live'`, `attempts=0`, `last_error` null; every
+ledger transition is `TELEGRAM_PUBLISH` / `PUBLISHED`; the admin label is
+«منتشر شد». Message IDs are **11–17** — exactly seven new Telegram posts, no
+eighth post. Total social jobs are 14; no `PENDING`/`RUNNING` jobs remain;
+`social_post_outbox` count is 0; no new Instagram job or message exists.
+
+### Final copy used
+
+### Post 1 — مانتو کتان
+
+```text
+👗 مانتو کتان
+
+مانتو کتان آبی با یقهٔ گرد، دکمه‌های جلو و قد بلند.
+
+✨ مشخصات:
+• جنس: کتان
+• رنگ: آبی
+• سایزهای موجود: S
+• مدل: یقهٔ گرد، دکمه‌های جلو
+
+💰 قیمت: ۱٬۸۵۰٬۰۰۰ تومان
+
+🛍️ برای سفارش و اطلاعات بیشتر، به دایرکت پیام بدهید.
+```
+
+- Photo attribution: none recorded; photo-source line omitted.
+- Draft: `22651cc8-05a8-4e7c-9f41-e545bc108114` · revision 9 · bundle `social-bundle|67f82a85a66783ef68488e0b2aa0b0b9`
+- Correction: Primary image is blue; post copy colour corrected from catalog data (مشکی) to visible آبی; variants/stock/image unchanged.
+
+### Post 2 — مانتو تابستانی نخی
+
+```text
+👗 مانتو تابستانی نخی
+
+مانتو تابستانی کرم‌رنگ با یقه و برگردان، دو ردیف دکمه و بافت طرح‌دار.
+
+✨ مشخصات:
+• جنس: نخ (پنبه)
+• رنگ: کرم
+• سایزهای موجود: S، M، L
+• مدل: یقه و برگردان، دو ردیف دکمه
+
+💰 قیمت: ۱٬۶۸۰٬۰۰۰ تومان
+
+🛍️ برای سفارش و اطلاعات بیشتر، به دایرکت پیام بدهید.
+
+📷 منبع عکس: Cargelli / CC BY-SA 3.0 — Wikimedia Commons
+```
+
+- Photo attribution: Cargelli / CC BY-SA 3.0 — Wikimedia Commons
+- Draft: `9b17fe49-5bb9-4a6f-8bde-0a947433fe91` · revision 2 · bundle `social-bundle|93f9af9783ed90fdc56e321ec4221395`
+- Correction: none.
+
+### Post 3 — مانتو کمر بسته کتان
+
+```text
+👗 مانتو کمر بسته کتان
+
+مانتو کرم‌رنگ با بافت طرح‌دار، یقه، دو جیب سینه، دکمه‌های جلو و کمربند پارچه‌ای.
+
+✨ مشخصات:
+• جنس: نخ (پنبه)
+• رنگ: کرم
+• سایزهای موجود: S، M، L
+• مدل: کمربند پارچه‌ای، دو جیب سینه
+
+💰 قیمت: ۱٬۸۹۰٬۰۰۰ تومان
+
+🛍️ برای سفارش و اطلاعات بیشتر، به دایرکت پیام بدهید.
+
+📷 منبع عکس: Brandt & Salling / CC BY-SA 3.0 — Wikimedia Commons
+```
+
+- Photo attribution: Brandt & Salling / CC BY-SA 3.0 — Wikimedia Commons
+- Draft: `6e503271-24fc-4039-900f-0c9f1aa38be2` · revision 2 · bundle `social-bundle|cf775e1f311b3aa8c0258c53dbc55b41`
+- Correction: none.
+
+### Post 4 — مانتو مجلسی مشکی
+
+```text
+👗 مانتو مجلسی مشکی
+
+مانتو مجلسی مشکی با پارچهٔ مویر براق، یقه و برگردان و آستین بلند.
+
+✨ مشخصات:
+• جنس: کرپ مویر
+• رنگ: مشکی
+• سایزهای موجود: S، M، L
+• مدل: یقه و برگردان، آستین بلند
+
+💰 قیمت: ۲٬۴۵۰٬۰۰۰ تومان
+
+🛍️ برای سفارش و اطلاعات بیشتر، به دایرکت پیام بدهید.
+
+📷 منبع عکس: Museum Rotterdam / CC BY-SA 3.0 — Wikimedia Commons
+```
+
+- Photo attribution: Museum Rotterdam / CC BY-SA 3.0 — Wikimedia Commons
+- Draft: `c4809a34-ccec-4ce5-9043-b7e71b205e00` · revision 2 · bundle `social-bundle|292f53f728d70363ae80dc80a7903862`
+- Correction: none.
+
+### Post 5 — مانتو بلند چهارخانه
+
+```text
+👗 مانتو بلند چهارخانه
+
+مانتو بلند کرم‌رنگ با طرح چهارخانهٔ آبی، یقه، جیب‌های لبه‌دار و کمربند هم‌رنگ.
+
+✨ مشخصات:
+• جنس: پشم
+• رنگ: کرم و آبی
+• سایزهای موجود: S، M، L
+• مدل: چهارخانه، کمربند هم‌رنگ
+
+💰 قیمت: ۲٬۲۹۰٬۰۰۰ تومان
+
+🛍️ برای سفارش و اطلاعات بیشتر، به دایرکت پیام بدهید.
+
+📷 منبع عکس: Anthony Charles Koupy / CC BY-SA 3.0 — Wikimedia Commons
+```
+
+- Photo attribution: Anthony Charles Koupy / CC BY-SA 3.0 — Wikimedia Commons
+- Draft: `af55f7a8-1ecd-404f-927f-ba0c3f5e9e48` · revision 2 · bundle `social-bundle|b70e62bec7f5ddca5bcd9e2347bf60e5`
+- Correction: none.
+
+### Post 6 — مانتو کوتاه سرمه‌ای
+
+```text
+👗 مانتو کوتاه سرمه‌ای
+
+مانتو کوتاه سرمه‌ای با یقهٔ سفید، مچ‌های سفید و دکمه‌های جلو.
+
+✨ مشخصات:
+• جنس: پشم
+• رنگ: سرمه‌ای
+• سایزهای موجود: S، M، L
+• مدل: یقه و مچ سفید، دکمه‌های جلو
+
+💰 قیمت: ۱٬۹۵۰٬۰۰۰ تومان
+
+🛍️ برای سفارش و اطلاعات بیشتر، به دایرکت پیام بدهید.
+
+📷 منبع عکس: Museum Rotterdam / CC BY-SA 3.0 — Wikimedia Commons
+```
+
+- Photo attribution: Museum Rotterdam / CC BY-SA 3.0 — Wikimedia Commons
+- Draft: `a8c582d2-3c52-48b9-b668-75db928ec6bc` · revision 2 · bundle `social-bundle|7c8d495089180e7fb2a61a5e6758e89e`
+- Correction: none.
+
+### Post 7 — مانتو تویید قهوه‌ای
+
+```text
+👗 مانتو تویید قهوه‌ای
+
+مانتو تویید قهوه‌ای با بافت ریز، یقه و برگردان و دکمه‌های جلو.
+
+✨ مشخصات:
+• جنس: پشم (تویید)
+• رنگ: قهوه‌ای
+• سایزهای موجود: S، M، L
+• مدل: تویید، یقه و برگردان
+
+💰 قیمت: ۲٬۱۵۰٬۰۰۰ تومان
+
+🛍️ برای سفارش و اطلاعات بیشتر، به دایرکت پیام بدهید.
+
+📷 منبع عکس: Da Maestro / CC BY-SA 3.0 — Wikimedia Commons
+```
+
+- Photo attribution: Da Maestro / CC BY-SA 3.0 — Wikimedia Commons
+- Draft: `da9bd47e-b376-4028-af11-985756f4f050` · revision 2 · bundle `social-bundle|a261efb963fb79a96cd45f8b9732bf9c`
+- Correction: none.
+
+### Photo attributions
+
+- Post 1 (مانتو کتان): no recorded attribution; omitted from the post.
+- Post 2 (مانتو تابستانی نخی): Cargelli / CC BY-SA 3.0 — Wikimedia Commons
+- Post 3 (مانتو کمر بسته کتان): Brandt & Salling / CC BY-SA 3.0 — Wikimedia Commons
+- Post 4 (مانتو مجلسی مشکی): Museum Rotterdam / CC BY-SA 3.0 — Wikimedia Commons
+- Post 5 (مانتو بلند چهارخانه): Anthony Charles Koupy / CC BY-SA 3.0 — Wikimedia Commons
+- Post 6 (مانتو کوتاه سرمه‌ای): Museum Rotterdam / CC BY-SA 3.0 — Wikimedia Commons
+- Post 7 (مانتو تویید قهوه‌ای): Da Maestro / CC BY-SA 3.0 — Wikimedia Commons
+
+All six pilot images are Wikimedia Commons photographs under CC BY-SA 3.0; the
+existing product image has no recorded source attribution, so no attribution was
+invented. Attribution was included at the end of each pilot post.
+
+### Kill-switch and preservation verification
+
+- Temporary live server stopped; normal server restarted from `.env` on
+  `127.0.0.1:13002`. `/healthz` = 200; `/admin/social` shows the mock banner
+  (`data-delivery-banner="mock"`, «ارسال آزمایشی»).
+- `TELEGRAM_LIVE_ENABLED=false`, `INSTAGRAM_LIVE_ENABLED=false`,
+  `PAYMENT_MODE=mock`, `SMS_LIVE_ENABLED=false`, `AI_LIVE_ENABLED=false`;
+  `SOCIAL_JOBS_DISPATCH_TOKEN` unset and its temp file deleted; tokenless
+  dispatch returns 503 `SOCIAL_DISPATCH_NOT_CONFIGURED` and claims nothing.
+- No scheduler process remains. Harness-only DB target (`127.0.0.1:55431`);
+  `55433` never used.
+- Preserved job `f80e8dd5-3845-4b8b-8089-8755c98e5bd4` remains `CANCELLED`,
+  `attempts=0`, `delivery_mode=null`, untouched. The previous canary jobs
+  remain `COMPLETED`/`live` with Telegram message IDs 8, 9, 10.

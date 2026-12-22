@@ -7554,3 +7554,37 @@ stock and variant details: `DECISIONS.md` D-201 `PRODUCT_CATALOG_PILOT`.
       ledger mentions, no new Telegram message_id, no outbox row.
 - [x] Three canary jobs and all other historical jobs unchanged. Full evidence:
       `DECISIONS.md` D-201 `OLD_JOB_CLEANUP`.
+
+
+### D-202 — Seven-product Telegram publishing batch — completed, 2026-12-22
+
+Decision record: `DECISIONS.md` D-202. Runbook evidence:
+`docs/runbooks/social-telegram-manual-publishing.md` §I.
+
+- [x] **Owner-authorized batch: exactly 7 Telegram posts, one per product, at
+      2-minute slots.** T0 `2026-12-22T15:38:00Z` (19:08 Tehran); slots
+      19:10–19:22 Tehran. Existing product «مانتو کتان» remains PUBLISHED; all
+      6 pilot products were published through the normal product-update flow
+      before drafting. No price/stock/variant/image edits.
+- [x] **Drafts and approvals.** «مانتو کتان» Telegram draft advanced to
+      revision 9 (canary revision 7 not reused); each pilot got a new Telegram
+      draft at revision 2; all 7 were staged and approved at the exact revision
+      before scheduling.
+- [x] **Seven live posts completed.** Jobs
+      `955c8849-…`, `adb27943-…`, `a8ca2084-…`, `9d1096f0-…`, `9fd082f5-…`,
+      `e3231f3c-…`, `90ed107e-…` are `COMPLETED`, `delivery_mode='live'`,
+      `attempts=0`, with Telegram message IDs **11–17** (exactly seven; no
+      eighth). All runner passes reported `claimed=1 completed=1`.
+- [x] **Corrections recorded.** Post 1 copy uses visible blue colour «آبی» from
+      its primary image instead of catalog colour «مشکی»; post 3 fabric bullet
+      uses verified «نخ (پنبه)». Photo attributions were included for the six
+      Wikimedia Commons pilot images; the existing image has no recorded
+      attribution and was omitted.
+- [x] **Kill-switch verified.** Normal mock server restored on
+      `127.0.0.1:13002`; `/healthz` 200; mock banner active; both live flags
+      false; token file deleted; tokenless dispatch 503; no scheduler; no
+      active jobs; preserved Dec 23 job remains `CANCELLED`, `attempts=0`,
+      `delivery_mode=null`; canary jobs remain live with message IDs 8–10;
+      no Instagram job/message created.
+- [ ] **Next owner gate:** no further post is authorized. Any next publication
+      requires a separate owner-approved copy, media and slot.
