@@ -2062,3 +2062,19 @@ The preserved job `f80e8dd5-3845-4b8b-8089-8755c98e5bd4` remains intentionally
 `PENDING` (2026-12-23 09:00 UTC = 12:30 Tehran) pending an explicit operator
 decision; it is not evidence of successful live publishing, and dispatch after
 09:15 UTC would exceed the 15-minute `SLOT_GRACE`.
+
+
+
+**D-200 — Telegram live canary proven; manual publishing is the operating mode
+(2026-12-22).** Under an owner authorization of exactly three posts, real
+Telegram publishing completed through the full application path at 17:12, 17:17
+and 17:22 Tehran on 2026-12-22 (jobs `8490c8c0…`, `38586e39…`, `06687386…`,
+`delivery_mode='live'`, Telegram message_ids 8, 9, 10). Instagram stayed
+disabled. The kill-switch restored the normal server with both live flags false,
+removed the throwaway token, and confirmed tokenless dispatch returns 503
+`SOCIAL_DISPATCH_NOT_CONFIGURED`. The pre-canary job
+`f80e8dd5-3845-4b8b-8089-8755c98e5bd4` stays intentionally `PENDING` at
+2026-12-23 12:30 Tehran and must not be dispatched. Manual, one-shot,
+owner-approved publishing remains the only supported mode; the runbook is
+`docs/runbooks/social-telegram-manual-publishing.md`. A persistent scheduler is
+designed on paper only and is NOT implemented or enabled.

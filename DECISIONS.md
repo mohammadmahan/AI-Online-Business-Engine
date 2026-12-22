@@ -9429,3 +9429,68 @@ does not publish. The rehearsal draft
 `908653d8-1cfc-42ea-bf2e-3482be655048` remain preserved as evidence, and the
 rehearsal job still records `delivery_mode = 'mock'`. The admin UI cancel
 action for the preserved job was verified as wired; it was not clicked.
+
+
+
+## D-200 — Owner-authorized Telegram live canary (three posts) and manual publishing posture (2026-12-22)
+
+**Status:** COMPLETED and verified on the local harness `127.0.0.1:55431`
+(`commerce_smoke`) and commerce app `127.0.0.1:13002`. Documentation-only
+record of an owner-authorized operational canary. No deployment, production
+migration or push is authorized by this record; both live social flags are
+false again after the kill-switch.
+
+**Owner authorization scope.** Exactly three real Telegram posts through the
+normal application path (admin workspace → staging → revision approval →
+scheduling → one-shot runner → token-gated dispatch endpoint → worker → live
+Telegram adapter). The configured Telegram channel destination was confirmed
+by the owner; no bot token, chat secret or dispatch token is recorded here.
+Instagram stayed disabled for the whole canary.
+
+**Timing.** T0 = `2026-12-22T13:37:00Z` (17:07 Tehran). Slots: 13:42:00Z
+(17:12 Tehran), 13:47:00Z (17:17 Tehran), 13:52:00Z (17:22 Tehran).
+
+**Canary posts (all product `7f84624a-bf7c-445c-80cb-24af597ff420`, draft
+`22651cc8-05a8-4e7c-9f41-e545bc108114`, channel TELEGRAM, destination
+`@shoplifske`):**
+
+| # | Revision | Bundle | Job ID | Scheduled (UTC) | Completed (UTC) | delivery_mode | Telegram message_id |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 5 | `social-bundle\|385b7bc16fc260caf9a9f5818ea54320` | `8490c8c0-ff11-4241-96fd-5a60000ddfe1` | 2026-12-22T13:42:00Z | 2026-12-22T13:42:25Z | `live` | 8 |
+| 2 | 6 | `social-bundle\|e60050d5c0748a98d4ecffd62dc6cc3b` | `38586e39-0d86-4d94-985c-1421797d9215` | 2026-12-22T13:47:00Z | 2026-12-22T13:47:02Z | `live` | 9 |
+| 3 | 7 | `social-bundle\|a3154d577b27780f148bb137e43db457` | `06687386-283c-4ffb-b066-b4e654b93185` | 2026-12-22T13:52:00Z | 2026-12-22T13:52:02Z | `live` | 10 |
+
+Each job finished `COMPLETED` with `delivery_mode='live'`, `attempts=0`,
+`last_error` null; each runner pass reported `claimed=1 completed=1`, exit 0.
+The canonical ledger (`local/volumes/social-publish/events.json`) records the
+three `TELEGRAM_PUBLISH` `PUBLISHED` transitions with message_ids 8, 9, 10
+(publish keys `7e92c865…`, `255f672d…`, `c160ece6…`). The admin UI label for
+all three is «منتشر شد». No fourth post was sent.
+
+**Kill-switch completed.** The temporary live server was stopped, the
+throwaway dispatch token file was deleted, and the normal server was restarted
+from `.env`. Verified afterwards: `TELEGRAM_LIVE_ENABLED=false`,
+`INSTAGRAM_LIVE_ENABLED=false`, no `SOCIAL_JOBS_DISPATCH_TOKEN` in `.env`,
+mock banner on `/admin/social`, tokenless dispatch returns 503
+`SOCIAL_DISPATCH_NOT_CONFIGURED`, no scheduler process running, `/healthz`
+200.
+
+**Preserved Dec 23 job — owner-approved decision.** The pre-canary job
+`f80e8dd5-3845-4b8b-8089-8755c98e5bd4` (TELEGRAM, bundle
+`social-bundle|543d543ff79fdac0a9b79cef6e0269e4`, scheduled
+`2026-12-23T09:00:00Z` = 12:30 Tehran) is **not** an approved real product
+publication. It must not be dispatched as part of the manual pilot. It was
+intentionally left `PENDING` and untouched: `attempts=0`, `delivery_mode`
+null, schedule and bundle unchanged, `updated_at` unchanged
+(`2026-12-21T10:15:13.893Z`). After 12:45 Tehran (`2026-12-23T09:15:00Z`)
+`SLOT_GRACE=15 minutes` causes a `SLOT_PASSED` refusal if dispatch is
+attempted. Recommended handling: let it expire without dispatch and do not use
+it for a product launch. Any later cancellation or cleanup requires a separate
+explicit owner action and must be verified in the UI and database.
+
+**Conclusion.** Real Telegram publishing through the complete application path
+is proven. Manual one-shot publishing is the supported operating mode; the
+operating procedure, checklist, failure handling, evidence template and the
+future persistent-scheduler design note are in
+`docs/runbooks/social-telegram-manual-publishing.md`. A persistent scheduler is
+NOT implemented or enabled.

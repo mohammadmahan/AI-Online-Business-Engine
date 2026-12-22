@@ -7477,3 +7477,37 @@ only; no deployment, live provider call, production migration, commit or push.
       be treated as successfully scheduled live publishing. Dispatch after
       `2026-12-23T09:15:00Z` exceeds `SLOT_GRACE=15 minutes` and would be
       refused as `SLOT_PASSED`; no dispatch was performed here.
+
+
+
+### D-200 — Owner-authorized Telegram live canary (three posts) — completed, 2026-12-22
+
+Decision record: `DECISIONS.md` D-200. Runbook:
+`docs/runbooks/social-telegram-manual-publishing.md`.
+
+- [x] **Three real Telegram posts sent through the normal path.** Owner
+      authorization covered exactly three posts at T0 `2026-12-22T13:37:00Z`
+      (17:07 Tehran), slots 17:12 / 17:17 / 17:22 Tehran. Jobs
+      `8490c8c0-ff11-4241-96fd-5a60000ddfe1` (rev 5, message_id 8),
+      `38586e39-0d86-4d94-985c-1421797d9215` (rev 6, message_id 9) and
+      `06687386-283c-4ffb-b066-b4e654b93185` (rev 7, message_id 10) finished
+      `COMPLETED` with `delivery_mode='live'`; ledger records `PUBLISHED`.
+      Instagram stayed disabled.
+- [x] **Kill-switch completed.** Temporary token deleted, normal server
+      restarted from `.env`, both live flags false, mock banner restored,
+      tokenless dispatch returns 503 `SOCIAL_DISPATCH_NOT_CONFIGURED`, no
+      scheduler running.
+- [x] **Preserved Dec 23 job decision recorded.** `f80e8dd5-3845-4b8b-8089-8755c98e5bd4`
+      remains intentionally `PENDING`, `attempts=0`, `delivery_mode` null,
+      schedule/bundle/`updated_at` unchanged. It is not an approved product
+      publication and must not be dispatched; let it expire (after 12:45
+      Tehran dispatch would be refused as `SLOT_PASSED`). Any cleanup is a
+      separate explicit owner action.
+- [x] **Manual publishing runbook and checklist written**
+      (`docs/runbooks/social-telegram-manual-publishing.md`): scope,
+      pre-publish checklist, exact procedure, failure handling, evidence
+      template, and the future persistent-scheduler design note.
+- [ ] **Next owner gate:** approve or reject the first real-product manual
+      pilot (product, exact copy, media, exact scheduled time) before any new
+      post. No post was sent in this documentation task. Persistent scheduler
+      is NOT implemented or enabled.
