@@ -11,6 +11,7 @@ import {
   Package,
   Percent,
   PlusSquare,
+  Share2,
   Tags,
   X,
 } from 'lucide-react';
@@ -52,6 +53,7 @@ const ICONS = {
   orders: ClipboardList,
   jobs: ListChecks,
   promotions: Percent,
+  social: Share2,
   assistant: Bot,
 } as const;
 

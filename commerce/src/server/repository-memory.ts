@@ -30,6 +30,7 @@ import type {
   SocialPublishJobRecord,
   SocialPublishJobStatus,
 } from '@/lib/social-schedule';
+import type { SocialDraftRecord } from '@/lib/social-draft';
 import {
   estimateParcel,
   quoteShipping,
@@ -450,6 +451,32 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
    */
   const socialPublishJobsTable: SocialPublishJobRecord[] = [];
 
+  /**
+   * D-197 Phase 2 — the merchant's editable drafts.
+   *
+   * The double models the THREE storage rules the real table adds: one draft per
+   * `(productId, channel)`, staging and approval moving as all-or-nothing pairs,
+   * and both conditional on the revision they were granted for. A caller that
+   * gets those rules wrong fails here exactly as it would in PostgreSQL.
+   */
+  const socialDraftsTable: SocialDraftRecord[] = [];
+
+  /**
+   * A draft read is a copy: the caller may hold it after the next write, and a
+   * shared array (or Date) would make a stale read change under it.
+   */
+  function cloneSocialDraft(row: SocialDraftRecord): SocialDraftRecord {
+    return {
+      ...row,
+      hashtags: [...row.hashtags],
+      seoKeywords: [...row.seoKeywords],
+      imageIds: [...row.imageIds],
+      stagedSlot: row.stagedSlot === null ? null : new Date(row.stagedSlot.getTime()),
+      approvedAt: row.approvedAt === null ? null : new Date(row.approvedAt.getTime()),
+      createdAt: new Date(row.createdAt.getTime()),
+      updatedAt: new Date(row.updatedAt.getTime()),
+    };
+  }
 
   /**
    * D-198 Milestone 2 — durable failure alerts.
@@ -874,6 +901,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         id: input.id,
         parentJobId: input.parentJobId ?? null,
         productId: input.productId,
+        bundleId: input.bundleId ?? null,
         channel: input.channel,
         scheduledAt: new Date(input.scheduledAt.getTime()),
         status,
@@ -884,6 +912,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         lastError: null,
         lastErrorStack: null,
         attempts: 0,
+        deliveryMode: null,
         createdAt: at,
         updatedAt: at,
       };
@@ -908,6 +937,18 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
     async listSocialPublishJobs(productId, limit) {
       return socialPublishJobsTable
         .filter((row) => row.productId === productId)
+        .sort(
+          (left, right) =>
+            right.createdAt.getTime() - left.createdAt.getTime() ||
+            right.scheduledAt.getTime() - left.scheduledAt.getTime(),
+        )
+        .slice(0, Math.max(0, limit));
+    },
+
+    async listSocialPublishJobsForProducts(productIds, limit) {
+      const ids = new Set(productIds);
+      return socialPublishJobsTable
+        .filter((row) => ids.has(row.productId))
         .sort(
           (left, right) =>
             right.createdAt.getTime() - left.createdAt.getTime() ||
@@ -942,6 +983,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
           repeatCount: row.repeatCount,
           intervalHours: row.intervalHours,
           attempts: row.attempts,
+          deliveryMode: row.deliveryMode ?? null,
           lastError: row.lastError,
           lastErrorStack: row.lastErrorStack,
           createdAt: row.createdAt,
@@ -1013,6 +1055,9 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       row.status = finish.status;
       row.lastError = finish.error ?? null;
       row.lastErrorStack = finish.stack ?? null;
+      if (finish.status === 'COMPLETED' && finish.deliveryMode != null) {
+        row.deliveryMode = finish.deliveryMode;
+      }
       row.updatedAt = new Date();
       if (finish.status === 'COMPLETED' && finish.next != null) {
         const next = finish.next;
@@ -1025,6 +1070,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
           id: next.id,
           parentJobId: next.parentJobId ?? null,
           productId: next.productId,
+          bundleId: next.bundleId ?? null,
           channel: next.channel,
           scheduledAt: new Date(next.scheduledAt.getTime()),
           status,
@@ -1035,6 +1081,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
           lastError: null,
           lastErrorStack: null,
           attempts: 0,
+          deliveryMode: null,
           createdAt: at,
           updatedAt: at,
         });
@@ -1077,6 +1124,128 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       }
       row.status = 'CANCELLED';
       row.updatedAt = new Date();
+      return true;
+    },
+
+    async createSocialDraft(input) {
+      if (
+        socialDraftsTable.some(
+          (row) => row.productId === input.productId && row.channel === input.channel,
+        )
+      ) {
+        throw new Error('social draft already exists for this product and channel');
+      }
+      const at = new Date();
+      const row: SocialDraftRecord = {
+        id: input.id,
+        productId: input.productId,
+        channel: input.channel,
+        caption: input.caption,
+        telegramText: input.telegramText,
+        hashtags: [...input.hashtags],
+        metaDescription: input.metaDescription,
+        seoKeywords: [...input.seoKeywords],
+        imageIds: [...input.imageIds],
+        aspectRatio: input.aspectRatio,
+        revision: 1,
+        stagedBundleId: null,
+        stagedSlot: null,
+        stagedRevision: null,
+        approvedRevision: null,
+        approvedAt: null,
+        approvedBy: null,
+        createdBy: input.createdBy,
+        createdAt: at,
+        updatedAt: at,
+      };
+      socialDraftsTable.push(row);
+      return cloneSocialDraft(row);
+    },
+
+    async listSocialDrafts() {
+      return socialDraftsTable
+        .slice()
+        .sort((left, right) => right.updatedAt.getTime() - left.updatedAt.getTime())
+        .map((draft) => {
+          const product = productsTable.find((row) => row.id === draft.productId);
+          return {
+            draft: cloneSocialDraft(draft),
+            productTitle: product?.title ?? '',
+            productSlug: product?.slug ?? '',
+            productStatus: product?.status ?? ('DRAFT' as ProductStatus),
+          };
+        });
+    },
+
+    async getSocialDraft(id) {
+      const row = socialDraftsTable.find((entry) => entry.id === id);
+      return row === undefined ? null : cloneSocialDraft(row);
+    },
+
+    async getSocialDraftByProductChannel(productId, channel) {
+      const row = socialDraftsTable.find(
+        (entry) => entry.productId === productId && entry.channel === channel,
+      );
+      return row === undefined ? null : cloneSocialDraft(row);
+    },
+
+    async updateSocialDraftContent(id, expectedRevision, content) {
+      const row = socialDraftsTable.find((entry) => entry.id === id);
+      if (row === undefined || row.revision !== expectedRevision) {
+        return null;
+      }
+      row.caption = content.caption;
+      row.telegramText = content.telegramText;
+      row.hashtags = [...content.hashtags];
+      row.metaDescription = content.metaDescription;
+      row.seoKeywords = [...content.seoKeywords];
+      row.imageIds = [...content.imageIds];
+      row.aspectRatio = content.aspectRatio;
+      row.revision += 1;
+      row.stagedBundleId = null;
+      row.stagedSlot = null;
+      row.stagedRevision = null;
+      row.approvedRevision = null;
+      row.approvedAt = null;
+      row.approvedBy = null;
+      row.updatedAt = new Date();
+      return cloneSocialDraft(row);
+    },
+
+    async recordSocialDraftStaged(id, input) {
+      const row = socialDraftsTable.find((entry) => entry.id === id);
+      if (row === undefined || row.revision !== input.revision) {
+        return null;
+      }
+      row.stagedBundleId = input.bundleId;
+      row.stagedSlot = new Date(input.slot.getTime());
+      row.stagedRevision = input.revision;
+      row.updatedAt = new Date();
+      return cloneSocialDraft(row);
+    },
+
+    async recordSocialDraftApproved(id, input) {
+      const row = socialDraftsTable.find((entry) => entry.id === id);
+      if (
+        row === undefined ||
+        row.revision !== input.revision ||
+        row.stagedRevision !== input.revision
+      ) {
+        return null;
+      }
+      row.approvedRevision = input.revision;
+      row.approvedAt = new Date(input.at.getTime());
+      row.approvedBy = input.by;
+      row.updatedAt = new Date();
+      return cloneSocialDraft(row);
+    },
+
+    async deleteSocialDraft(id) {
+      const index = socialDraftsTable.findIndex((entry) => entry.id === id);
+      if (index < 0) {
+        return false;
+      }
+      socialDraftsTable.splice(index, 1);
       return true;
     },
 

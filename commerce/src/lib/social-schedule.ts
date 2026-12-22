@@ -45,6 +45,34 @@ export const SOCIAL_PUBLISH_JOB_STATUS_LABELS: Record<SocialPublishJobStatus, st
 };
 
 /**
+ * D-197 Phase 3 — how ONE completed job was delivered.
+ *
+ * Stored on the row at completion time, never inferred later from the current
+ * environment: a flag flip must not rewrite what happened in the past. `null` on
+ * a row means "not known" — a completion recorded before the column existed, or a
+ * row that has not finished — and the panel says «نامشخص» rather than guessing.
+ */
+export const SOCIAL_JOB_DELIVERY_MODES = ['mock', 'live'] as const;
+export type SocialJobDeliveryMode = (typeof SOCIAL_JOB_DELIVERY_MODES)[number];
+
+/** `null` = unknown. Only a dispatch may report one of the two real modes. */
+export function isSocialJobDeliveryMode(value: unknown): value is SocialJobDeliveryMode {
+  return typeof value === 'string' && (SOCIAL_JOB_DELIVERY_MODES as readonly string[]).includes(value);
+}
+
+/**
+ * The label for a delivery, in the merchant's words.
+ *
+ * The important one is `mock`: a local adapter receipt is NOT a publication, so
+ * it may never read «منتشر شد».
+ */
+export const SOCIAL_JOB_DELIVERY_LABELS: Record<SocialJobDeliveryMode | 'unknown', string> = {
+  mock: 'ثبت آزمایشی',
+  live: 'منتشر شد',
+  unknown: 'نامشخص',
+};
+
+/**
  * D-198 B2 — the attempt budget of one job.
  *
  * A dispatch that reports failure is retried at most this many times in total
@@ -82,6 +110,11 @@ export interface SocialPublishJobRecord {
   /** The iteration that spawned this row; `null` for iteration 1. */
   parentJobId: string | null;
   productId: string;
+  /**
+   * D-197 Phase 1 — the exact approved canonical bundle, or `null` for a
+   * legacy row. The dispatcher fails closed on `null`; it never guesses.
+   */
+  bundleId: string | null;
   channel: SocialChannel;
   scheduledAt: Date;
   status: SocialPublishJobStatus;
@@ -94,6 +127,13 @@ export interface SocialPublishJobRecord {
   lastErrorStack: string | null;
   /** D-198 B2 — failed attempts so far; 0 on a fresh row. */
   attempts: number;
+  /**
+   * D-197 Phase 3 — how a COMPLETED row was delivered; `null` when unknown.
+   * Written by the worker from what the dispatcher reported, never derived from
+   * the environment. Optional so test fixtures written before the column remain
+   * valid; the repositories always set it explicitly.
+   */
+  deliveryMode?: SocialJobDeliveryMode | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -103,6 +143,8 @@ export interface NewSocialPublishJob {
   id: string;
   parentJobId?: string | null;
   productId: string;
+  /** Required by the approved scheduling path; optional for legacy callers. */
+  bundleId?: string | null;
   channel: SocialChannel;
   scheduledAt: Date;
   repeatCount: number;
@@ -116,6 +158,7 @@ export interface SocialPublishJobView {
   id: string;
   parentJobId: string | null;
   productId: string;
+  bundleId: string | null;
   channel: SocialChannel;
   scheduledAt: string;
   status: SocialPublishJobStatus;
@@ -125,6 +168,7 @@ export interface SocialPublishJobView {
   lastError: string | null;
   lastErrorStack: string | null;
   attempts: number;
+  deliveryMode: SocialJobDeliveryMode | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -134,6 +178,29 @@ export interface NormalisedSocialSchedule {
   scheduledAt: Date;
   repeatCount: number;
   intervalHours: number | null;
+}
+
+/**
+ * The status as the merchant reads it, with the delivery folded in.
+ *
+ * `COMPLETED` is the only status that needs the distinction: a mock receipt is
+ * «ثبت آزمایشی», a real send is «منتشر شد», and a completion whose mode was not
+ * recorded is «ثبت‌شده (نامشخص)». Everything else keeps its own label.
+ */
+export function socialJobStatusLabel(
+  status: SocialPublishJobStatus,
+  delivery: SocialJobDeliveryMode | null = null,
+): string {
+  if (status !== 'COMPLETED') {
+    return SOCIAL_PUBLISH_JOB_STATUS_LABELS[status];
+  }
+  if (delivery === 'live') {
+    return SOCIAL_JOB_DELIVERY_LABELS.live;
+  }
+  if (delivery === 'mock') {
+    return SOCIAL_JOB_DELIVERY_LABELS.mock;
+  }
+  return 'ثبت‌شده (نامشخص)';
 }
 
 export function isSocialChannel(value: unknown): value is SocialChannel {
@@ -276,6 +343,12 @@ export interface SocialJobFinish {
   error?: string | null;
   /** D-198 B2 — the stack that came with `error`, when there was one. */
   stack?: string | null;
+  /**
+   * D-197 Phase 3 — the delivery mode this completion stands for. Reported by
+   * the dispatcher (it is the only code that knows which adapter ran); omitted
+   * on any non-success finish, so a failed row never claims a delivery.
+   */
+  deliveryMode?: SocialJobDeliveryMode | null;
   /** Inserted in the SAME transaction as the completion (D-197 §2.2). */
   next?: NewSocialPublishJob | null;
 }
@@ -313,7 +386,13 @@ export function isFinalJobStatus(status: SocialPublishJobStatus): boolean {
 export function buildNextIterationJob(
   job: Pick<
     SocialPublishJobRecord,
-    'id' | 'productId' | 'channel' | 'repeatCount' | 'currentIteration' | 'intervalHours'
+    | 'id'
+    | 'productId'
+    | 'bundleId'
+    | 'channel'
+    | 'repeatCount'
+    | 'currentIteration'
+    | 'intervalHours'
   >,
   nextJobId: string,
   now: Date,
@@ -327,6 +406,7 @@ export function buildNextIterationJob(
     id: nextJobId,
     parentJobId: job.id,
     productId: job.productId,
+    bundleId: job.bundleId,
     channel: job.channel,
     scheduledAt,
     repeatCount: job.repeatCount,
@@ -395,6 +475,7 @@ export function toSocialPublishJobView(job: SocialPublishJobRecord): SocialPubli
     id: job.id,
     parentJobId: job.parentJobId,
     productId: job.productId,
+    bundleId: job.bundleId,
     channel: job.channel,
     scheduledAt: isoInstant(job.scheduledAt),
     status: job.status,
@@ -404,6 +485,7 @@ export function toSocialPublishJobView(job: SocialPublishJobRecord): SocialPubli
     lastError: job.lastError,
     lastErrorStack: job.lastErrorStack,
     attempts: job.attempts,
+    deliveryMode: job.deliveryMode ?? null,
     createdAt: isoInstant(job.createdAt),
     updatedAt: isoInstant(job.updatedAt),
   };

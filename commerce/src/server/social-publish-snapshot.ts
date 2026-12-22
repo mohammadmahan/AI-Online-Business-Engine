@@ -1,10 +1,11 @@
 /**
  * B7 local mock publishing (D-195) — the stage request built from the preview.
  *
- * The text is taken from the SAME formatter the D-194 panel displays
- * (`socialPostTexts`), so what the merchant saw is what is staged. Nothing here
- * joins fields or edits a string; this module only assembles the request the
- * canonical tool validates.
+ * The workspace's editable draft supplies its own two texts through
+ * `buildStageRequestFromTexts`; the shared bundle still pins media identity,
+ * the slot and the channel payload. Nothing here joins fields or edits a
+ * merchant-written string; this module only assembles the request the canonical
+ * tool validates.
  *
  * Media identity is the content hash already present in the stored object path
  * (`products/sha256/<xx>/<sha256>.<ext>`, see `media/local.ts`). The byte
@@ -15,8 +16,6 @@
 import { statSync } from 'node:fs';
 import path from 'node:path';
 
-import { socialPostTexts } from '@/components/admin/copy-preview-model';
-import type { CopyPreviewSuccess } from '@/components/admin/copy-preview-model';
 import type { SocialAspectRatio } from './social-publish';
 
 const STORAGE_PATH_RE = /^products\/sha256\/([0-9a-f]{2})\/([0-9a-f]{64})\.(jpg|png|webp)$/;
@@ -178,16 +177,6 @@ export function mediaByteLength(storagePath: string, directory: string): number 
   }
 }
 
-function stringList(value: unknown, max: number): string[] {
-  return Array.isArray(value)
-    ? value
-        .filter((item): item is string => typeof item === 'string')
-        .map((item) => item.trim())
-        .filter((item) => item !== '')
-        .slice(0, max)
-    : [];
-}
-
 /** Product fields the snapshot commits to (the freshness check compares these). */
 export function currentInputs(
   product: PublishProductInput,
@@ -207,14 +196,38 @@ export function currentInputs(
   };
 }
 
-export function buildStageRequest(input: {
+/** The `source` block the bundle schema requires (>= 3 characters each). */
+export interface StageRequestSource {
+  copy_schema: string;
+  copy_task: string;
+  copy_provider: string;
+  copy_model: string;
+}
+
+/**
+ * D-197 Phase 2 — the stage request from texts the merchant wrote.
+ *
+ * The workspace's drafts are EDITABLE, so this entry point takes the exact
+ * strings the merchant last saved and nothing here rewrites them: no title,
+ * price or highlight is prepended, because the merchant already put them in
+ * the text.
+ *
+ * The media identity, the slot, the chat id, the SEO block and the source
+ * block are the same bundle shape the canonical ledger requires.
+ */
+export function buildStageRequestFromTexts(input: {
   actor: string;
   product: PublishProductInput;
-  preview: CopyPreviewSuccess;
+  instagramCaption: string;
+  telegramText: string;
+  hashtags: string[];
+  metaDescription: string;
+  seoKeywords: string[];
   media: PublishMedia[];
   chatId: string;
   slot: string;
   aspectRatio: SocialAspectRatio;
+  source: StageRequestSource;
 }): StageRequestResult {
   if (input.media.length === 0) {
     return { ok: false, message: 'برای انتشار دست‌کم یک تصویر انتخاب کنید.' };
@@ -225,28 +238,13 @@ export function buildStageRequest(input: {
       message: 'شناسهٔ کانال تلگرام تنظیم نشده است (SOCIAL_TELEGRAM_CHAT_ID).',
     };
   }
-
-  const posts = socialPostTexts(input.preview);
-  if (posts.instagram.trim() === '' || posts.telegram.trim() === '') {
+  const caption = input.instagramCaption.trim();
+  const text = input.telegramText.trim();
+  if (caption === '' || text === '') {
     return { ok: false, message: 'متن آمادهٔ یکی از کانال‌ها خالی است.' };
   }
 
   const purchaseUrl = absolutePublicUrl(input.product.purchaseUrl);
-  const price = formatToman(input.product.priceToman);
-  const enhanced =
-    price !== '' || purchaseUrl !== null || (input.product.features?.length ?? 0) > 0;
-  const telegramText = enhanced
-    ? enhancedTelegramText({
-        title: input.product.title,
-        baseText: posts.telegram,
-        priceToman: input.product.priceToman,
-        features: input.product.features,
-      })
-    : posts.telegram;
-
-  const instagramDraft = input.preview.channels.instagram_caption.draft;
-  const seoDraft = input.preview.channels.seo_copy.draft;
-  const meta = typeof seoDraft.meta_description_fa === 'string' ? seoDraft.meta_description_fa : '';
 
   return {
     ok: true,
@@ -261,12 +259,12 @@ export function buildStageRequest(input: {
       },
       channels: {
         instagram: {
-          caption: posts.instagram,
+          caption,
           scheduled_slot: input.slot,
           aspect_ratio: input.aspectRatio,
         },
         telegram: {
-          text: telegramText,
+          text,
           chat_id: input.chatId.trim(),
           scheduled_slot: input.slot,
           ...(purchaseUrl === null
@@ -275,7 +273,7 @@ export function buildStageRequest(input: {
         },
       },
       ...(purchaseUrl === null ? {} : { purchase_url: purchaseUrl }),
-      hashtags: stringList(instagramDraft.hashtags, 30),
+      hashtags: input.hashtags,
       media: input.media.map((item) => ({
         media_ref: item.publicUrl,
         media_hash: item.mediaHash,
@@ -283,15 +281,10 @@ export function buildStageRequest(input: {
         type: 'photo',
       })),
       seo: {
-        meta_description_fa: meta,
-        seo_keywords: stringList(seoDraft.seo_keywords, 15),
+        meta_description_fa: input.metaDescription,
+        seo_keywords: input.seoKeywords,
       },
-      source: {
-        copy_schema: input.preview.channels.instagram_caption.schemaId,
-        copy_task: input.preview.channels.instagram_caption.taskType,
-        copy_provider: input.preview.channels.instagram_caption.provider,
-        copy_model: input.preview.channels.instagram_caption.model,
-      },
+      source: input.source,
       slot: input.slot,
     },
   };

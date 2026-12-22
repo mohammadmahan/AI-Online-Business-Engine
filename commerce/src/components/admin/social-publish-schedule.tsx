@@ -16,7 +16,8 @@ import {
   MAX_REPEAT_COUNT,
   MIN_INTERVAL_HOURS,
   MIN_SCHEDULE_LEAD_MS,
-  SOCIAL_PUBLISH_JOB_STATUS_LABELS,
+  socialJobStatusLabel,
+  type SocialJobDeliveryMode,
   type SocialPublishJobStatus,
 } from '@/lib/social-schedule';
 import { normalizeDigits } from '@/lib/validation';
@@ -35,6 +36,9 @@ export type IntervalUnit = 'hours' | 'days';
 export const SCHEDULE_CHANNELS = ['TELEGRAM', 'INSTAGRAM', 'BALE', 'EITAA'] as const;
 export type ScheduleChannel = (typeof SCHEDULE_CHANNELS)[number];
 
+/** Phase 1 exercises only the exact-bundle Telegram/Instagram path. */
+export const PHASE1_SCHEDULE_CHANNELS = ['TELEGRAM', 'INSTAGRAM'] as const;
+
 export const SCHEDULE_CHANNEL_LABELS: Record<ScheduleChannel, string> = {
   TELEGRAM: 'تلگرام',
   INSTAGRAM: 'اینستاگرام',
@@ -46,6 +50,9 @@ export const SCHEDULE_MODE_LABELS: Record<ScheduleMode, string> = {
   now: 'ارسال اکنون',
   scheduled: 'زمان‌بندی',
 };
+
+/** The modes in display order; a surface may narrow this subset. */
+export const SCHEDULE_MODES: readonly ScheduleMode[] = ['now', 'scheduled'];
 
 export const INTERVAL_UNIT_LABELS: Record<IntervalUnit, string> = {
   hours: 'ساعت',
@@ -63,8 +70,19 @@ export const JOB_STATUS_TONES: Record<SocialPublishJobStatus, string> = {
   DEAD_LETTER: 'text-danger',
 };
 
-export function jobStatusLabel(status: SocialPublishJobStatus): string {
-  return SOCIAL_PUBLISH_JOB_STATUS_LABELS[status];
+/**
+ * The label for one status, delivery-aware for `COMPLETED`.
+ *
+ * Kept as a thin re-export so every existing call site gains the distinction:
+ * a mock receipt must never read «منتشر شد». A caller that has no delivery (a
+ * legacy row, a filter chip) passes nothing and gets «ثبت‌شده (نامشخص)» for a
+ * completion, which is the honest answer.
+ */
+export function jobStatusLabel(
+  status: SocialPublishJobStatus,
+  delivery: SocialJobDeliveryMode | null = null,
+): string {
+  return socialJobStatusLabel(status, delivery);
 }
 
 export interface ScheduleFieldValues {
@@ -279,6 +297,25 @@ export function formatTehranInstant(instant: Date | string): string {
   return TEHRAN_FORMAT.format(value);
 }
 
+/** The one hint that explains why scheduling is not ready yet. */
+export function scheduleApprovalProblem(input: {
+  hasStaged: boolean;
+  approved: boolean;
+  stagedSlot: string | null;
+  scheduledSlot: string | null;
+}): string | null {
+  if (input.scheduledSlot === null) {
+    return 'زمان انتشار را انتخاب کنید.';
+  }
+  if (!input.hasStaged || input.stagedSlot !== input.scheduledSlot) {
+    return 'برای زمان‌بندی، ابتدا «آماده‌سازی برای زمان‌بندی» را برای همین زمان بزنید.';
+  }
+  if (!input.approved) {
+    return 'تأیید متن را تیک بزنید.';
+  }
+  return null;
+}
+
 /**
  * The scheduling inputs, presentational only.
  *
@@ -289,16 +326,31 @@ export function SocialScheduleFields({
   values,
   occurrences,
   onChange,
+  channels = SCHEDULE_CHANNELS,
+  singleShot = false,
+  modes = SCHEDULE_MODES,
 }: {
   values: ScheduleFieldValues;
   occurrences: Date[];
   onChange: (patch: Partial<ScheduleFieldValues>) => void;
+  /** Phase 1 narrows the visible options to Telegram/Instagram. */
+  channels?: readonly ScheduleChannel[];
+  /** Phase 1 disables recurrence until per-iteration approval exists. */
+  singleShot?: boolean;
+  /**
+   * Which modes this surface offers. The product page can publish immediately,
+   * so it keeps both; the social workspace has no immediate action, so it passes
+   * `['scheduled']` and the «ارسال اکنون» option — which pointed at a button that
+   * does not exist there — is simply absent.
+   */
+  modes?: readonly ScheduleMode[];
 }) {
   const repeatCount = wholeNumber(values.repeatValue) ?? 0;
   return (
     <div className="grid gap-3" data-schedule-fields>
+      {modes.length > 1 ? (
       <div className="flex flex-wrap items-center gap-3">
-        {(Object.keys(SCHEDULE_MODE_LABELS) as ScheduleMode[]).map((mode) => (
+        {modes.map((mode) => (
           <label
             key={mode}
             className="flex min-h-11 cursor-pointer items-center gap-2 text-cp-caption font-medium text-ink"
@@ -315,10 +367,11 @@ export function SocialScheduleFields({
           </label>
         ))}
       </div>
+      ) : null}
 
-      {values.mode === 'scheduled' ? (
+      {values.mode === 'scheduled' || modes.length === 1 ? (
         <>
-          <div className="flex flex-wrap items-end gap-2">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
             <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
               کانال
               <select
@@ -329,7 +382,7 @@ export function SocialScheduleFields({
                 }
                 data-schedule-channel
               >
-                {SCHEDULE_CHANNELS.map((channel) => (
+                {channels.map((channel) => (
                   <option key={channel} value={channel}>
                     {SCHEDULE_CHANNEL_LABELS[channel]}
                   </option>
@@ -358,67 +411,79 @@ export function SocialScheduleFields({
             </label>
           </div>
 
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
-              تعداد تکرار (۱ تا {MAX_REPEAT_COUNT})
-              <input
-                type="number"
-                min={1}
-                max={MAX_REPEAT_COUNT}
-                className={cn(compactInputClass, 'cp-code w-24')}
-                value={values.repeatValue}
-                onChange={(event) => onChange({ repeatValue: event.target.value })}
-                data-schedule-repeat
-              />
-            </label>
-            <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
-              فاصلهٔ تکرار
-              <input
-                type="number"
-                min={1}
-                className={cn(compactInputClass, 'cp-code w-24')}
-                value={values.intervalValue}
-                onChange={(event) => onChange({ intervalValue: event.target.value })}
-                disabled={repeatCount <= 1}
-                data-schedule-interval
-              />
-            </label>
-            <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
-              واحد
-              <select
-                className={cn(compactInputClass, 'cp-code')}
-                value={values.intervalUnit}
-                onChange={(event) =>
-                  onChange({ intervalUnit: event.target.value as IntervalUnit })
-                }
-                disabled={repeatCount <= 1}
-                data-schedule-unit
-              >
-                {(Object.keys(INTERVAL_UNIT_LABELS) as IntervalUnit[]).map((unit) => (
-                  <option key={unit} value={unit}>
-                    {INTERVAL_UNIT_LABELS[unit]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          {occurrences.length > 0 ? (
-            <div className="grid gap-1" data-schedule-preview>
-              <span className="text-cp-caption text-ink-muted">زمان‌های بعدی:</span>
-              <ul className="grid gap-1">
-                {occurrences.map((occurrence) => (
-                  <li
-                    key={occurrence.toISOString()}
-                    className="text-cp-caption text-ink"
-                    data-schedule-occurrence
+          {singleShot ? (
+            <p
+              className="text-cp-caption text-ink-muted"
+              data-schedule-single-shot
+            >
+              در این مرحله انتشار تلگرام و اینستاگرام یک‌باره است؛ تکرار برای این دو
+              کانال غیرفعال است.
+            </p>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+                  تعداد تکرار (۱ تا {MAX_REPEAT_COUNT})
+                  <input
+                    type="number"
+                    min={1}
+                    max={MAX_REPEAT_COUNT}
+                    className={cn(compactInputClass, 'cp-code w-24')}
+                    value={values.repeatValue}
+                    onChange={(event) => onChange({ repeatValue: event.target.value })}
+                    data-schedule-repeat
+                  />
+                </label>
+                <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+                  فاصلهٔ تکرار
+                  <input
+                    type="number"
+                    min={1}
+                    className={cn(compactInputClass, 'cp-code w-24')}
+                    value={values.intervalValue}
+                    onChange={(event) => onChange({ intervalValue: event.target.value })}
+                    disabled={repeatCount <= 1}
+                    data-schedule-interval
+                  />
+                </label>
+                <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+                  واحد
+                  <select
+                    className={cn(compactInputClass, 'cp-code')}
+                    value={values.intervalUnit}
+                    onChange={(event) =>
+                      onChange({ intervalUnit: event.target.value as IntervalUnit })
+                    }
+                    disabled={repeatCount <= 1}
+                    data-schedule-unit
                   >
-                    {formatTehranInstant(occurrence)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+                    {(Object.keys(INTERVAL_UNIT_LABELS) as IntervalUnit[]).map((unit) => (
+                      <option key={unit} value={unit}>
+                        {INTERVAL_UNIT_LABELS[unit]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {occurrences.length > 0 ? (
+                <div className="grid gap-1" data-schedule-preview>
+                  <span className="text-cp-caption text-ink-muted">زمان‌های بعدی:</span>
+                  <ul className="grid gap-1">
+                    {occurrences.map((occurrence) => (
+                      <li
+                        key={occurrence.toISOString()}
+                        className="text-cp-caption text-ink"
+                        data-schedule-occurrence
+                      >
+                        {formatTehranInstant(occurrence)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </>
+          )}
         </>
       ) : (
         <p className="text-cp-caption text-ink-muted" data-schedule-now-note>

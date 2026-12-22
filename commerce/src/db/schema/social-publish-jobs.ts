@@ -46,6 +46,13 @@ export const socialPublishJobs = commerce.table(
     productId: uuid('product_id')
       .notNull()
       .references(() => products.id, { onDelete: 'cascade' }),
+    /**
+     * D-197 Phase 1 — the exact approved canonical bundle this job may send.
+     *
+     * Nullable only for rows created before bundle binding existed; the worker
+     * refuses a null value instead of guessing an approved publication.
+     */
+    bundleId: text('bundle_id'),
     channel: socialChannel('channel').notNull(),
     /** Exact trigger time. `timestamptz` stores UTC; the UI shows Tehran time. */
     scheduledAt: timestamp('scheduled_at', { withTimezone: true }).notNull(),
@@ -70,6 +77,16 @@ export const socialPublishJobs = commerce.table(
      * line while an operator still has the frames that produced it.
      */
     lastErrorStack: text('last_error_stack'),
+    /**
+     * D-197 Phase 3 — how a COMPLETED row was actually delivered.
+     *
+     * `mock` is a local adapter receipt (nothing left the machine), `live` is a
+     * real channel send. NULL on a row that has not completed, and on every row
+     * written before this column existed: history is NOT re-derived from the
+     * current environment flag, because a flag flip would otherwise rewrite what
+     * the past means. A NULL completion reads as «نامشخص» in the panel.
+     */
+    deliveryMode: text('delivery_mode'),
     /**
      * D-198 B2 — failed attempts so far (0..3).
      *
@@ -110,5 +127,9 @@ export const socialPublishJobs = commerce.table(
       sql`${table.status} <> 'FAILED' or ${table.lastError} is not null`,
     ),
     check('social_publish_jobs_attempts_non_negative', sql`${table.attempts} >= 0`),
+    check(
+      'social_publish_jobs_delivery_mode_known',
+      sql`${table.deliveryMode} is null or ${table.deliveryMode} in ('mock', 'live')`,
+    ),
   ],
 );

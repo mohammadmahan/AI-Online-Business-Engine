@@ -34,11 +34,19 @@ import type {
 } from '@/lib/operational-alert';
 import type {
   NewSocialPublishJob,
+  SocialJobDeliveryMode,
   SocialJobFinish,
   SocialJobRetry,
   SocialPublishJobRecord,
   SocialPublishJobStatus,
 } from '@/lib/social-schedule';
+import { isSocialJobDeliveryMode } from '@/lib/social-schedule';
+import type {
+  NewSocialDraft,
+  SocialDraftChannel,
+  SocialDraftContent,
+  SocialDraftRecord,
+} from '@/lib/social-draft';
 import {
   MAX_SMS_ATTEMPTS,
   NOTIFICATION_LEASE_MS,
@@ -61,6 +69,7 @@ import {
   notificationOutbox,
   operationalAlerts,
   orderItems,
+  socialDrafts,
   socialPostOutbox,
   socialPublishJobs,
   stockMovements,
@@ -166,9 +175,25 @@ export interface SocialJobLogRow {
   attempts: number;
   lastError: string | null;
   lastErrorStack: string | null;
+  /** D-197 Phase 3 — how a completed row was delivered; `null` = unknown. */
+  deliveryMode?: SocialJobDeliveryMode | null;
   createdAt: Date;
   /** The lease stamp while `RUNNING`; the last write otherwise. */
   updatedAt: Date;
+}
+
+/**
+ * D-197 Phase 2 — one row of the social workspace list.
+ *
+ * The draft plus the three product facts the list needs: a merchant reads
+ * titles, not uuids, and the status tells them whether the product is even
+ * publishable.
+ */
+export interface SocialDraftListItem {
+  draft: SocialDraftRecord;
+  productTitle: string;
+  productSlug: string;
+  productStatus: ProductStatus;
 }
 
 /** The already-normalised write (`@/lib/product-images`), split keep/add. */
@@ -940,6 +965,25 @@ export interface CommerceRepository {
   listSocialPublishJobs(productId: string, limit: number): Promise<SocialPublishJobRecord[]>;
 
   /**
+   * D-197 Phase 2 — the recent jobs of a SET of products, newest first.
+   *
+   * The workspace list shows one draft's history per row, and one query per row
+   * would make a page with twenty drafts twenty round trips. The caller passes
+   * the product ids it is about to render and groups the answer itself
+   * (`summariseJobHistory`), so the page keeps ONE query for its whole history
+   * section.
+   *
+   * `limit` bounds the window across all of the products together, like
+   * `listSocialPublishJobs` bounds it for one: this is a page of recent history,
+   * not an export.
+   */
+  listSocialPublishJobsForProducts(
+    productIds: readonly string[],
+    limit: number,
+  ): Promise<SocialPublishJobRecord[]>;
+
+
+  /**
    * D-198 Milestone 3 — one page of the shop-wide job log, newest first.
    *
    * Newest is `created_at`, then `scheduled_at`, the same order the product's
@@ -1029,6 +1073,66 @@ export interface CommerceRepository {
    * A job in any other state is refused, so a dismiss cannot cancel a live send.
    */
   dismissSocialPublishJob(jobId: string): Promise<boolean>;
+
+  /**
+   * D-197 Phase 2 — insert the merchant's working draft for one product/channel.
+   *
+   * `(product_id, channel)` is unique, so a second create for the same pair is
+   * refused by the database rather than silently forking the workspace.
+   */
+  createSocialDraft(input: NewSocialDraft): Promise<SocialDraftRecord>;
+
+  /** Every draft, newest edit first, with the product's title for the list. */
+  listSocialDrafts(): Promise<SocialDraftListItem[]>;
+
+  /** One draft by id, or `null`. */
+  getSocialDraft(id: string): Promise<SocialDraftRecord | null>;
+
+  /** The draft for one product/channel pair, or `null` (the unique pair). */
+  getSocialDraftByProductChannel(
+    productId: string,
+    channel: SocialDraftChannel,
+  ): Promise<SocialDraftRecord | null>;
+
+  /**
+   * Replace the editable content of a draft and advance its revision.
+   *
+   * The UPDATE is conditional on `expected_revision`, so two overlapping edits
+   * cannot both win: the second sees `null` and the caller re-reads instead of
+   * overwriting a version the merchant did not see. The same statement clears
+   * `staged_*` and `approved_*` (the SQL check requires the pairs to move
+   * together), which is what makes an edit drop the previous approval.
+   */
+  updateSocialDraftContent(
+    id: string,
+    expectedRevision: number,
+    content: SocialDraftContent,
+  ): Promise<SocialDraftRecord | null>;
+
+  /**
+   * Record the exact bundle staged from `revision` at `slot`.
+   *
+   * Conditional on the revision, so a stage that raced an edit is discarded
+   * rather than attached to a version it was not built from.
+   */
+  recordSocialDraftStaged(
+    id: string,
+    input: { revision: number; bundleId: string; slot: Date },
+  ): Promise<SocialDraftRecord | null>;
+
+  /**
+   * Record that the canonical ledger approved `revision`.
+   *
+   * Conditional on the revision AND on the staged bundle belonging to it, so an
+   * approval can never name a version that was not staged first.
+   */
+  recordSocialDraftApproved(
+    id: string,
+    input: { revision: number; at: Date; by: string },
+  ): Promise<SocialDraftRecord | null>;
+
+  /** Delete one draft; `false` when the id is unknown. */
+  deleteSocialDraft(id: string): Promise<boolean>;
 
   /**
    * §2.1 — writes the product row and its gallery in ONE transaction.
@@ -1460,6 +1564,7 @@ const SOCIAL_PUBLISH_JOB_COLUMNS = {
   id: socialPublishJobs.id,
   parentJobId: socialPublishJobs.parentJobId,
   productId: socialPublishJobs.productId,
+  bundleId: socialPublishJobs.bundleId,
   channel: socialPublishJobs.channel,
   scheduledAt: socialPublishJobs.scheduledAt,
   status: socialPublishJobs.status,
@@ -1470,6 +1575,7 @@ const SOCIAL_PUBLISH_JOB_COLUMNS = {
   lastError: socialPublishJobs.lastError,
   lastErrorStack: socialPublishJobs.lastErrorStack,
   attempts: socialPublishJobs.attempts,
+  deliveryMode: socialPublishJobs.deliveryMode,
   createdAt: socialPublishJobs.createdAt,
   updatedAt: socialPublishJobs.updatedAt,
 } as const;
@@ -1480,6 +1586,7 @@ function socialPublishJobValues(input: NewSocialPublishJob, now: Date) {
     id: input.id,
     parentJobId: input.parentJobId ?? null,
     productId: input.productId,
+    bundleId: input.bundleId ?? null,
     channel: input.channel,
     scheduledAt: input.scheduledAt,
     status: 'PENDING' as const,
@@ -1495,6 +1602,7 @@ function toSocialPublishJobRecord(row: {
   id: string;
   parentJobId: string | null;
   productId: string;
+  bundleId: string | null;
   channel: string;
   scheduledAt: Date;
   status: string;
@@ -1505,6 +1613,7 @@ function toSocialPublishJobRecord(row: {
   lastError: string | null;
   lastErrorStack: string | null;
   attempts: number;
+  deliveryMode: string | null;
   createdAt: Date;
   updatedAt: Date;
 }): SocialPublishJobRecord {
@@ -1512,6 +1621,7 @@ function toSocialPublishJobRecord(row: {
     id: row.id,
     parentJobId: row.parentJobId,
     productId: row.productId,
+    bundleId: row.bundleId,
     channel: row.channel as SocialChannel,
     scheduledAt: row.scheduledAt,
     status: row.status as SocialPublishJobStatus,
@@ -1522,6 +1632,83 @@ function toSocialPublishJobRecord(row: {
     lastError: row.lastError,
     lastErrorStack: row.lastErrorStack,
     attempts: row.attempts,
+    deliveryMode: isSocialJobDeliveryMode(row.deliveryMode) ? row.deliveryMode : null,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+const SOCIAL_DRAFT_COLUMNS = {
+  id: socialDrafts.id,
+  productId: socialDrafts.productId,
+  channel: socialDrafts.channel,
+  caption: socialDrafts.caption,
+  telegramText: socialDrafts.telegramText,
+  hashtags: socialDrafts.hashtags,
+  metaDescription: socialDrafts.metaDescription,
+  seoKeywords: socialDrafts.seoKeywords,
+  imageIds: socialDrafts.imageIds,
+  aspectRatio: socialDrafts.aspectRatio,
+  revision: socialDrafts.revision,
+  stagedBundleId: socialDrafts.stagedBundleId,
+  stagedSlot: socialDrafts.stagedSlot,
+  stagedRevision: socialDrafts.stagedRevision,
+  approvedRevision: socialDrafts.approvedRevision,
+  approvedAt: socialDrafts.approvedAt,
+  approvedBy: socialDrafts.approvedBy,
+  createdBy: socialDrafts.createdBy,
+  createdAt: socialDrafts.createdAt,
+  updatedAt: socialDrafts.updatedAt,
+} as const;
+
+/** A stored jsonb string list, defensively re-read as `string[]`. */
+function stringListColumn(value: unknown, fallback: string[] = []): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : fallback;
+}
+
+function toSocialDraftRecord(row: {
+  id: string;
+  productId: string;
+  channel: string;
+  caption: string;
+  telegramText: string;
+  hashtags: unknown;
+  metaDescription: string;
+  seoKeywords: unknown;
+  imageIds: unknown;
+  aspectRatio: string;
+  revision: number;
+  stagedBundleId: string | null;
+  stagedSlot: Date | null;
+  stagedRevision: number | null;
+  approvedRevision: number | null;
+  approvedAt: Date | null;
+  approvedBy: string | null;
+  createdBy: string;
+  createdAt: Date;
+  updatedAt: Date;
+}): SocialDraftRecord {
+  return {
+    id: row.id,
+    productId: row.productId,
+    channel: row.channel as SocialDraftChannel,
+    caption: row.caption,
+    telegramText: row.telegramText,
+    hashtags: stringListColumn(row.hashtags),
+    metaDescription: row.metaDescription,
+    seoKeywords: stringListColumn(row.seoKeywords),
+    imageIds: stringListColumn(row.imageIds),
+    aspectRatio: row.aspectRatio as SocialDraftRecord['aspectRatio'],
+    revision: row.revision,
+    stagedBundleId: row.stagedBundleId,
+    stagedSlot: row.stagedSlot,
+    stagedRevision: row.stagedRevision,
+    approvedRevision: row.approvedRevision,
+    approvedAt: row.approvedAt,
+    approvedBy: row.approvedBy,
+    createdBy: row.createdBy,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -1970,6 +2157,20 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
       return rows.map(toSocialPublishJobRecord);
     },
 
+    async listSocialPublishJobsForProducts(productIds, limit) {
+      const ids = [...new Set(productIds)];
+      if (ids.length === 0 || limit <= 0) {
+        return [];
+      }
+      const rows = await db
+        .select(SOCIAL_PUBLISH_JOB_COLUMNS)
+        .from(socialPublishJobs)
+        .where(inArray(socialPublishJobs.productId, ids))
+        .orderBy(desc(socialPublishJobs.createdAt), desc(socialPublishJobs.scheduledAt))
+        .limit(limit);
+      return rows.map(toSocialPublishJobRecord);
+    },
+
     async listSocialJobLog({ limit, offset, status, channel }) {
       const conditions = [
         status === undefined ? undefined : eq(socialPublishJobs.status, status),
@@ -2088,6 +2289,11 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
           .set({
             status: finish.status,
             lastError: finish.error ?? null,
+            // Only a completion may carry a delivery: a refused attempt never
+            // reached an adapter, so it must not record one.
+            ...(finish.status === 'COMPLETED' && finish.deliveryMode != null
+              ? { deliveryMode: finish.deliveryMode }
+              : {}),
             updatedAt: now,
           })
           .where(
@@ -2157,6 +2363,140 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
           ),
         )
         .returning({ id: socialPublishJobs.id });
+      return rows.length === 1;
+    },
+
+    async createSocialDraft(input) {
+      const now = new Date();
+      const [row] = await db
+        .insert(socialDrafts)
+        .values({
+          id: input.id,
+          productId: input.productId,
+          channel: input.channel,
+          caption: input.caption,
+          telegramText: input.telegramText,
+          hashtags: input.hashtags,
+          metaDescription: input.metaDescription,
+          seoKeywords: input.seoKeywords,
+          imageIds: input.imageIds,
+          aspectRatio: input.aspectRatio,
+          revision: 1,
+          createdBy: input.createdBy,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning(SOCIAL_DRAFT_COLUMNS);
+      if (row === undefined) {
+        throw new Error('social draft insert returned no row');
+      }
+      return toSocialDraftRecord(row);
+    },
+
+    async listSocialDrafts() {
+      const rows = await db
+        .select({
+          ...SOCIAL_DRAFT_COLUMNS,
+          productTitle: products.title,
+          productSlug: products.slug,
+          productStatus: products.status,
+        })
+        .from(socialDrafts)
+        .innerJoin(products, eq(products.id, socialDrafts.productId))
+        .orderBy(desc(socialDrafts.updatedAt));
+      return rows.map((row) => ({
+        draft: toSocialDraftRecord(row),
+        productTitle: row.productTitle,
+        productSlug: row.productSlug,
+        productStatus: row.productStatus,
+      }));
+    },
+
+    async getSocialDraft(id) {
+      const [row] = await db
+        .select(SOCIAL_DRAFT_COLUMNS)
+        .from(socialDrafts)
+        .where(eq(socialDrafts.id, id))
+        .limit(1);
+      return row === undefined ? null : toSocialDraftRecord(row);
+    },
+
+    async getSocialDraftByProductChannel(productId, channel) {
+      const [row] = await db
+        .select(SOCIAL_DRAFT_COLUMNS)
+        .from(socialDrafts)
+        .where(and(eq(socialDrafts.productId, productId), eq(socialDrafts.channel, channel)))
+        .limit(1);
+      return row === undefined ? null : toSocialDraftRecord(row);
+    },
+
+    async updateSocialDraftContent(id, expectedRevision, content) {
+      // ONE statement, so the revision bump and the cleared staging/approval
+      // cannot land separately: the SQL check requires both pairs to move
+      // together, and the conditional `revision` makes a racing edit lose.
+      const [row] = await db
+        .update(socialDrafts)
+        .set({
+          caption: content.caption,
+          telegramText: content.telegramText,
+          hashtags: content.hashtags,
+          metaDescription: content.metaDescription,
+          seoKeywords: content.seoKeywords,
+          imageIds: content.imageIds,
+          aspectRatio: content.aspectRatio,
+          revision: sql`${socialDrafts.revision} + 1`,
+          stagedBundleId: null,
+          stagedSlot: null,
+          stagedRevision: null,
+          approvedRevision: null,
+          approvedAt: null,
+          approvedBy: null,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(socialDrafts.id, id), eq(socialDrafts.revision, expectedRevision)))
+        .returning(SOCIAL_DRAFT_COLUMNS);
+      return row === undefined ? null : toSocialDraftRecord(row);
+    },
+
+    async recordSocialDraftStaged(id, input) {
+      const [row] = await db
+        .update(socialDrafts)
+        .set({
+          stagedBundleId: input.bundleId,
+          stagedSlot: input.slot,
+          stagedRevision: input.revision,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(socialDrafts.id, id), eq(socialDrafts.revision, input.revision)))
+        .returning(SOCIAL_DRAFT_COLUMNS);
+      return row === undefined ? null : toSocialDraftRecord(row);
+    },
+
+    async recordSocialDraftApproved(id, input) {
+      const [row] = await db
+        .update(socialDrafts)
+        .set({
+          approvedRevision: input.revision,
+          approvedAt: input.at,
+          approvedBy: input.by,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(socialDrafts.id, id),
+            eq(socialDrafts.revision, input.revision),
+            eq(socialDrafts.stagedRevision, input.revision),
+          ),
+        )
+        .returning(SOCIAL_DRAFT_COLUMNS);
+      return row === undefined ? null : toSocialDraftRecord(row);
+    },
+
+    async deleteSocialDraft(id) {
+      const rows = await db
+        .delete(socialDrafts)
+        .where(eq(socialDrafts.id, id))
+        .returning({ id: socialDrafts.id });
       return rows.length === 1;
     },
 

@@ -9,6 +9,11 @@ through the existing M2 lifecycle, and then enqueues + publishes through
 `FashionSocialBundler.hand_off_to_outbox`, `InstagramOutboxPublisher` and
 `TelegramOutboxPublisher` with the MOCK adapters only.
 
+Phase 1 adds an optional `channel` to `dispatch` (`telegram` or `instagram`):
+a scheduled job may send only its own channel while the other channel stays
+`NOT_STARTED` for its own job. Omitting `channel` preserves the earlier
+two-channel immediate publication behavior.
+
 What this module is NOT:
 
   - not a dispatcher: every send goes through the existing publisher
@@ -135,6 +140,23 @@ def _text(value) -> str:
 def _require(condition: bool, code: str, message: str) -> None:
     if not condition:
         raise SocialPublishError(code, message)
+
+
+def _dispatch_channel(raw) -> Optional[str]:
+    """The one channel a scheduled dispatch may send, or None for both."""
+    channel = _text(raw).strip().lower()
+    if channel == "":
+        return None
+    if channel not in (INSTAGRAM, TELEGRAM):
+        raise SocialPublishError(
+            "INVALID_INPUT", "channel must be telegram or instagram")
+    return channel
+
+
+def _slot_for(payload: Dict, channel: Optional[str]) -> datetime:
+    """The approved slot of the channel being dispatched (or Instagram)."""
+    selected = channel or INSTAGRAM
+    return _awake_iso((payload.get(selected) or {}).get("scheduled_slot", ""))
 
 
 def _awake_iso(raw: str) -> datetime:
@@ -534,14 +556,15 @@ class SocialPublishLedger:
 
     def dispatch(self, bundle_id: str, *, actor: str,
                  current_inputs: Optional[Dict] = None,
-                 media_paths: Optional[List[str]] = None) -> Dict:
+                 media_paths: Optional[List[str]] = None,
+                 channel: Optional[str] = None) -> Dict:
         try:
             state, payload = approved_bundle_payload(self.lifecycle, bundle_id)
         except BundleNotApproved as exc:
             raise SocialPublishError("STALE_APPROVAL", str(exc))
+        selected = _dispatch_channel(channel)
         key = str(payload.get("bundle_key", ""))
-        slot = _awake_iso((payload.get(INSTAGRAM) or {}).get(
-            "scheduled_slot", ""))
+        slot = _slot_for(payload, selected)
         if slot < self._clock() - SLOT_GRACE:
             raise SocialPublishError(
                 "SLOT_PASSED", "the approved slot has passed; approve again")
@@ -562,8 +585,9 @@ class SocialPublishLedger:
         # invocations cannot both read "not started" and both send. It adds no
         # dispatch path and no queue (G-6 unchanged).
         with self.publication_lock(key):
-            return self._dispatch_locked(bundle_id, key, state, actor,
-                                         media_paths=media_paths)
+            return self._dispatch_locked(
+                bundle_id, key, state, actor,
+                media_paths=media_paths, only_channel=selected)
 
     @contextmanager
     def publication_lock(self, key: str) -> Iterator[None]:
@@ -608,7 +632,8 @@ class SocialPublishLedger:
 
     def _dispatch_locked(self, bundle_id: str, key: str, state: str,
                          actor: str,
-                         media_paths: Optional[List[str]] = None) -> Dict:
+                         media_paths: Optional[List[str]] = None,
+                         only_channel: Optional[str] = None) -> Dict:
         self._reload_store()
         link = self._link(key)
         first_pass: Dict[str, Dict] = {}
@@ -631,15 +656,19 @@ class SocialPublishLedger:
                                  TELEGRAM: tg["payload"]},
                     "dispatched_by": actor}
             self._record(link["event_id"], link)
-            first_pass[INSTAGRAM] = self._send(INSTAGRAM, ig["payload"], actor,
-                                               media_paths)
-            first_pass[TELEGRAM] = self._send(TELEGRAM, tg["payload"], actor,
-                                              media_paths)
-            resumed = True
+            for channel, queued_channel in (
+                    (INSTAGRAM, ig), (TELEGRAM, tg)):
+                if only_channel is not None and channel != only_channel:
+                    continue
+                first_pass[channel] = self._send(
+                    channel, queued_channel["payload"], actor, media_paths)
+            resumed = bool(first_pass)
         else:
             # A link event means the publication was STARTED, not completed.
             # Each channel is judged on its own durable publisher state.
             for channel, field, source, published, receipt_field in CHANNELS:
+                if only_channel is not None and channel != only_channel:
+                    continue
                 status = self._channel_state(
                     source, link.get(field, ""), published,
                     receipt_field)["status"]
@@ -835,7 +864,8 @@ class SocialPublishLedger:
                     _bundle_id(request), actor=actor,
                     current_inputs=request.get("current_inputs"),
                     media_paths=_current_media_paths(
-                        request.get("current_inputs")))
+                        request.get("current_inputs")),
+                    channel=request.get("channel"))
             elif action == "status":
                 result = self.status(request)
             else:

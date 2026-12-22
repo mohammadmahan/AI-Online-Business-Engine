@@ -11,16 +11,17 @@
  * be rendered in a test with no session, database or network.
  */
 
-import type { SocialPublishJobStatus } from '@/lib/social-schedule';
+import type { SocialJobDeliveryMode, SocialPublishJobStatus } from '@/lib/social-schedule';
 
-import { isFinalJobStatus } from '@/lib/social-schedule';
+import { formatCountFa } from '@/lib/format';
+import { isFinalJobStatus, socialJobStatusLabel } from '@/lib/social-schedule';
+import { describeJobFailure } from '@/lib/social-job-error';
 import { buttonClass } from '@/components/ui/primitives';
 
 import {
   JOB_STATUS_TONES,
   SCHEDULE_CHANNEL_LABELS,
   formatTehranInstant,
-  jobStatusLabel,
   type ScheduleChannel,
 } from '@/components/admin/social-publish-schedule';
 
@@ -35,6 +36,12 @@ export interface SocialQueueJob {
   lastError: string | null;
   /** D-198 B2 — failed attempts so far. */
   attempts?: number;
+  /**
+   * D-197 Phase 3 — how a completed row was delivered. `null`/absent means the
+   * mode was never recorded (a row finished before it existed), and the row says
+   * «نامشخص» rather than assuming either answer.
+   */
+  deliveryMode?: SocialJobDeliveryMode | null;
 }
 
 export const QUEUE_CANCEL_CONFIRM = 'این زمان‌بندی لغو شود؟';
@@ -68,12 +75,19 @@ export function isRecoverableQueueJob(job: SocialQueueJob): boolean {
 export function SocialPublishQueue({
   jobs,
   busyJobId = null,
-  onCancel = () => {},
-  onRetry = () => {},
-  onDismiss = () => {},
+  onCancel,
+  onRetry,
+  onDismiss,
 }: {
   jobs: SocialQueueJob[];
   busyJobId?: string | null;
+  /**
+   * D-197 Phase 3 — a button is rendered only when its handler exists.
+   *
+   * The three defaults used to be no-ops, so a caller that forgot one got an
+   * enabled-looking control that silently did nothing. Now "no handler" means
+   * "no button": an unavailable action is absent, not dead.
+   */
   onCancel?: (jobId: string) => void;
   onRetry?: (jobId: string) => void;
   onDismiss?: (jobId: string) => void;
@@ -87,7 +101,9 @@ export function SocialPublishQueue({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-cp-label font-semibold text-ink">صف انتشار</h3>
         <span className="text-cp-caption text-ink-muted">
-          {ordered.length === 0 ? 'زمان‌بندی‌ای ثبت نشده است.' : `${ordered.length} زمان‌بندی`}
+          {ordered.length === 0
+            ? 'زمان‌بندی‌ای ثبت نشده است.'
+            : `${formatCountFa(ordered.length)} زمان‌بندی`}
         </span>
       </div>
 
@@ -97,7 +113,9 @@ export function SocialPublishQueue({
         </p>
       ) : (
         <ul className="grid gap-2">
-          {ordered.map((job) => (
+          {ordered.map((job) => {
+            const failure = describeJobFailure(job.lastError);
+            return (
             <li
               key={job.id}
               className="grid gap-1 rounded-cp border border-edge bg-surface-muted p-2"
@@ -111,21 +129,27 @@ export function SocialPublishQueue({
                 <span
                   className={`text-cp-caption font-semibold ${JOB_STATUS_TONES[job.status]}`}
                   data-job-badge
+                  data-job-delivery={job.deliveryMode ?? 'unknown'}
                 >
-                  {jobStatusLabel(job.status)}
+                  {socialJobStatusLabel(job.status, job.deliveryMode ?? null)}
                 </span>
               </div>
               <span className="text-cp-caption text-ink-muted" data-job-iteration>
-                تکرار {job.currentIteration} از {job.repeatCount}
-                {job.intervalHours === null ? '' : ` · هر ${job.intervalHours} ساعت`}
-                {(job.attempts ?? 0) > 0 ? ` · تلاش ${job.attempts} از ۳` : ''}
+                تکرار {formatCountFa(job.currentIteration)} از {formatCountFa(job.repeatCount)}
+                {job.intervalHours === null ? '' : ` · هر ${formatCountFa(job.intervalHours)} ساعت`}
+                {(job.attempts ?? 0) > 0 ? ` · تلاش ${formatCountFa(job.attempts ?? 0)} از ۳` : ''}
               </span>
-              {job.lastError !== null ? (
-                <span className="text-cp-caption text-danger" data-job-error>
-                  {job.lastError}
+              {failure !== null ? (
+                <span className="grid gap-0.5" data-job-error>
+                  <span className="text-cp-caption text-danger">{failure.message}</span>
+                  {failure.detail !== null ? (
+                    <span className="cp-code break-all text-cp-caption text-ink-muted" data-job-error-detail>
+                      {failure.detail}
+                    </span>
+                  ) : null}
                 </span>
               ) : null}
-              {isCancellableQueueJob(job) ? (
+              {isCancellableQueueJob(job) && onCancel !== undefined ? (
                 <button
                   type="button"
                   className={buttonClass.ghostDanger}
@@ -141,8 +165,9 @@ export function SocialPublishQueue({
                   {busyJobId === job.id ? 'در حال لغو…' : 'لغو'}
                 </button>
               ) : null}
-              {isRecoverableQueueJob(job) ? (
+              {isRecoverableQueueJob(job) && (onRetry !== undefined || onDismiss !== undefined) ? (
                 <div className="flex flex-wrap gap-2">
+                  {onRetry !== undefined ? (
                   <button
                     type="button"
                     className={buttonClass.secondary}
@@ -157,6 +182,8 @@ export function SocialPublishQueue({
                   >
                     {busyJobId === job.id ? 'در حال اجرا…' : 'اجرای دوباره'}
                   </button>
+                  ) : null}
+                  {onDismiss !== undefined ? (
                   <button
                     type="button"
                     className={buttonClass.ghost}
@@ -171,10 +198,12 @@ export function SocialPublishQueue({
                   >
                     کنار گذاشتن
                   </button>
+                  ) : null}
                 </div>
               ) : null}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </section>

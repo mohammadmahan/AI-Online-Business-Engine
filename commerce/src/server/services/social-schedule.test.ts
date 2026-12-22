@@ -7,10 +7,12 @@ import { createMemoryRepository } from '@/server/repository-memory';
 import type { CommerceRepository } from '@/server/repository';
 import { createProduct } from '@/server/services/products';
 import {
+  approveScheduledSocialPublication,
   cancelSocialPublication,
   listPendingSocialPublications,
   listSocialPublications,
   scheduleSocialPublication,
+  type SocialApproveRunner,
 } from '@/server/services/social-schedule';
 
 /**
@@ -225,6 +227,78 @@ describe('listSocialPublications', () => {
     );
     assert.equal(result.ok, false);
     if (!result.ok) assert.equal(result.code, 'NOT_FOUND');
+  });
+});
+
+describe('approveScheduledSocialPublication', () => {
+  it('approves the exact bundle and enqueues without dispatching', async () => {
+    const repository = createMemoryRepository();
+    const productId = await seedProduct(repository);
+    const requests: unknown[] = [];
+    const runPublish: SocialApproveRunner = async (request) => {
+      requests.push(request);
+      return { ok: true, document: { bundle_id: request.bundle_id } };
+    };
+    const bundleId = 'social-bundle|abc';
+
+    const result = await approveScheduledSocialPublication(
+      repository,
+      runPublish,
+      {
+        actor: 'admin',
+        bundleId,
+        productId,
+        scheduleInput: { channel: 'TELEGRAM', scheduledAt: LATER },
+        now: NOW,
+      },
+    );
+
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.job.bundleId, bundleId);
+    assert.equal(result.job.channel, 'TELEGRAM');
+    assert.equal(result.job.status, 'PENDING');
+    assert.equal(result.job.repeatCount, 1);
+    assert.deepEqual(requests, [
+      { action: 'approve', actor: 'admin', bundle_id: bundleId },
+    ]);
+    const pending = await repository.listPendingSocialPublishJobs(productId);
+    assert.equal(pending.length, 1);
+    assert.equal(pending[0]?.bundleId, bundleId);
+  });
+
+  it('refuses recurrence in the approved path before approving', async () => {
+    const repository = createMemoryRepository();
+    const productId = await seedProduct(repository);
+    let called = false;
+    const runPublish: SocialApproveRunner = async () => {
+      called = true;
+      return { ok: true, document: {} };
+    };
+
+    const result = await approveScheduledSocialPublication(
+      repository,
+      runPublish,
+      {
+        actor: 'admin',
+        bundleId: 'social-bundle|abc',
+        productId,
+        scheduleInput: {
+          channel: 'TELEGRAM',
+          scheduledAt: LATER,
+          repeatCount: 3,
+          intervalHours: 24,
+        },
+        now: NOW,
+      },
+    );
+
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.code, 'VALIDATION_ERROR');
+      assert.match(result.message, /تکرار/);
+    }
+    assert.equal(called, false);
   });
 });
 

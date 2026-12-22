@@ -7,6 +7,7 @@ import {
 import type { SocialPublishJobStatus } from '@/db/schema';
 import { formatCountFa } from '@/lib/format';
 import { formatErrorStack, hasDiagnostic, type StackView } from '@/lib/social-job-log';
+import { describeJobFailure } from '@/lib/social-job-error';
 import type { SocialJobLogRow } from '@/server/repository';
 
 /**
@@ -36,13 +37,23 @@ const JOB_STATUS_BADGE_TONES: Record<
 };
 
 function DiagnosticDetails({ stack, error }: { stack: StackView; error: string | null }) {
+  const failure = describeJobFailure(error);
   return (
     <details className="mt-1" data-job-stack>
       <summary className="cp-target w-fit cursor-pointer rounded-md border border-edge-strong bg-surface px-2.5 py-1 text-cp-caption font-medium text-ink-muted shadow-xs transition-colors duration-150 hover:border-ink/50 hover:bg-surface-muted hover:text-ink focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20">
         جزئیات خطا
       </summary>
-      {error !== null ? (
-        <p className="mt-1 break-words text-cp-caption font-medium text-danger">{error}</p>
+      {failure !== null ? (
+        <>
+          <p className="mt-1 break-words text-cp-caption font-medium text-danger">
+            {failure.message}
+          </p>
+          {/* The stored diagnostic stays available, subordinate to the Persian
+              sentence: an operator needs the code, a merchant needs the reason. */}
+          <p className="cp-code mt-1 break-all text-cp-caption text-ink-muted" data-job-error-raw>
+            {error}
+          </p>
+        </>
       ) : null}
       {stack.lines.length === 0 ? (
         <p className="mt-1 text-cp-caption text-ink-muted">فریم‌های خطا ثبت نشده است.</p>
@@ -109,7 +120,7 @@ export function JobLogTable({ rows }: { rows: readonly SocialJobLogRow[] }) {
               <span className="flex flex-col items-start gap-1">
                 <span data-job-status-label>
                   <Badge tone={JOB_STATUS_BADGE_TONES[row.status]}>
-                    {jobStatusLabel(row.status)}
+                    {jobStatusLabel(row.status, row.deliveryMode ?? null)}
                   </Badge>
                 </span>
                 <Code>{row.status}</Code>

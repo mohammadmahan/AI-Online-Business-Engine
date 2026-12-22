@@ -2045,3 +2045,20 @@ maintainable, testable, and replaceable.
 When two approaches are valid, prefer the simpler, safer, cheaper, more
 portable, more testable, more recoverable, and less vendor-dependent
 approach.
+
+
+
+**D-197 Phase 4 — the workspace is the sole approval surface; legacy panel
+removed; controlled mock dispatch rehearsal (2026-12-22).** The legacy
+`SocialPublishPanel` and its panel-only actions, helpers and tests were removed
+from the commerce app; drafts, previews, approval, scheduling and history live
+only in `/admin/social` and `/admin/social/[id]`. A one-shot controlled
+rehearsal then ran through the normal path (runner → token-gated dispatch
+endpoint → worker → canonical ledger → mock adapter): one Instagram job completed
+with `delivery_mode=mock` and a mock receipt, the preserved pending Telegram job
+was unchanged, and no live channel or external API was contacted. No scheduler
+was left running and the throwaway token was removed from the server environment.
+The preserved job `f80e8dd5-3845-4b8b-8089-8755c98e5bd4` remains intentionally
+`PENDING` (2026-12-23 09:00 UTC = 12:30 Tehran) pending an explicit operator
+decision; it is not evidence of successful live publishing, and dispatch after
+09:15 UTC would exceed the 15-minute `SLOT_GRACE`.

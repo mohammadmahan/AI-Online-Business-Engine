@@ -7,6 +7,8 @@ import {
   hasDiagnostic,
   isFiltered,
   parseJobLogFilter,
+  summariseJobHistory,
+  type JobHistoryJob,
 } from '@/lib/social-job-log';
 
 /**
@@ -100,5 +102,111 @@ describe('hasDiagnostic — which rows offer the stack', () => {
       hasDiagnostic({ status: 'COMPLETED', lastError: null, lastErrorStack: null }),
       false,
     );
+  });
+});
+
+/**
+ * D-197 Phase 2 — the workspace's history summary.
+ *
+ * The summary is a projection of stored job statuses, so the two ways it can
+ * lie are: counting another channel's row, and calling an old row "latest".
+ * Both are pinned here, plus the four lifecycle groups the merchant reads.
+ */
+
+const PRODUCT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const PRODUCT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+function job(overrides: Partial<JobHistoryJob> = {}): JobHistoryJob {
+  return {
+    productId: PRODUCT_A,
+    channel: 'TELEGRAM',
+    status: 'COMPLETED',
+    scheduledAt: '2026-12-23T09:00:00Z',
+    createdAt: '2026-12-21T10:00:00Z',
+    lastError: null,
+    deliveryMode: null,
+    ...overrides,
+  };
+}
+
+describe('summariseJobHistory', () => {
+  it('reports an empty history rather than a zero that looks like a send', () => {
+    const summary = summariseJobHistory([], { productId: PRODUCT_A, channel: 'TELEGRAM' });
+    assert.equal(summary.total, 0);
+    assert.equal(summary.latest, null);
+    assert.equal(summary.completed, 0);
+  });
+
+  it('groups the lifecycle: queued, completed, failed, stopped', () => {
+    const summary = summariseJobHistory(
+      [
+        job({ status: 'PENDING' }),
+        job({ status: 'RUNNING' }),
+        job({ status: 'COMPLETED' }),
+        job({ status: 'FAILED', lastError: 'lease expired' }),
+        job({ status: 'DEAD_LETTER', lastError: 'every attempt failed' }),
+        job({ status: 'CANCELLED' }),
+        job({ status: 'SKIPPED_OUT_OF_STOCK' }),
+      ],
+      { productId: PRODUCT_A, channel: 'TELEGRAM' },
+    );
+    assert.equal(summary.total, 7);
+    assert.equal(summary.pending, 2);
+    assert.equal(summary.completed, 1);
+    // The one completion carries no recorded delivery, so it is unknown — not
+    // counted as a publication.
+    assert.equal(summary.completedLive, 0);
+    assert.equal(summary.completedMock, 0);
+    assert.equal(summary.completedUnknown, 1);
+    assert.equal(summary.failed, 2);
+    assert.equal(summary.stopped, 2);
+  });
+
+  it('ignores another channel and another product', () => {
+    const summary = summariseJobHistory(
+      [
+        job({ productId: PRODUCT_B }),
+        job({ channel: 'INSTAGRAM' }),
+        job({ channel: 'BALE' }),
+      ],
+      { productId: PRODUCT_A, channel: 'TELEGRAM' },
+    );
+    assert.equal(summary.total, 0);
+    assert.equal(summary.latest, null);
+  });
+
+  it('picks the newest row by createdAt, not by input order', () => {
+    const older = job({ status: 'FAILED', createdAt: '2026-12-21T10:00:00Z' });
+    const newer = job({ status: 'COMPLETED', createdAt: '2026-12-22T10:00:00Z' });
+    const summary = summariseJobHistory([newer, older], {
+      productId: PRODUCT_A,
+      channel: 'TELEGRAM',
+    });
+    assert.equal(summary.latest?.status, 'COMPLETED');
+
+    const reversed = summariseJobHistory([older, newer], {
+      productId: PRODUCT_A,
+      channel: 'TELEGRAM',
+    });
+    assert.equal(reversed.latest?.status, 'COMPLETED');
+  });
+
+  it('breaks a createdAt tie by the scheduled instant', () => {
+    const summary = summariseJobHistory(
+      [
+        job({ status: 'COMPLETED', scheduledAt: '2026-12-23T09:00:00Z' }),
+        job({ status: 'PENDING', scheduledAt: '2026-12-24T09:00:00Z' }),
+      ],
+      { productId: PRODUCT_A, channel: 'TELEGRAM' },
+    );
+    assert.equal(summary.latest?.status, 'PENDING');
+  });
+
+  it('keeps the failed row\'s diagnostic reachable through the summary', () => {
+    const summary = summariseJobHistory(
+      [job({ status: 'FAILED', lastError: 'dispatch refused: STALE_APPROVAL' })],
+      { productId: PRODUCT_A, channel: 'TELEGRAM' },
+    );
+    assert.equal(summary.latest?.lastError, 'dispatch refused: STALE_APPROVAL');
   });
 });

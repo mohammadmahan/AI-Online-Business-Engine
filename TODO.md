@@ -7241,3 +7241,239 @@ local gates: 936 unit tests pass, 0 fail; typecheck, lint and db:check exit 0;
 `scripts/check-storefront-e2e.mjs` 102 pass, 0 fail.
 - [ ] **Unverified:** production migration/deployment and non-local media
 storage remain owner-gated; no external payment, SMS or provider call was made.
+
+
+### D-197 Phase 1 — exact bundle-bound single-shot scheduled Telegram/Instagram publishing — implemented, 2026-12-20
+
+Decision record: `DECISIONS.md` D-197 Phase 1 amendment. Local implementation
+only; no deployment, credential, live provider call or production migration.
+
+- [x] **Exact bundle binding.** `commerce/src/db/schema/social-publish-jobs.ts`
+      adds nullable `bundle_id`; migration
+      `commerce/drizzle/0018_social_publish_job_bundle.sql` is generated for the
+      column and `drizzle-kit check` passes offline. The migration is **not
+      applied** to any database. Job records/views carry `bundleId` in both
+      repositories.
+- [x] **Stage → approve → enqueue.** `scheduleApprovedSocialPostAction` stages
+      at the intended future slot, re-stages to verify the reviewed bundle,
+      calls canonical `approve` without `dispatch`, and inserts the job with the
+      exact bundle id. `approveScheduledSocialPublication` is covered by an
+      offline fake runner that proves no dispatch action is sent.
+- [x] **Channel-scoped dispatch.** `local/canonical/social_publish_local.py`
+      accepts an optional `channel` (`telegram`/`instagram`) on dispatch; only
+      that channel is sent while the other remains `NOT_STARTED` for its own
+      job. Existing locking, receipts, slot grace, snapshot drift and
+      two-channel default behavior are preserved.
+- [x] **Scheduler inputs.** `commerce/src/server/social-publish-inputs.ts`
+      rebuilds current product/media inputs by approved content hash and supplies
+      local media paths; the dispatcher passes them to canonical dispatch so
+      `SNAPSHOT_DRIFT` and local media handling are not skipped. Missing bundle,
+      missing approval, missing image or missing current inputs fail closed.
+- [x] **UI.** `SocialScheduleFields` exposes only Telegram/Instagram and hides
+      recurrence for Phase 1; scheduling requires the exact staged snapshot and
+      the approval checkbox, shows Tehran time/UTC and selected channel, and the
+      misleading C7 next-cycle claim is removed. Immediate publish remains
+      available through its existing approval gate.
+- [x] **Focused verification (offline):** TypeScript focused suites **100 pass /
+      0 fail** (dispatcher, inputs, schedule service/actions, worker, retry,
+      sandbox, panel/schedule components, publish bridge); Python
+      `local.tests.test_social_publish_local` **32 pass / 0 fail**; `npm run
+      typecheck`, `npm run lint`, and offline `npm run db:check` exit 0; no broad
+      suite, live-DB test or migration was run.
+- [ ] **Unverified / deferred:** migration 0018 was not applied to the demo or
+      harness database; no live Telegram/Instagram call was made; Telegram and
+      Instagram recurrence remains disabled in the approved scheduling path
+      (legacy recurrence rows and Bale/Eitaa behavior were not changed); social
+      workspace, editable drafts and AI-path changes remain out of scope.
+
+### D-197 Phase 2 — social workspace and revision-bound approval — implemented, 2026-12-21
+
+Decision record: `DECISIONS.md` D-197 Phase 2 amendment. Local implementation
+only; no deployment, credential, live provider call or production migration.
+
+- [x] **Editable draft table.** `commerce/src/db/schema/social-drafts.ts` adds
+      `commerce.social_drafts`; migration
+      `commerce/drizzle/0019_colorful_carmella_uniscione.sql` is generated and
+      `drizzle-kit check` passes offline. One draft per `(product_id, channel)`;
+      staging and approval are all-or-nothing pairs, both checked against
+      `revision`.
+- [x] **Approval binding.** `revision` is the unit of approval. An edit bumps it
+      and clears `staged_*`/`approved_*` in one statement
+      (`updateSocialDraftContent`), and scheduling requires
+      `approved_revision = revision` plus the slot the bundle was built for. An
+      approval therefore cannot survive an edit.
+- [x] **One channel per job, from the draft.** `scheduleSocialDraft` reads
+      `draft.channel` and takes no channel from the request, so a Telegram draft
+      cannot be scheduled onto Instagram. The job carries the exact
+      `bundle_id`; `approveScheduledSocialPublication` still never dispatches.
+- [x] **Duplicate guard.** One live publication per product/channel/instant,
+      keyed on channel and instant rather than bundle id, so an edited version
+      cannot be stacked on a queued minute and sent twice.
+- [x] **Workspace UI.** `/admin/social` lists drafts with revision and approval
+      state; `/admin/social/[id]` edits the text, previews the exact stored
+      version, runs stage → approve → schedule, and shows the channel queue. The
+      nav gains «انتشار شبکه‌های اجتماعی». The product page panel is unchanged.
+- [x] **Publication history in the workspace.** Each row on `/admin/social`
+      carries that draft's history, projected from the stored
+      `social_publish_jobs` rows by `summariseJobHistory`
+      (`commerce/src/lib/social-job-log.ts`): counts per lifecycle group
+      (queued / completed / failed / stopped), the newest row's status and Tehran
+      time, and the diagnostic of a failed one. It reads every draft's rows in
+      ONE query (`listSocialPublishJobsForProducts`), renders through
+      `SocialDraftHistoryLine`, and fabricates nothing: a draft with no rows says
+      so. No worker, adapter or external call is involved.
+- [x] **Deterministic seed.** A new draft is seeded from the existing B7 mock
+      renderer (`runCopyPreview`, provider `mock`, sealed network); the text is
+      then the merchant's own, sent verbatim with a merchant-authored `source`
+      block. No [redacted] or paid provider is required.
+- [x] **Focused verification (offline):** draft-rules, draft-service,
+      draft-action and editor-markup suites **52 pass / 0 fail**; history rules
+      and rendering **22 pass / 0 fail** (17 in `social-job-log`, 5 in the
+      history component); repository-wide `npm test` **1143 pass / 0 fail**;
+      Python
+      `local.tests.test_social_publish_local` **32 pass / 0 fail**; `npm run
+      typecheck`, `npm run lint` and offline `npm run db:check` exit 0.
+- [x] **Local browser walk-through (harness only).** On `http://127.0.0.1:13002`
+      using the existing development quick-login: created a draft, staged it at
+      a future Tehran slot, approved it, scheduled it (one `PENDING` job with the
+      exact bundle and channel), then edited the text and confirmed the approval
+      cleared and scheduling disabled. The walk-through found and fixed a
+      millisecond-format mismatch that made an approved draft un-schedulable. The
+      workspace row now also renders that draft's history
+      («تاریخچه (۱): ۱ در انتظار · آخرین: در انتظار»); a completed or failed row
+      could not be produced live because that would require running the worker or
+      fabricating a job, so those two states are covered by the component suite
+      instead.
+- [ ] **Unverified / deferred:** migration 0019 was applied ONLY to the isolated
+      harness `127.0.0.1:55431` (and the schema-only `drizzle` journal there);
+      the demo (`55433`), staging and production databases were not contacted.
+      No live Telegram/Instagram call was made and no real adapter was invoked.
+      Recurrence remains unavailable for Telegram/Instagram, and Bale/Eitaa keep
+      their existing sandbox path. The workspace has no approval-revocation
+      action beyond editing the text.
+
+### D-197 Phase 3 — delivery honesty, operable queue, and scheduling wiring — implemented, 2026-12-22
+
+Decision record: `DECISIONS.md` D-197 Phase 3 amendment. Local implementation
+only; no deployment, credential, live provider call or production migration.
+
+- [x] **Persisted delivery marker.** `commerce.social_publish_jobs` gains
+      `delivery_mode` (`mock` | `live`, NULL = unknown) through
+      `commerce/drizzle/0020_lethal_spitfire.sql`. The dispatcher reports the mode
+      from the same gates the bridge reads (flag AND credential); the worker
+      stores it on the completion. History is never re-derived from the current
+      environment flag, so a later flag flip cannot rewrite what a past row means.
+- [x] **Labels never claim a mock is a publication.** `socialJobStatusLabel` maps
+      a mock completion to «ثبت آزمایشی», a live one to «منتشر شد», and a
+      completion with no recorded mode to «ثبتشده (نامشخص)». The queue, the
+      history line (`summariseJobHistory` now splits completions by delivery) and
+      the operator job log all read it.
+- [x] **Persistent delivery banner.** `DeliveryBanner` +
+      `deliveryModeSummary()` render on both workspace pages from the server's own
+      gates; it prints the mode only — no token, no chat id, no URL.
+- [x] **Draft deletion is guarded.** `deleteSocialDraft` refuses while the same
+      product/channel has a `PENDING` or `RUNNING` job, with a Persian message
+      naming both ways forward, and never cancels the job as a side effect.
+      Deletion stays hard for drafts without a live job.
+- [x] **Queue actions are wired.** The draft editor passes cancel/retry/dismiss to
+      `SocialPublishQueue`, re-reads the queue through `listSocialPublicationJobsAction`
+      after each action and reports a Persian success or error. The component now
+      renders a button ONLY when its handler exists, so an unavailable action is
+      absent rather than dead.
+- [x] **Approved drafts are schedulable after reload.** The schedule fields are
+      hydrated from the stored staged slot on first render, and a slot that has
+      simply passed is named as such instead of being reported as a mismatch.
+- [x] **Scheduler wiring documented, not started.** The runner's default endpoint
+      moves from port 3000 (the control plane) to the commerce dev port 13002;
+      `SOCIAL_JOBS_DISPATCH_TOKEN` and `SOCIAL_JOBS_DISPATCH_URL` are documented in
+      `.env.example` with no values. No token was set and the runner was not
+      started.
+- [x] **Raw codes become Persian sentences.** `describeJobFailure` maps the
+      publishing path's codes (`SLOT_PASSED`, `SNAPSHOT_DRIFT`,
+      `SOCIAL_DISPATCH_NOT_CONFIGURED`, …) to merchant sentences while keeping the
+      code and the stored diagnostic as subordinate text. Longest code wins, so
+      `SOCIAL_DISPATCH_NOT_CONFIGURED` is not read as `NOT_CONFIGURED`.
+- [x] **UI and consistency.** The editor's hand-rolled state pill is the shared
+      `Badge`; raw Latin enums leave the workspace rows; the queue uses
+      `formatCountFa`; textareas carry `dir="auto"`; the scheduler is a responsive
+      grid (channel/date/time stack cleanly at 393 px with no horizontal
+      overflow); a disabled primary loses its fill; `/admin/social` gains a
+      `loading.tsx`; the workspace drops «ارسال اکنون» (it had no such action);
+      the approval card moves above the edit form (347 px instead of ~1,100 px
+      from the top); the SEO/ratio block collapses into «تنظیمات تکمیلی»; the
+      duplicated product title and the repeated product-status wording are gone.
+- [x] **Selector marks existing drafts.** The create form receives
+      `takenChannels`, labels a taken pair («— پیشنویس تلگرام دارد»), disables it,
+      starts on the first free product and explains a blocked pair. The rule stays
+      per (product, channel).
+- [x] **Image ownership at save time.** `updateSocialDraft` checks that every
+      selected image belongs to the product's gallery and refuses with a Persian
+      message before anything is written; the revision model is unchanged, so an
+      edit still invalidates the approval.
+- [x] **Verification.** Repository-wide `npm test` **1194 pass / 0 fail**;
+      `npm run typecheck`, `npm run lint`, `npm run db:check` and `npm run build`
+      exit 0 (build warnings are pre-existing, in `instrumentation.ts` and
+      `media/*`). Migration `0020` was applied ONLY to the harness
+      `127.0.0.1:55431`; the three existing jobs (including the pending
+      `f80e8dd5…`) are byte-identical afterwards with `delivery_mode` NULL.
+      Browser walk-through of both pages on `13002` (desktop and 393 px) with no
+      publishing action performed.
+- [ ] **Unverified / deferred:** no real send (flags stay false, no credential
+      used), the scheduler was not started, no queued job was dispatched, and the
+      dispatch endpoint still refuses without a configured token. The product
+      page's `SocialPublishPanel` remains a second, older approval surface.
+
+
+
+### D-197 Phase 4 — workspace sole approval surface, legacy cleanup and controlled mock dispatch rehearsal — implemented, 2026-12-22
+
+Decision record: `DECISIONS.md` D-197 Phase 4 amendment. Local implementation
+only; no deployment, live provider call, production migration, commit or push.
+
+- [x] **Single approval surface and dead-code removal.**
+      `commerce/src/app/admin/products/[id]/edit/page.tsx` no longer imports or
+      mounts `SocialPublishPanel` and no longer reads the product gallery for
+      it. The legacy component, its preview helper, the panel-only server
+      actions and the in-memory staged-publication session were removed
+      (`social-publish-panel.tsx`, `social-publish-preview.tsx`,
+      `server/actions/social-publish.ts`, `server/social-publish-session.ts`)
+      together with their panel-only tests and the now-unused
+      `buildStageRequest` helper. Shared draft, scheduling, approval, bundle,
+      dispatcher, worker and adapter code used by `/admin/social` is retained.
+      `ProductEditForm` and its `CopyPreviewPanel` remain; the copy-preview
+      brief is still remembered for that panel. The workspace
+      `/admin/social` is the sole normal approval and publishing path.
+      `commerce/src/__tests__/product-edit-social-workspace.test.ts` pins the
+      removal.
+- [x] **Controlled mock dispatch rehearsal.** One disposable Instagram job
+      (`908653d8-1cfc-42ea-bf2e-3482be655048`) was created through
+      `createSocialDraft` → `updateSocialDraft` → `stageSocialDraft` →
+      `approveSocialDraft` → `scheduleSocialDraft` at
+      `2026-12-22T11:19:00Z` (14:49 Tehran), using the deterministic B7 seed
+      and a clearly marked `LOCAL REHEARSAL — mock dispatch` draft. Both live
+      flags stayed false. A throwaway token was injected into the server and the
+      one-shot runner, `npm run scheduler:social-jobs -- --once` reported
+      `claimed=1 completed=1`, and the job finished `COMPLETED` with
+      `delivery_mode='mock'`; the canonical ledger recorded the Instagram mock
+      receipt `MOCK_PUB_2` and left Telegram `NOT_STARTED`. The preserved job
+      `f80e8dd5-3845-4b8b-8089-8755c98e5bd4` remained byte-identical (row hash
+      `2cdadabe3af698202ef25c56690bab0d260af55cf50b4c4fb063a072d6dd0d85`).
+      The one-shot runner exited, the server was restarted without the token,
+      and the token file was removed. The rehearsal draft and job remain as
+      evidence; the throwaway draft is `fc2447d1-db19-4348-95f8-5a2da15c705b`
+      (product `7f84624a-bf7c-445c-80cb-24af597ff420`, Instagram revision 2).
+- [x] **Verification.** Product edit page browser check showed no
+      `data-testid="social-publish"` and no immediate-publish heading while the
+      edit form and copy preview remained. Focused and repository-wide tests,
+      typecheck, lint and build were run after the change (exact counts in the
+      completion report). No scheduler was left running and no live external
+      API was contacted.
+- [ ] **Unverified / deferred:** no live Telegram/Instagram send; the `55433`
+      demo database was not contacted; migration `0020` was already applied to
+      the harness in Phase 3 and no new migration was added here. The preserved
+      pending job `f80e8dd5-3845-4b8b-8089-8755c98e5bd4` remains intentionally
+      `PENDING` at `2026-12-23T09:00:00Z` (12:30 Tehran), attempts 0,
+      `delivery_mode` null, pending an explicit operator decision; it must not
+      be treated as successfully scheduled live publishing. Dispatch after
+      `2026-12-23T09:15:00Z` exceeds `SLOT_GRACE=15 minutes` and would be
+      refused as `SLOT_PASSED`; no dispatch was performed here.

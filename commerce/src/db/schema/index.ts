@@ -43,6 +43,7 @@ export { customers, orders, orderItems, orderStatusHistory } from './ordering';
 export { notificationOutbox } from './notifications';
 export { socialPostOutbox } from './social';
 export { socialPublishJobs } from './social-publish-jobs';
+export { socialDrafts } from './social-drafts';
 export { operationalAlerts } from './operational-alerts';
 export { stockMovements } from './stock-movements';
 export { coupons } from './promotions';

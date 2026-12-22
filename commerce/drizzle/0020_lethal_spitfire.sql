@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."social_publish_jobs" ADD COLUMN "delivery_mode" text;--> statement-breakpoint
+ALTER TABLE "commerce"."social_publish_jobs" ADD CONSTRAINT "social_publish_jobs_delivery_mode_known" CHECK ("commerce"."social_publish_jobs"."delivery_mode" is null or "commerce"."social_publish_jobs"."delivery_mode" in ('mock', 'live'));

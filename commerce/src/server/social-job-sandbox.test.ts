@@ -83,6 +83,7 @@ function job(channel: SocialPublishJobRecord['channel'], iteration: number, repe
     id,
     parentJobId: null,
     productId: PRODUCT.id,
+    bundleId: null,
     channel,
     scheduledAt: DUE,
     status: 'RUNNING' as const,
@@ -130,7 +131,7 @@ describe('D-198 A6 — Bale and Eitaa dispatch', () => {
     const { dispatch, requests } = recordingDispatcher({ SOCIAL_BALE_CHAT_ID: 'bale-42' });
     const result = await dispatch(job('BALE', 1));
 
-    assert.deepEqual(result, { status: 'PUBLISHED' });
+    assert.deepEqual(result, { status: 'PUBLISHED', delivery: 'mock' });
     assert.equal(requests.length, 1);
     const [request] = requests;
     assert.equal(request?.channel, 'BALE');
@@ -147,7 +148,7 @@ describe('D-198 A6 — Bale and Eitaa dispatch', () => {
     const { dispatch, requests } = recordingDispatcher();
     const result = await dispatch(job('EITAA', 1));
 
-    assert.deepEqual(result, { status: 'PUBLISHED' });
+    assert.deepEqual(result, { status: 'PUBLISHED', delivery: 'mock' });
     const [request] = requests;
     assert.equal(request?.channel, 'EITAA');
     assert.equal(request?.keyboard, null);
@@ -158,7 +159,7 @@ describe('D-198 A6 — Bale and Eitaa dispatch', () => {
   it('rotates the caption across iterations, so a chain is never one repeated post', async () => {
     const { dispatch, requests } = recordingDispatcher();
     for (const iteration of [1, 2, 3]) {
-      assert.deepEqual(await dispatch(job('BALE', iteration)), { status: 'PUBLISHED' });
+      assert.deepEqual(await dispatch(job('BALE', iteration)), { status: 'PUBLISHED', delivery: 'mock' });
     }
 
     const texts = requests.map((request) => request.text);

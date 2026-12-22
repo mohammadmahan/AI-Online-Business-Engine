@@ -47,7 +47,13 @@ const TIMEOUT_ENV = 'SOCIAL_JOBS_DISPATCH_HTTP_TIMEOUT_MS';
 const HEALTH_ENV = 'SOCIAL_JOBS_RUNNER_HEALTH_PORT';
 const HEALTH_HOST = '127.0.0.1';
 
-const DEFAULT_URL = 'http://127.0.0.1:3000/api/internal/social-jobs/dispatch';
+/**
+ * The commerce dev server's own port (see `next dev -p 13002` in the project's
+ * start command). It used to default to 3000, which on this machine is the
+ * CONTROL PLANE — its `POST` 404s, so a correctly configured runner still could
+ * not drain a job. `SOCIAL_JOBS_DISPATCH_URL` still overrides this.
+ */
+const DEFAULT_URL = 'http://127.0.0.1:13002/api/internal/social-jobs/dispatch';
 const DEFAULT_INTERVAL_MS = 60_000;
 const MIN_INTERVAL_MS = 1_000;
 const MAX_INTERVAL_MS = 3_600_000;

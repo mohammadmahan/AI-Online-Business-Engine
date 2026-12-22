@@ -41,8 +41,8 @@ describe('SocialPublishQueue', () => {
     assert.match(html, /data-job-status="PENDING"/);
     assert.match(html, /data-job-badge/);
     assert.equal(html.includes('در انتظار'), true);
-    assert.equal(html.includes('تکرار 1 از 2'), true);
-    assert.equal(html.includes('هر 24 ساعت'), true);
+    assert.equal(html.includes('تکرار ۱ از ۲'), true);
+    assert.equal(html.includes('هر ۲۴ ساعت'), true);
     assert.equal(html.includes('تلگرام'), true);
   });
 
@@ -74,7 +74,8 @@ describe('SocialPublishQueue', () => {
     const expected: Record<SocialPublishJobStatus, string> = {
       PENDING: 'در انتظار',
       RUNNING: 'در حال انتشار',
-      COMPLETED: 'منتشر شد',
+      // A completion with no recorded delivery is unknown, never «منتشر شد».
+      COMPLETED: 'ثبت‌شده (نامشخص)',
       FAILED: 'ناموفق',
       CANCELLED: 'لغو شد',
       SKIPPED_OUT_OF_STOCK: 'رد شد (ناموجود)',
@@ -138,7 +139,7 @@ describe('SocialPublishQueue', () => {
       assert.match(html, /data-dismiss-job/, `${status} dismiss`);
       assert.equal(html.includes('اجرای دوباره'), true);
       assert.equal(html.includes('کنار گذاشتن'), true);
-      assert.equal(html.includes('تلاش 3 از ۳'), true);
+      assert.equal(html.includes('تلاش ۳ از ۳'), true);
     }
 
     for (const status of ['PENDING', 'RUNNING', 'COMPLETED', 'CANCELLED'] as const) {

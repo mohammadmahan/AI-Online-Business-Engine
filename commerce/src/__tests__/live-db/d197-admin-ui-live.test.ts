@@ -8,10 +8,8 @@ import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
-import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { SocialPublishPanel } from '@/components/admin/social-publish-panel';
 import {
   SocialPublishQueue,
   type SocialQueueJob,
@@ -179,7 +177,6 @@ describe(
     let repo!: CommerceRepository;
     let productId = '';
     let jobId = '';
-    let childJobId = '';
     let server: Server | null = null;
     let endpointUrl = '';
 
@@ -267,6 +264,7 @@ describe(
       assert.deepEqual(
         constraints.rows.map((row) => row.n),
         [
+          'social_publish_jobs_attempts_non_negative',
           'social_publish_jobs_failure_has_reason',
           'social_publish_jobs_interval_consistent',
           'social_publish_jobs_interval_range',
@@ -276,13 +274,7 @@ describe(
       );
     });
 
-    it('renders the Admin panel and its schedule inputs with Tehran conversion and preview', () => {
-      const panel = renderToStaticMarkup(
-        createElement(SocialPublishPanel, { productId, images: [] }),
-      );
-      assert.equal(panel.includes('ارسال اکنون'), true);
-      assert.equal(panel.includes('زمان‌بندی'), true);
-
+    it('computes the Tehran schedule inputs and preview', () => {
       // Tehran 09:00 is UTC 05:30; the browser timezone never decides the send.
       const start = tehranWallTimeToUtc('2030-01-08', '09:00');
       assert.ok(start);
@@ -313,12 +305,14 @@ describe(
       const scheduled = await scheduleSocialPublication(
         repo,
         productId,
-        { channel: 'TELEGRAM', scheduledAt: dueAt, repeatCount: 2, intervalHours: 24 },
+        { channel: 'TELEGRAM', scheduledAt: dueAt },
         now,
+        'bundle|d197-live',
       );
       assert.equal(scheduled.ok, true);
       if (!scheduled.ok) return;
       jobId = scheduled.job.id;
+      assert.equal(scheduled.job.bundleId, 'bundle|d197-live');
 
       const rows = queueRows(await listSocialPublications(repo, productId));
       assert.equal(rows.length, 1);
@@ -328,8 +322,7 @@ describe(
       assert.match(html, /data-testid="social-publish-queue"/);
       assert.equal(html.includes('data-job-status="PENDING"'), true);
       assert.equal(html.includes('در انتظار'), true);
-      assert.equal(html.includes('تکرار 1 از 2'), true);
-      assert.equal(html.includes('هر 24 ساعت'), true);
+      assert.equal(html.includes('تکرار 1 از 1'), true);
       assert.equal(html.includes(`data-cancel-job="${jobId}"`), true);
       assert.equal(html.includes(formatTehranInstant(rows[0]?.scheduledAt as string)), true);
     });
@@ -337,6 +330,17 @@ describe(
     it('runs the real scheduler runner against the due job and persists PENDING → COMPLETED', async () => {
       const dispatcher = createLedgerSocialJobDispatcher({
         runPublish: approvedLedger(productId),
+        repository: repo,
+        loadCurrentInputs: async () => ({
+          ok: true,
+          currentInputs: {
+            id: productId,
+            title: 'fixture product',
+            descriptionRaw: '',
+            metaDescription: '',
+            media: [{ media_hash: 'a'.repeat(64), storage_path: '/tmp/d197-fixture.jpg' }],
+          },
+        }),
       });
 
       server = createServer((request, response) => {
@@ -402,20 +406,15 @@ describe(
       assert.equal(parent?.status, 'COMPLETED');
 
       const pending = await repo.listPendingSocialPublishJobs(productId);
-      assert.equal(pending.length, 1, 'the recurrence handler must insert iteration 2');
-      childJobId = pending[0]?.id as string;
-      assert.equal(pending[0]?.parentJobId, jobId);
-      assert.equal(pending[0]?.currentIteration, 2);
+      assert.deepEqual(pending, [], 'Phase 1 Telegram/Instagram scheduling is single-shot');
 
       const rows = queueRows(await listSocialPublications(repo, productId));
       const html = renderToStaticMarkup(
         SocialPublishQueue({ jobs: rows, onCancel: () => undefined }),
       );
       assert.equal(html.includes(`data-job="${jobId}"`), true);
-      assert.equal(html.includes('منتشر شد'), true);
-      assert.equal(html.includes(`data-job="${childJobId}"`), true);
-      assert.equal(html.includes('در انتظار'), true);
-      assert.equal(html.includes(`data-cancel-job="${childJobId}"`), true);
+      assert.equal(html.includes('ثبت آزمایشی'), true);
+      assert.equal(html.includes('منتشر شد'), false);
       assert.equal(html.includes(`data-cancel-job="${jobId}"`), false);
     });
   },

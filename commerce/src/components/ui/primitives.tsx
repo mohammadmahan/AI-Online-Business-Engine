@@ -211,7 +211,12 @@ const destructiveButton =
   `${buttonBase} border-danger bg-danger text-on-danger shadow-sm hover:bg-danger/90 hover:shadow-md active:bg-danger/95 focus-visible:border-danger focus-visible:ring-danger/20`;
 
 export const buttonClass = {
-  primary: `${buttonBase} border-primary bg-primary text-on-primary shadow-sm hover:bg-primary/90 hover:shadow-md active:bg-primary/95`,
+  /**
+   * A disabled primary drops its fill entirely: at 55% opacity the indigo still
+   * read as "press me", which is worse than no styling at all for the one control
+   * whose state matters (the social scheduler's «زمان‌بندی»).
+   */
+  primary: `${buttonBase} border-primary bg-primary text-on-primary shadow-sm hover:bg-primary/90 hover:shadow-md active:bg-primary/95 disabled:border-edge disabled:bg-surface-muted disabled:text-ink-muted`,
   secondary: secondaryButton,
   neutral: secondaryButton,
   ghost: `${buttonBase} border-transparent bg-transparent text-ink shadow-none hover:bg-surface-muted hover:shadow-none active:bg-surface-muted`,

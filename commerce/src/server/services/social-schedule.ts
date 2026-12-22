@@ -61,12 +61,17 @@ function refuse(
  *
  * The product must exist before a job may point at it: a schedule for a deleted
  * product would fail every iteration for no useful reason.
+ *
+ * When `bundleId` is supplied (the approved scheduling path), the job is bound
+ * to that exact canonical bundle and is single-shot for Telegram/Instagram in
+ * Phase 1. Legacy callers without a bundle keep the existing queue-only shape.
  */
 export async function scheduleSocialPublication(
   repository: CommerceRepository,
   productId: unknown,
   input: unknown,
   now: Date = new Date(),
+  bundleId: string | null = null,
 ): Promise<ScheduleSocialPublicationResult> {
   if (!isUuid(productId)) {
     return refuse('NOT_FOUND', 'محصول مورد نظر پیدا نشد.');
@@ -85,6 +90,24 @@ export async function scheduleSocialPublication(
     );
   }
   const schedule = validated.value;
+  const exactBundle = bundleId === null ? null : bundleId.trim();
+  if (bundleId !== null) {
+    if (exactBundle === '') {
+      return refuse('VALIDATION_ERROR', 'شناسهٔ انتشار تأییدشده مشخص نیست.');
+    }
+    if (schedule.channel !== 'TELEGRAM' && schedule.channel !== 'INSTAGRAM') {
+      return refuse(
+        'VALIDATION_ERROR',
+        'انتشار زمان‌بندی‌شده با متن تأییدشده فقط برای تلگرام و اینستاگرام است.',
+      );
+    }
+    if (schedule.repeatCount !== 1 || schedule.intervalHours !== null) {
+      return refuse(
+        'VALIDATION_ERROR',
+        'در این مرحله انتشار تلگرام و اینستاگرام یک‌باره است؛ تکرار غیرفعال است.',
+      );
+    }
+  }
 
   // The id is generated here, not by the database, so the idempotency key exists
   // before the insert (D-197 §1).
@@ -92,6 +115,7 @@ export async function scheduleSocialPublication(
   const job = await repository.createSocialPublishJob({
     id,
     productId,
+    bundleId: exactBundle,
     channel: schedule.channel,
     scheduledAt: schedule.scheduledAt,
     repeatCount: schedule.repeatCount,
@@ -100,6 +124,84 @@ export async function scheduleSocialPublication(
     idempotencyKey: buildIdempotencyKey(id, 1, schedule.scheduledAt),
   });
   return { ok: true, job };
+}
+
+export type SocialApproveRunner = (
+  request: { action: 'approve'; actor: string; bundle_id: string },
+  options: { authorized: boolean },
+) => Promise<
+  | { ok: true; document: Record<string, unknown> }
+  | { ok: false; code: string; message: string }
+>;
+
+/**
+ * Phase 1 — call `approve` and enqueue the exact bundle without dispatching.
+ *
+ * The canonical ledger is the only approval authority. This helper never sends
+ * a `dispatch` action; the worker owns that step after the scheduled time.
+ */
+export async function approveScheduledSocialPublication(
+  repository: CommerceRepository,
+  runPublish: SocialApproveRunner,
+  input: {
+    actor: string;
+    bundleId: string;
+    productId: unknown;
+    scheduleInput: unknown;
+    now?: Date;
+  },
+): Promise<ScheduleSocialPublicationResult> {
+  const now = input.now ?? new Date();
+  const bundleId = input.bundleId.trim();
+  if (bundleId === '') {
+    return refuse('VALIDATION_ERROR', 'شناسهٔ انتشار تأییدشده مشخص نیست.');
+  }
+  if (!isUuid(input.productId)) {
+    return refuse('NOT_FOUND', 'محصول مورد نظر پیدا نشد.');
+  }
+  const product = await repository.getProductForEdit(input.productId);
+  if (product === null) {
+    return refuse('NOT_FOUND', 'محصول مورد نظر پیدا نشد.');
+  }
+  const validated = validateSocialSchedule(input.scheduleInput, now);
+  if (!validated.ok) {
+    return refuse(
+      'VALIDATION_ERROR',
+      'زمان‌بندی انتشار معتبر نیست؛ مقادیر مشخص‌شده را اصلاح کنید.',
+      validated.issues,
+    );
+  }
+  if (
+    validated.value.channel !== 'TELEGRAM' &&
+    validated.value.channel !== 'INSTAGRAM'
+  ) {
+    return refuse(
+      'VALIDATION_ERROR',
+      'انتشار زمان‌بندی‌شده با متن تأییدشده فقط برای تلگرام و اینستاگرام است.',
+    );
+  }
+  if (validated.value.repeatCount !== 1 || validated.value.intervalHours !== null) {
+    return refuse(
+      'VALIDATION_ERROR',
+      'در این مرحله انتشار تلگرام و اینستاگرام یک‌باره است؛ تکرار غیرفعال است.',
+    );
+  }
+
+  const approved = await runPublish(
+    { action: 'approve', actor: input.actor, bundle_id: bundleId },
+    { authorized: true },
+  );
+  if (!approved.ok) {
+    return refuse('VALIDATION_ERROR', approved.message);
+  }
+
+  return scheduleSocialPublication(
+    repository,
+    input.productId,
+    input.scheduleInput,
+    now,
+    bundleId,
+  );
 }
 
 /** The product's recent jobs (queue + history), newest first. */

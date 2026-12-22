@@ -362,3 +362,63 @@ describe('runDueSocialJobs — failures and the lease', () => {
     assert.equal((await repository.getSocialPublishJob(job.id))?.status, 'COMPLETED');
   });
 });
+
+/**
+ * D-197 Phase 3 — the worker stores the delivery the dispatcher reported.
+ *
+ * The row is the record, not the flag: the panel reads `deliveryMode` and never
+ * asks the environment what happened yesterday. A dispatcher that reports nothing
+ * leaves the column null, which the UI shows as «نامشخص».
+ */
+describe('runDueSocialJobs — delivery is recorded, not inferred', () => {
+  it('stores "mock" on a mock completion', async () => {
+    const repository = createMemoryRepository();
+    const productId = await seedProduct(repository);
+    const job = await seedJob(repository, productId);
+
+    const report = await runDueSocialJobs(repository, {
+      dispatch: async () => ({ status: 'PUBLISHED', delivery: 'mock' }),
+      now: NOW,
+    });
+    assert.equal(report.completed, 1);
+
+    const stored = await repository.getSocialPublishJob(job.id);
+    assert.equal(stored?.status, 'COMPLETED');
+    assert.equal(stored?.deliveryMode, 'mock');
+  });
+
+  it('stores "live" on a live completion', async () => {
+    const repository = createMemoryRepository();
+    const productId = await seedProduct(repository);
+    const job = await seedJob(repository, productId);
+
+    await runDueSocialJobs(repository, {
+      dispatch: async () => ({ status: 'PUBLISHED', delivery: 'live' }),
+      now: NOW,
+    });
+    assert.equal((await repository.getSocialPublishJob(job.id))?.deliveryMode, 'live');
+  });
+
+  it('leaves it null when the dispatcher reports nothing, so the UI may say unknown', async () => {
+    const repository = createMemoryRepository();
+    const productId = await seedProduct(repository);
+    const job = await seedJob(repository, productId);
+
+    await runDueSocialJobs(repository, { dispatch: published(), now: NOW });
+    assert.equal((await repository.getSocialPublishJob(job.id))?.deliveryMode ?? null, null);
+  });
+
+  it('never records a delivery on a failed attempt', async () => {
+    const repository = createMemoryRepository();
+    const productId = await seedProduct(repository);
+    const job = await seedJob(repository, productId);
+
+    await runDueSocialJobs(repository, {
+      dispatch: async () => ({ status: 'FAILED', error: 'dispatch refused: SLOT_PASSED', delivery: 'mock' }),
+      now: NOW,
+    });
+    const stored = await repository.getSocialPublishJob(job.id);
+    assert.equal(stored?.status, 'PENDING');
+    assert.equal(stored?.deliveryMode ?? null, null);
+  });
+});

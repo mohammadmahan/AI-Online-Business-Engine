@@ -150,6 +150,7 @@ describe('views and cancellability', () => {
     id: '6c1f3a1e-1111-4222-a333-444444444444',
     parentJobId: null,
     productId: '02c012ec-117c-4ac0-9b5c-0cb9fd89344a',
+    bundleId: null,
     channel: 'TELEGRAM',
     scheduledAt: new Date('2030-01-01T09:00:00.000Z'),
     status: 'PENDING',

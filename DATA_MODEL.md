@@ -795,7 +795,11 @@ The logical model above is unchanged. This section records the physical
 Commerce (PostgreSQL, D-172) table that D-197 added, so the implementation and
 the model cannot drift. The frozen Drizzle migration is
 `commerce/drizzle/0011_secret_komodo.sql`; it is generated, not applied by
-D-197.
+D-197. The Phase 1 exact-bundle amendment is
+`commerce/drizzle/0018_social_publish_job_bundle.sql`; the Phase 2 workspace
+table (§14.2) is `commerce/drizzle/0019_colorful_carmella_unuscione.sql`. Only
+the isolated development harness (`127.0.0.1:55431`) has these applied; no
+demo, staging or production database was migrated.
 
 ### 14.1 `social_publish_jobs` (D-197 — implemented)
 
@@ -808,6 +812,7 @@ media hash or payload text.
 | `id` | `uuid` | Primary key, `defaultRandom()`. |
 | `parent_job_id` | `uuid` | NULL, self-reference to `social_publish_jobs.id`, `onDelete: cascade`. NULL for iteration 1. |
 | `product_id` | `uuid` | NOT NULL, references `products.id`, `onDelete: cascade`. |
+| `bundle_id` | `text` | NULL for legacy rows. Phase 1 records the exact approved `social-bundle|<key>` identity; the dispatcher fails closed when it is absent. |
 | `channel` | `social_channel` enum | NOT NULL; `TELEGRAM` or `INSTAGRAM`. |
 | `scheduled_at` | `timestamptz` | NOT NULL; UTC trigger time. |
 | `status` | `social_publish_job_status` enum | NOT NULL, default `PENDING`; `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`, `CANCELLED`, `SKIPPED_OUT_OF_STOCK`. |
@@ -837,3 +842,63 @@ row older than 15 minutes is classified `FAILED` with
 `lease expired; no receipt` and is never re-sent. A completed iteration with
 `current_iteration < repeat_count` inserts its child row in the same
 transaction; a failed or skipped iteration inserts nothing, so the chain stops.
+
+**Phase 1 — exact bundle and single-shot Telegram/Instagram scheduling.**
+Approved scheduling stages at the intended future slot, approves without
+dispatching, and enqueues one row per selected channel with the exact
+`bundle_id`. The dispatcher sends only the row's channel and passes current
+product/media inputs so snapshot drift is checked. Telegram/Instagram admin
+scheduling is single-shot (`repeat_count = 1`) in this phase; recurrence
+remains for existing rows and Bale/Eitaa until per-iteration bundle approval
+exists.
+
+### 14.2 `social_drafts` (D-197 Phase 2 — implemented)
+
+The social workspace's editable draft: one row is the working text for ONE
+product on ONE channel. It is the source of what gets staged, and it stores
+**no** approval state machine of its own — the canonical M2 lifecycle remains
+the only approval authority, and `staged_bundle_id` is a pointer into it.
+Frozen migration: `commerce/drizzle/0019_colorful_carmella_unuscione.sql`.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `id` | `uuid` | Primary key, `defaultRandom()`. |
+| `product_id` | `uuid` | NOT NULL, references `products.id`, `onDelete: cascade`. |
+| `channel` | `social_channel` enum | NOT NULL; check restricts to `TELEGRAM`/`INSTAGRAM` (the two the canonical ledger can publish). |
+| `caption` | `text` | NOT NULL, default `''`; Instagram caption, ≤ 2200 chars. |
+| `telegram_text` | `text` | NOT NULL, default `''`; Telegram body, ≤ 1024 chars. |
+| `hashtags` | `jsonb` | NOT NULL, default `[]`; array check; stored without the leading `#`, 1..30 at stage time. |
+| `meta_description` | `text` | NOT NULL, default `''`; ≤ 160 chars, 50..160 at stage time. |
+| `seo_keywords` | `jsonb` | NOT NULL, default `[]`; array check; 1..15 at stage time. |
+| `image_ids` | `jsonb` | NOT NULL, default `[]`; array check; product image ids in publish order, 1..10 at stage time. |
+| `aspect_ratio` | `text` | NOT NULL, default `4:5`; check restricts to the D-069 closed set. |
+| `revision` | `integer` | NOT NULL, default `1`; ≥ 1. Increments on every content edit; **the unit of approval**. |
+| `staged_bundle_id` | `text` | NULL; the exact canonical bundle staged for `staged_revision`. |
+| `staged_slot` | `timestamptz` | NULL; the slot that bundle was built for (the bundle key includes it). |
+| `staged_revision` | `integer` | NULL; ≤ `revision`. Staging is all-or-nothing with the two columns above. |
+| `approved_revision` | `integer` | NULL; ≤ `revision`. Set only after the canonical `approve` succeeded. |
+| `approved_at` | `timestamptz` | NULL; paired with `approved_revision` by a check. |
+| `approved_by` | `text` | NULL; the admin username that approved. |
+| `created_by` | `text` | NOT NULL, default `''`. |
+| `created_at` / `updated_at` | `timestamptz` | NOT NULL, `defaultNow()`. |
+
+Indexes and constraints (enforced in the database):
+
+- UNIQUE index on `(product_id, channel)` — one working draft per product per
+  channel, so the workspace list cannot show two indistinguishable rows.
+- Index on `(channel, updated_at)` (the workspace list order).
+- Check `(staged_bundle_id is null) = (staged_slot is null)` **and**
+  `(staged_bundle_id is null) = (staged_revision is null)`.
+- Check `(approved_at is null) = (approved_revision is null)`.
+- Check `staged_revision <= revision` and `approved_revision <= revision`,
+  which is what makes an approval describe a version that still exists.
+
+**Approval binding.** A content edit is ONE statement: it bumps `revision` and
+clears `staged_*` and `approved_*`, so an approval can never come to describe
+text the merchant did not approve. Scheduling additionally requires
+`approved_revision = revision`, `staged_slot` equal to the requested slot, the
+draft's OWN channel (never a request value), a re-stage that yields the same
+bundle id, and no live job for that product/channel/instant. Recurrence stays
+unavailable: the schedule path always sends `repeat_count = 1` with a null
+interval.
+

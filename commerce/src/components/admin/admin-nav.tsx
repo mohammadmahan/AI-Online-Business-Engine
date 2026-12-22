@@ -20,6 +20,7 @@ export type ShellNavIcon =
   | 'orders'
   | 'jobs'
   | 'promotions'
+  | 'social'
   | 'assistant';
 
 export interface ShellNavItem {
@@ -47,6 +48,9 @@ export const PANEL_SECTIONS: ReadonlyArray<{ title: string | null; items: readon
     items: [
       { href: '/admin/orders', label: 'سفارش‌ها', icon: 'orders' },
       { href: '/admin/promotions', label: 'تخفیف‌ها', icon: 'promotions' },
+      // D-197 Phase 2 — the social workspace owns drafts, approval and the
+      // queue; the product page keeps only the "review and send now" panel.
+      { href: '/admin/social', label: 'انتشار شبکه‌های اجتماعی', icon: 'social' },
       { href: '/admin/jobs', label: 'گزارش کارها', icon: 'jobs' },
       { href: '/admin/assistant', label: 'دستیار هوش مصنوعی', icon: 'assistant' },
     ],

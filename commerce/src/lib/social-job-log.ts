@@ -1,5 +1,7 @@
 import type { SocialChannel, SocialPublishJobStatus } from '@/db/schema';
 
+import type { SocialJobDeliveryMode } from '@/lib/social-schedule';
+
 /**
  * D-198 Milestone 3 — the operator's job log.
  *
@@ -111,3 +113,114 @@ export function hasDiagnostic(row: {
     ? true
     : row.lastError !== null || row.lastErrorStack !== null;
 }
+
+/**
+ * D-197 Phase 2 — one draft's publication history, derived from the SAME job
+ * rows the queue and the operator log already read.
+ *
+ * Nothing here is a new record: the summary is a projection of stored
+ * `social_publish_jobs` statuses, so "۳ منتشرشده · ۱ ناموفق" can never claim a
+ * send that no row recorded. The three groups are the lifecycle's own, not a
+ * second vocabulary:
+ *
+ *  - `pending`  — `PENDING` + `RUNNING` (queued or claimed, not finished);
+ *  - `completed`— `COMPLETED` (a durable receipt exists);
+ *  - `failed`   — `FAILED` + `DEAD_LETTER` (both are terminal failures the
+ *                 merchant can still retry);
+ *  - `stopped`  — `CANCELLED` + `SKIPPED_OUT_OF_STOCK` (never sent by design).
+ */
+export interface JobHistoryJob {
+  productId: string;
+  channel: string;
+  status: SocialPublishJobStatus;
+  /** When the send is/was due. */
+  scheduledAt: Date | string;
+  /** When the row was created — the tie-break for "newest". */
+  createdAt: Date | string;
+  lastError: string | null;
+  /** D-197 Phase 3 — how a completion was delivered; absent = unknown. */
+  deliveryMode?: SocialJobDeliveryMode | null;
+}
+
+export interface JobHistorySummary {
+  /** The newest row for this product/channel, or `null` when none exists. */
+  latest: JobHistoryJob | null;
+  total: number;
+  pending: number;
+  /** Every completion, whatever its delivery. */
+  completed: number;
+  /**
+   * Completions split by what they actually did. `unknown` is a completion whose
+   * mode was never recorded — it may not be counted as a publication.
+   */
+  completedLive: number;
+  completedMock: number;
+  completedUnknown: number;
+  failed: number;
+  stopped: number;
+}
+
+export const EMPTY_JOB_HISTORY: JobHistorySummary = {
+  latest: null,
+  total: 0,
+  pending: 0,
+  completed: 0,
+  completedLive: 0,
+  completedMock: 0,
+  completedUnknown: 0,
+  failed: 0,
+  stopped: 0,
+};
+
+function instant(value: Date | string): number {
+  const at = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(at.getTime()) ? 0 : at.getTime();
+}
+
+/**
+ * Summarise the rows that belong to ONE product on ONE channel.
+ *
+ * Order-independent on purpose: the caller may pass one product's rows or a
+ * whole page of the shop's, and "newest" is decided here by `createdAt` (then
+ * `scheduledAt`) rather than trusting the order it arrived in.
+ */
+export function summariseJobHistory(
+  jobs: readonly JobHistoryJob[],
+  target: { productId: string; channel: string },
+): JobHistorySummary {
+  let summary: JobHistorySummary = { ...EMPTY_JOB_HISTORY };
+  for (const job of jobs) {
+    if (job.productId !== target.productId || job.channel !== target.channel) {
+      continue;
+    }
+    const isCompleted = job.status === 'COMPLETED';
+    const delivery = job.deliveryMode ?? null;
+    summary = {
+      ...summary,
+      total: summary.total + 1,
+      pending:
+        summary.pending + (job.status === 'PENDING' || job.status === 'RUNNING' ? 1 : 0),
+      completed: summary.completed + (isCompleted ? 1 : 0),
+      completedLive: summary.completedLive + (isCompleted && delivery === 'live' ? 1 : 0),
+      completedMock: summary.completedMock + (isCompleted && delivery === 'mock' ? 1 : 0),
+      completedUnknown:
+        summary.completedUnknown + (isCompleted && delivery === null ? 1 : 0),
+      failed:
+        summary.failed + (job.status === 'FAILED' || job.status === 'DEAD_LETTER' ? 1 : 0),
+      stopped:
+        summary.stopped +
+        (job.status === 'CANCELLED' || job.status === 'SKIPPED_OUT_OF_STOCK' ? 1 : 0),
+    };
+    const latestAt = summary.latest === null ? -1 : instant(summary.latest.createdAt);
+    const jobAt = instant(job.createdAt);
+    if (
+      summary.latest === null ||
+      jobAt > latestAt ||
+      (jobAt === latestAt && instant(job.scheduledAt) > instant(summary.latest.scheduledAt))
+    ) {
+      summary.latest = job;
+    }
+  }
+  return summary;
+}
+

@@ -26,6 +26,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -167,6 +168,116 @@ class StageTests(_Ledger):
         result = self.ledger().handle(request)
         self.assertFalse(result["ok"])
         self.assertEqual(result["code"], "NOT_CONFIGURED")
+
+
+class ChannelScopedDispatchTests(_Ledger):
+    """Phase 1 — one scheduled job may send only its own channel."""
+
+    def test_telegram_only_does_not_publish_instagram(self):
+        ledger, staged, _ = self.approved()
+
+        first = ledger.handle({"action": "dispatch", "actor": "admin",
+                               "bundle_id": staged["bundle_id"],
+                               "channel": "telegram"})
+        self.assertTrue(first["ok"], first)
+        self.assertEqual(first["channels"]["telegram"]["status"], "PUBLISHED")
+        self.assertEqual(first["channels"]["instagram"]["status"],
+                         "NOT_STARTED")
+
+        def sends(source):
+            refs = [json.loads(line) for line in
+                    ledger.store.succeeded_references(source)]
+            return [ref for ref in refs
+                    if str(ref.get("event_id", "")).startswith(
+                        f"{source}|attempt|")
+                    or str(ref.get("event_id", "")).startswith(
+                        f"{source}|transition|")]
+
+        self.assertEqual(sends("instagram"), [])
+        telegram_sends = sends("telegram")
+        self.assertGreater(len(telegram_sends), 0)
+
+        second = ledger.handle({"action": "dispatch", "actor": "admin",
+                                "bundle_id": staged["bundle_id"],
+                                "channel": "instagram"})
+        self.assertTrue(second["ok"], second)
+        self.assertEqual(second["channels"]["instagram"]["status"],
+                         "PUBLISHED")
+        self.assertEqual(second["channels"]["telegram"]["status"],
+                         "PUBLISHED")
+        self.assertTrue(second["channels"]["instagram"]["receipt"])
+
+        instagram_sends = sends("instagram")
+        self.assertGreater(len(instagram_sends), 0)
+        self.assertEqual(len(sends("telegram")), len(telegram_sends))
+
+        third = ledger.handle({"action": "dispatch", "actor": "admin",
+                               "bundle_id": staged["bundle_id"],
+                               "channel": "telegram"})
+        self.assertTrue(third["ok"], third)
+        self.assertTrue(third["already_dispatched"])
+        self.assertEqual(len(sends("telegram")), len(telegram_sends))
+        self.assertEqual(len(sends("instagram")), len(instagram_sends))
+
+    def test_instagram_only_does_not_publish_telegram(self):
+        ledger, staged, _ = self.approved()
+        result = ledger.handle({"action": "dispatch", "actor": "admin",
+                                "bundle_id": staged["bundle_id"],
+                                "channel": "instagram"})
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["channels"]["instagram"]["status"],
+                         "PUBLISHED")
+        self.assertEqual(result["channels"]["telegram"]["status"],
+                         "NOT_STARTED")
+
+        tg_refs = [json.loads(line) for line in
+                   ledger.store.succeeded_references("telegram")]
+        tg_sends = [ref for ref in tg_refs
+                    if str(ref.get("event_id", "")).startswith(
+                        "telegram|attempt|")
+                    or str(ref.get("event_id", "")).startswith(
+                        "telegram|transition|")]
+        self.assertEqual(tg_sends, [])
+
+    def test_a_future_slot_is_dispatchable_at_its_time(self):
+        clock = {"now": datetime(2029, 12, 1, tzinfo=timezone.utc)}
+        ledger = spl.SocialPublishLedger(self.dir, clock=lambda: clock["now"])
+        staged = ledger.handle(_request(slot="2030-01-08T05:30:00Z"))
+        self.assertTrue(staged["ok"], staged)
+        approved = ledger.handle({"action": "approve", "actor": "admin",
+                                  "bundle_id": staged["bundle_id"]})
+        self.assertEqual(approved["state"], ACCEPTED)
+
+        clock["now"] = datetime(2030, 1, 8, 5, 31, tzinfo=timezone.utc)
+        result = ledger.handle({"action": "dispatch", "actor": "admin",
+                                "bundle_id": staged["bundle_id"],
+                                "channel": "telegram"})
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["channels"]["telegram"]["status"],
+                         "PUBLISHED")
+
+    def test_a_future_slot_expires_after_the_grace_window(self):
+        clock = {"now": datetime(2029, 12, 1, tzinfo=timezone.utc)}
+        ledger = spl.SocialPublishLedger(self.dir, clock=lambda: clock["now"])
+        staged = ledger.handle(_request(slot="2030-01-08T05:30:00Z"))
+        self.assertTrue(staged["ok"], staged)
+        ledger.handle({"action": "approve", "actor": "admin",
+                       "bundle_id": staged["bundle_id"]})
+
+        clock["now"] = datetime(2030, 1, 8, 5, 50, tzinfo=timezone.utc)
+        result = ledger.handle({"action": "dispatch", "actor": "admin",
+                                "bundle_id": staged["bundle_id"],
+                                "channel": "telegram"})
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["code"], "SLOT_PASSED")
+
+    def test_an_unknown_channel_is_refused_before_any_send(self):
+        ledger, staged, _ = self.approved()
+        result = ledger.handle({"action": "dispatch", "actor": "admin",
+                                "bundle_id": staged["bundle_id"],
+                                "channel": "facebook"})
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["code"], "INVALID_INPUT")
 
 
 class DispatchTests(_Ledger):

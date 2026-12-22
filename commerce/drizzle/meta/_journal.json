@@ -127,6 +127,27 @@
       "when": 1797785736669,
       "tag": "0017_stock_movements",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797790215795,
+      "tag": "0018_social_publish_job_bundle",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797847270498,
+      "tag": "0019_colorful_carmella_unuscione",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797935309732,
+      "tag": "0020_lethal_spitfire",
+      "breakpoints": true
     }
   ]
 }

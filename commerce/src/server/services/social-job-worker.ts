@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   buildNextIterationJob,
   MAX_SOCIAL_JOB_ATTEMPTS,
+  type SocialJobDeliveryMode,
   sanitizeJobError,
   sanitizeJobErrorStack,
   SOCIAL_PUBLISH_JOB_LEASE_MS,
@@ -44,6 +45,12 @@ export type SocialJobDispatchStatus = 'PUBLISHED' | 'FAILED' | 'UNKNOWN';
 
 export interface SocialJobDispatchResult {
   status: SocialJobDispatchStatus;
+  /**
+   * D-197 Phase 3 — which delivery this success stands for. The dispatcher
+   * reports it (it alone knows which adapter ran); the worker stores it on the
+   * completed row so the panel never re-derives history from a flag.
+   */
+  delivery?: SocialJobDeliveryMode;
   /** A short reason for `FAILED`; never a token or a raw response body. */
   error?: string;
   /**
@@ -223,6 +230,7 @@ export async function runDueSocialJobs(
     const finished = await repository.finishSocialPublishJob(job.id, {
       status: 'COMPLETED',
       next,
+      deliveryMode: outcome.delivery ?? null,
     });
     if (!finished) {
       report.lost += 1;

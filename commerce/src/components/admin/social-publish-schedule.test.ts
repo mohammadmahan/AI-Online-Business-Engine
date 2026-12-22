@@ -4,9 +4,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import {
   EMPTY_SCHEDULE_FIELDS,
+  PHASE1_SCHEDULE_CHANNELS,
   SocialScheduleFields,
   formatTehranInstant,
   intervalHoursFrom,
+  scheduleApprovalProblem,
   schedulePreview,
   tehranWallTimeToUtc,
   validateScheduleForm,
@@ -159,6 +161,47 @@ describe('validateScheduleForm', () => {
   });
 });
 
+describe('scheduleApprovalProblem', () => {
+  it('requires a chosen time, the matching staged snapshot and approval', () => {
+    assert.match(
+      scheduleApprovalProblem({
+        hasStaged: false,
+        approved: false,
+        stagedSlot: null,
+        scheduledSlot: null,
+      }) ?? '',
+      /زمان انتشار/,
+    );
+    assert.match(
+      scheduleApprovalProblem({
+        hasStaged: false,
+        approved: false,
+        stagedSlot: null,
+        scheduledSlot: '2030-01-08T05:30:00Z',
+      }) ?? '',
+      /آماده‌سازی/,
+    );
+    assert.match(
+      scheduleApprovalProblem({
+        hasStaged: true,
+        approved: false,
+        stagedSlot: '2030-01-08T05:30:00Z',
+        scheduledSlot: '2030-01-08T05:30:00Z',
+      }) ?? '',
+      /تأیید متن/,
+    );
+    assert.equal(
+      scheduleApprovalProblem({
+        hasStaged: true,
+        approved: true,
+        stagedSlot: '2030-01-08T05:30:00Z',
+        scheduledSlot: '2030-01-08T05:30:00Z',
+      }),
+      null,
+    );
+  });
+});
+
 describe('SocialScheduleFields', () => {
   function render(overrides: Partial<ScheduleFieldValues> = {}) {
     return renderToStaticMarkup(
@@ -200,6 +243,24 @@ describe('SocialScheduleFields', () => {
     const html = render({ mode: 'now' });
     assert.match(html, /data-schedule-now-note/);
     assert.equal(html.includes('data-schedule-date'), false);
+  });
+
+  it('narrows Phase 1 to Telegram/Instagram and hides recurrence', () => {
+    const html = renderToStaticMarkup(
+      SocialScheduleFields({
+        values: values({ repeatValue: '3', intervalValue: '24' }),
+        occurrences: [],
+        channels: PHASE1_SCHEDULE_CHANNELS,
+        singleShot: true,
+        onChange: () => undefined,
+      }),
+    );
+    assert.equal(html.includes('data-schedule-single-shot'), true);
+    assert.equal(html.includes('data-schedule-repeat'), false);
+    assert.equal(html.includes('data-schedule-interval'), false);
+    assert.equal(html.includes('بله'), false);
+    assert.equal(html.includes('ایتا'), false);
+    assert.match(html, /data-schedule-channel/);
   });
 });
 

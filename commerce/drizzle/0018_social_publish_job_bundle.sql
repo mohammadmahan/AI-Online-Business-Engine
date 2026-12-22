@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."social_publish_jobs" ADD COLUMN "bundle_id" text;
