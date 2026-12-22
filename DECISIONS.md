@@ -9943,8 +9943,8 @@ never caption text URLs:
 
 ### Verification
 
-- `commerce`: `npm run test:build` OK; focused D-203/social tests 88/88 OK;
-  full `npm test` 1217/1217 OK; `npm run typecheck` OK; `npm run lint` OK.
+- `commerce`: `npm run test:build` OK; focused D-203/social tests 89/89 OK;
+  full `npm test` 1218/1218 OK; `npm run typecheck` OK; `npm run lint` OK.
 - `local`: `python3 -m unittest` for `test_social_publish_local`,
   `test_d196_telegram_format`, `test_phase5_telegram_keyboard`,
   `test_phase10_telegram`, `test_d196_instagram_live`,
