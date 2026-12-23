@@ -39,8 +39,17 @@ Living task list for the AI-First Online Business Engine.
 > create/edit (draft direct; price/stock/delete via approval requests),
 > `/admin/approvals` approve/reject queue, unapproved + suspended products
 > hidden from the storefront). Details in the D-205 Phase 0 / Phase 1 /
-> Phase 2 amendments. Phases 3–7 are NOT started. It reuses the existing `/admin/social` approval
-> path (D-197/D-203) and does not authorize any publish or deploy.
+> Phase 2 amendments. **Phase 3's UNBLOCKED SCOPE is DONE, 2026-12-23**
+> (migration 0024, `/seller/orders` + `/seller/orders/[id]`, per-item seller
+> status `NEW → PREPARING → SHIPPED`, bottom-nav «سفارش‌ها» is a real link).
+> The owner-decision parts stay open and blocked: OD-P3-1 (per-item Persian
+> labels — the pages show the approved canonical code), OD-P3-2 (seller
+> tracking model — tracking-code editing deferred), OD-P3-3 (seller-SMS kind
+> id + Persian body — SMS stays MOCK-only and unbuilt), OD-P3-4 (OTP
+> phase/provider — OTP out of Phase 3). Phases 4–7 are NOT started. Details:
+> the D-205 Phase 3 scope amendment and its implementation amendment. It
+> reuses the existing `/admin/social` approval path (D-197/D-203) and does
+> not authorize any publish or deploy.
 
 - Conventions: `[ ]` open, `[x]` done. Completed items stay until the
   phase closes.
@@ -7713,11 +7722,12 @@ post, no deploy, Instagram disabled.
       re-stage/re-approve affected drafts (buttons are in the bundle key),
       then run a new approved real-button canary.
 
-### D-205 — Seller panel plan — phases 0–7 (planned, documentation only), 2026-12-23
+### D-205 — Seller panel plan — phases 0–7 (phases 0–2 done; Phase 3 unblocked scope done; 4–7 planned), 2026-12-23
 
 Decision record: `DECISIONS.md` D-205. Plan:
-`docs/roadmap/SELLER_PANEL_PLAN.md`. Status: **PLANNED — no phase is started;
-documentation only (no code, no migration, no schema change)**.
+`docs/roadmap/SELLER_PANEL_PLAN.md`. Status: **Phases 0–2 DONE (2026-12-23);
+Phase 3 UNBLOCKED SCOPE DONE (2026-12-23) — the OD-P3-1..4 parts remain open
+and blocked; Phases 4–7 NOT started.**
 
 - [x] **Phase 0 — Role infrastructure** (2–3 days): `sellers` table +
       `seller_id` columns + `SELLER` role; seller login (mobile/password) +
@@ -7763,6 +7773,39 @@ documentation only (no code, no migration, no schema change)**.
       items only) + shipping status change; SMS notification to seller for
       new orders.
       Output: seller sees own order and prepares it for shipping.
+      **UNBLOCKED SCOPE DONE 2026-12-23** (SMS still blocked, see below) —
+      migration `0024_seller_phase3_item_status.sql` (the closed
+      `order_item_seller_status` enum + `order_items.seller_status` NOT NULL
+      DEFAULT `'NEW'`, additive, applied to the harness without a reset);
+      `/seller/orders` (own-line orders, own quantities) and
+      `/seller/orders/[id]` (own lines only; shared facts read-only;
+      another seller's / store-owned / unknown order 404s); per-item status
+      updates through `updateSellerOrderItemStatusAction` inside
+      `withSellerRepository` (the seller id from the verified session;
+      ownership in SQL; `NEW → PREPARING → SHIPPED`, one-way, adjacent step
+      only; the write touches ONLY the line's status — no order status,
+      history, tracking code or stock); bottom-nav «سفارش‌ها» is a real link.
+      The Persian UI labels stay OD-P3-1 (open), so the pages show the
+      approved canonical code. Details: `DECISIONS.md` D-205 Phase 3
+      implementation amendment.
+      **SCOPE RECORDED 2026-12-23 (docs only — implementation NOT started).**
+      Details: `DECISIONS.md` D-205 Phase 3 amendment. Recorded decisions:
+      seller order status is **per order item** (`NEW → PREPARING → SHIPPED`,
+      one-way, adjacent step only; it never changes the shared order status,
+      its history or tracking); a seller views/updates only own items;
+      seller tracking-code editing is **deferred** (the shared
+      `orders.tracking_code` must not be overwritten by one seller in a
+      multi-seller order — OD-P3-2 chooses the model); seller new-order SMS
+      stays **MOCK-only** (trigger: the order's PAID move in the payment
+      callback; recipient: `sellers.phone` resolved at dispatch; key:
+      `(order_id, seller_id, kind, channel)` — one row per seller); OTP is
+      **deferred from Phase 2 and OUT of Phase 3**. **Still blocked until
+      the owner decides (OD-P3-1..4):** per-item Persian labels,
+      seller-scoped tracking model (tracking-code editing), seller-SMS kind
+      id + Persian body (must mirror
+      `local/canonical/sms_adapter.py::_BODY_TEMPLATES`, which has no seller
+      template), and the OTP phase/provider. Both live flags false; no live
+      SMS, payment, deployment or customer-data change.
 - [ ] **Phase 4 — Social publishing from seller panel** (3 days):
       `/seller/social`: post request → owner's approval queue in
       `/admin/social` (existing system).

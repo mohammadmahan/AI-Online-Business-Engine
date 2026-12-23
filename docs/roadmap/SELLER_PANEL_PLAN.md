@@ -144,6 +144,30 @@ Rule: **Do not build a native app** until you have at least 10 active sellers wi
 - Order list and details (own items only) + shipping status change
 - SMS notification to seller for new orders
 - ✅ Output: seller sees own order and prepares it for shipping
+- **Scope amendment — D-205 Phase 3 (2026-12-23, documentation only;
+  implementation NOT started; `DECISIONS.md` D-205 Phase 3 amendment):**
+  the seller-facing status is per order **item** (`NEW → PREPARING →
+  SHIPPED`, one-way, adjacent step only — it never changes the shared order
+  status, its history or tracking); a seller views/updates only own items;
+  seller tracking-code editing is **deferred** (OD-P3-2 — the shared
+  `orders.tracking_code` must not be overwritten by one seller in a
+  multi-seller order); the seller new-order SMS stays **MOCK-only**, with
+  its trigger (the order's PAID move in the payment callback), recipient
+  (`sellers.phone`, resolved at dispatch) and seller-scoped key
+  `(order_id, seller_id, kind, channel)` defined (its kind id and Persian
+  body are OD-P3-3); OTP is deferred from Phase 2 and is **out of Phase 3**
+  (OD-P3-4); the per-item Persian labels are OD-P3-1. Parts with an open
+  owner decision stay blocked until the owner decides.
+- **Implemented (unblocked scope) — 2026-12-23:** migration 0024
+  (`order_item_seller_status` enum + `order_items.seller_status` NOT NULL
+  DEFAULT `'NEW'`); `/seller/orders` and `/seller/orders/[id]` (own items
+  only, ownership in SQL); per-item status updates `NEW → PREPARING →
+  SHIPPED` (one-way, adjacent step only; never the shared order status, its
+  history, tracking or stock); bottom-nav «سفارش‌ها» is a real link. Still
+  blocked: seller tracking-code editing (OD-P3-2), seller new-order SMS
+  (OD-P3-3, MOCK-only), Persian state labels (OD-P3-1 — the pages show the
+  approved canonical code), OTP (OD-P3-4, out of Phase 3). Details:
+  `DECISIONS.md` D-205 Phase 3 implementation amendment.
 
 ### Phase 4 — Social Publishing from Seller Panel (3 days)
 - `/seller/social`: post request → owner's approval queue in `/admin/social` (existing system)

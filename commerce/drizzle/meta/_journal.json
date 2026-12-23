@@ -169,6 +169,13 @@
       "when": 1798024917298,
       "tag": "0023_seller_phase2_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798031987813,
+      "tag": "0024_seller_phase3_item_status",
+      "breakpoints": true
     }
   ]
 }

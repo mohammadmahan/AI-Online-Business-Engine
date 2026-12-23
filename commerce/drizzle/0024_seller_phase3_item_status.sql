@@ -1,0 +1,2 @@
+CREATE TYPE "commerce"."order_item_seller_status" AS ENUM('NEW', 'PREPARING', 'SHIPPED');--> statement-breakpoint
+ALTER TABLE "commerce"."order_items" ADD COLUMN "seller_status" "commerce"."order_item_seller_status" DEFAULT 'NEW' NOT NULL;

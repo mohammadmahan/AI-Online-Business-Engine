@@ -257,6 +257,22 @@ export const productApprovalStatus = commerce.enum('product_approval_status', [
   'REJECTED',
 ]);
 
+/**
+ * D-205 Phase 3 — the SELLER-FACING status of ONE order line.
+ *
+ * It lives on `order_items` (NOT on the shared order): one status per line,
+ * one-way and adjacent-step only — NEW → PREPARING → SHIPPED — with SHIPPED
+ * terminal for the seller. Writing it never moves `orders.status`, appends no
+ * `order_status_history` row and touches no tracking code or stock; an
+ * order-level status (CANCELLED, DELIVERED, RETURNED, REFUNDED) is never set
+ * from here.
+ */
+export const orderItemSellerStatus = commerce.enum('order_item_seller_status', [
+  'NEW',
+  'PREPARING',
+  'SHIPPED',
+]);
+
 export type ProductStatus = (typeof productStatus.enumValues)[number];
 export type OrderStatus = (typeof orderStatus.enumValues)[number];
 export type OrderPaymentMethod = (typeof orderPaymentMethod.enumValues)[number];
@@ -278,3 +294,4 @@ export type SellerStatus = (typeof sellerStatus.enumValues)[number];
 export type SellerPayoutStatus = (typeof sellerPayoutStatus.enumValues)[number];
 export type ProductApprovalAction = (typeof productApprovalAction.enumValues)[number];
 export type ProductApprovalStatus = (typeof productApprovalStatus.enumValues)[number];
+export type OrderItemSellerStatus = (typeof orderItemSellerStatus.enumValues)[number];

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { CheckoutTotals, CouponRuleInput, StockLevel } from '@/contracts/storefront';
 import type { CouponRow } from '@/contracts/promotions';
 import type {
+  OrderItemSellerStatus,
   OrderPaymentMethod,
   OrderStatus,
   OrderStatusSource,
@@ -270,6 +271,8 @@ type MemoryOrderItem = OrderItemView & {
   variantId: string | null;
   /** D-205 Phase 0 — `null` is the store's own line. */
   sellerId: string | null;
+  /** D-205 Phase 3 — the LINE's own seller-facing status (default NEW). */
+  sellerStatus: OrderItemSellerStatus;
 };
 
 /** D-205 Phase 0 — one seller account (the `users` + `sellers` pair in one row). */
@@ -483,6 +486,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       id: nextId(),
       variantId: null,
       sellerId: null,
+      sellerStatus: 'NEW',
     })),
   }));
 
@@ -1686,6 +1690,23 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       }
       order.trackingCode = trackingCode;
       return true;
+    },
+
+    async updateSellerOrderItemStatus(sellerId, orderId, itemId, from, to) {
+      // Mirrors the SQL WHERE: the line must be one of the seller's OWN in
+      // THAT order and still in the `from` state; only `sellerStatus` moves.
+      const order = ordersTable.find((entry) => entry.id === orderId);
+      const item = order?.items.find(
+        (entry) => entry.id === itemId && entry.sellerId === sellerId,
+      );
+      if (!order || !item) {
+        return { ok: false as const, reason: 'NOT_FOUND' as const };
+      }
+      if (item.sellerStatus !== from) {
+        return { ok: false as const, reason: 'STALE' as const };
+      }
+      item.sellerStatus = to;
+      return { ok: true as const };
     },
 
     /* ------------------------------------------- D-205 Phase 2 — seller products */
@@ -2895,6 +2916,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
             id: nextId(),
             variantId: item.variantId,
             sellerId: product?.sellerId ?? null,
+            sellerStatus: 'NEW' as const,
             sku: variant?.sku ?? '',
             productTitle: product?.title ?? '',
             size: variant?.size ?? '',

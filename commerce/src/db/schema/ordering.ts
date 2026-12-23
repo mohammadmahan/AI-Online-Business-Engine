@@ -12,7 +12,12 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 
-import { orderPaymentMethod, orderStatus, orderStatusSource } from './enums';
+import {
+  orderItemSellerStatus,
+  orderPaymentMethod,
+  orderStatus,
+  orderStatusSource,
+} from './enums';
 import { commerce } from './schema';
 import { productVariants } from './catalog';
 import { sellers } from './sellers';
@@ -186,6 +191,18 @@ export const orderItems = commerce.table(
      * containing THEIR items, and their detail read shows only their items.
      */
     sellerId: uuid('seller_id').references(() => sellers.id, { onDelete: 'set null' }),
+    /**
+     * D-205 Phase 3 — the SELLER-FACING status of THIS line (never shared).
+     *
+     * One-way, adjacent step only: NEW → PREPARING → SHIPPED (SHIPPED is
+     * terminal for the seller). A seller writes it only on an own line
+     * (`seller_id = the session's seller`), and the write touches ONLY this
+     * column: no `orders.status`, no `order_status_history` row, no tracking
+     * code and no stock movement. A store-owned line (`seller_id IS NULL`) is
+     * not seller-editable. The migration that adds it is additive: existing
+     * rows read NEW and nothing is rewritten.
+     */
+    sellerStatus: orderItemSellerStatus('seller_status').notNull().default('NEW'),
     quantity: integer('quantity').notNull(),
     unitPrice: bigint('unit_price', { mode: 'number' }).notNull(),
   },

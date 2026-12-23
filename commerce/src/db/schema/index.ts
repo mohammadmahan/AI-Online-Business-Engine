@@ -25,6 +25,7 @@ export {
   sellerPayoutStatus,
   productApprovalAction,
   productApprovalStatus,
+  orderItemSellerStatus,
 } from './enums';
 export type {
   ProductStatus,
@@ -47,6 +48,7 @@ export type {
   SellerPayoutStatus,
   ProductApprovalAction,
   ProductApprovalStatus,
+  OrderItemSellerStatus,
 } from './enums';
 export { categories, products, productVariants, productImages } from './catalog';
 export { users, sellers, sellerPayouts } from './sellers';

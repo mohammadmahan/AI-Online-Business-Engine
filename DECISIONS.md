@@ -10462,3 +10462,277 @@ approvals 2, jobs 0.
 **Not started:** Phases 3–7 (seller order workflow, social requests,
 finance/payouts, PWA, subscription), OTP login, `/admin/sellers`,
 notifications.
+
+---
+
+## D-205 Phase 3 amendment — seller orders scope recorded, implementation not started (2026-12-23)
+
+**Status:** Phase 3 SCOPE RECORDED (documentation only); implementation NOT
+started. Phases 0–2 remain DONE; Phases 4–7 are NOT started. This record
+changes no application code, schema, migration, test, environment file or
+runtime configuration.
+
+**Scope source.** `docs/roadmap/SELLER_PANEL_PLAN.md` §6 Phase 3 (lines
+143–146): "Order list and details (own items only) + shipping status change;
+SMS notification to seller for new orders. Output: seller sees own order and
+prepares it for shipping"; and §3 Orders (lines 86–91): `/seller/orders`
+(orders containing my items), `/seller/orders/[id]` (details: my items only,
+status New / Preparing / Shipped; seller changes only own items' status).
+The plan's golden rule and security rules still apply (`SELLER_PANEL_PLAN.md`
+§1, §7): a seller never sees another seller's order.
+
+**1. Seller order status is PER ORDER ITEM, not shared at order level
+(decided).**
+- The seller-facing status belongs to one `order_items` row. It is not a
+  second spelling of `orders.status` and does not replace or extend the
+  eight-value order lifecycle (`order_status`).
+- Closed vocabulary: the plan's three states — `NEW`, `PREPARING`, `SHIPPED`.
+- Allowed seller-facing transitions (one-way, adjacent step only — the same
+  house rule as `ORDER_TRANSITIONS` in `src/lib/order-rules.ts`):
+  `NEW → PREPARING`, `PREPARING → SHIPPED`. `SHIPPED` is terminal for the
+  seller. No back-edge, no self-transition, no skipping (`NEW → SHIPPED`
+  directly is refused); the seller can never set `CANCELLED`, `DELIVERED`,
+  `RETURNED`, `REFUNDED` or any other order-level status.
+- A seller item-status change is scoped by `seller_id` in SQL (the verified
+  session seller): another seller's item or a store-owned line
+  (`seller_id IS NULL`) reads as absent and cannot be changed.
+- **It must not change the shared order status.** The item-status write
+  touches only that item's own row: no `orders.status`, no
+  `order_status_history` row, no `orders.tracking_code` and no stock
+  movement. The order-level lifecycle, its history (and its unique
+  `(order_id, to_status)`), the stock/restock rules and the SMS triggers
+  stay exactly as they are. No automatic derivation of the order status from
+  item statuses is introduced in Phase 3.
+- The additive `order_items` column (with the closed set enforced in the
+  database) is Phase 3 implementation work, not part of this record; no
+  existing row is rewritten and Phase 3 adds no item-status history table.
+- **OWNER-DECISION (OD-P3-1):** the Persian UI labels for `NEW`,
+  `PREPARING` and `SHIPPED`. No copy is invented here.
+
+**2. Own items only; seller tracking-code editing DEFERRED (decided).**
+- A seller may view and update only their own order items. The Phase 0 reads
+  `listSellerOrders` and `getSellerOrderDetail` already scope by `seller_id`
+  in SQL and return only the seller's own items (`src/server/repository.ts`,
+  Phase 0); `/seller/orders` lists orders containing an own line
+  (`order_items.seller_id`, the Phase 0 snapshot) and `/seller/orders/[id]`
+  shows the seller's own items only.
+- `orders.tracking_code` is a SHARED order-level column. The Phase 0 helper
+  `updateSellerOrderTracking(sellerId, orderId, trackingCode)`
+  (`src/server/repository.ts:3782`) writes it whenever the seller holds ANY
+  line in the order, with no single-seller guard and no status guard (its
+  Phase 0 test edits tracking on the mixed order as seller A), so in a
+  multi-seller order one seller can overwrite another seller's value.
+- **Decision: Phase 3 adds NO seller tracking-code edit.** The seller detail
+  may SHOW the shared `tracking_code` read-only. The existing Phase 0 helper
+  is left unchanged in the repository and no Phase 3 page or action may call
+  it to edit tracking.
+- **OWNER-DECISION (OD-P3-2) — blocks seller tracking editing:** choose the
+  seller-scoped tracking model — (a) a per-item tracking code, (b) a
+  per-(order, seller) shipment record, or (c) order-level edits allowed only
+  when every line of the order belongs to the same seller. Seller-scoped
+  tracking stays out of Phase 3 until the owner chooses.
+
+**3. Seller new-order SMS remains MOCK-only (decided in part; the SMS
+implementation is blocked on OD-P3-3).**
+- **MOCK only.** The notification goes through the existing
+  `notification_outbox` and the default `MockSmsChannel`; `SMS_LIVE_ENABLED`
+  stays `false` and no live provider is called. No credential exists or is
+  requested (D-045/D-124); live SMS is a separate owner approval.
+- **Trigger (decided):** the order's `PAID` transition in the shared payment
+  callback pipeline (`applyPaymentCallback`), enqueued in the SAME transaction
+  as the status move — the place the customer `order.confirmed` row is queued
+  (`src/server/services/payment-webhook.ts:298-300`, `:437`). Not at order
+  creation / `PENDING`: an unpaid order can be abandoned, and the outbox is
+  by design the queue a paid order is announced through.
+- **Recipient (decided):** the seller row's `phone`
+  (`commerce.sellers.phone`, the shop's contact phone — the login phone at
+  creation), resolved at DISPATCH time from the queued row's seller id and
+  never stored in the outbox (the outbox holds no phone). It is normalized
+  by `normalizeSmsRecipient` (`09xxxxxxxxx`); a missing or unusable phone is
+  a PERMANENT failure with a stable code.
+- **Seller-scoped idempotency key (decided):**
+  `(order_id, seller_id, kind, channel)` — one row PER SELLER, so a
+  two-seller order yields one row for each seller and a retried callback
+  cannot enqueue a second row for the same seller. The outbox gains a
+  nullable `seller_id` (`NULL` = the existing order-level customer
+  notifications); seller rows are unique on
+  `(order_id, seller_id, kind, channel)`, and the existing customer
+  uniqueness `(order_id, kind, channel)` must stay enforced for
+  `seller_id IS NULL` rows (PostgreSQL treats NULLs as distinct, so the
+  existing index alone would stop holding once seller rows exist). The
+  migration is Phase 3 implementation work, not part of this record.
+- **OWNER-DECISION (OD-P3-3) — blocks the SMS implementation:** the new kind
+  id and its Persian body. `notification_outbox_kind_known` admits only
+  `order.confirmed` and `order.shipped` today, the dispatcher refuses any
+  other kind, and the bodies must MIRROR
+  `local/canonical/sms_adapter.py::_BODY_TEMPLATES` word for word
+  (`src/lib/notification-rules.ts`); that table has no seller template.
+  The owner confirms the kind id and the body (and, under the mirror rule,
+  adds the canonical template). No kind id or copy is invented here.
+
+**4. OTP: deferred from Phase 2 and OUT of Phase 3.**
+- The plan put OTP in Phase 2 (`SELLER_PANEL_PLAN.md:21`, `:75`) and the
+  D-205 Phase 0 record said "OTP stays Phase 2"; Phase 2 was completed
+  without OTP and its "Not started" list still names "OTP login" (the D-205
+  Phase 2 amendment above). This record now states it explicitly: **OTP is
+  DEFERRED from Phase 2 and is OUT of Phase 3 scope.**
+- Seller login remains mobile + password (Phase 0/1) plus the local-dev
+  quick-login button (four gates; OFF by default). Which later phase takes
+  OTP, and its SMS provider/template, is an open owner decision (OD-P3-4);
+  no phase is assigned and no OTP work is in Phase 3.
+
+**5. Safety boundaries unchanged (all still in force).**
+- No live SMS, no payment change, no deployment, no real customer-data
+  change, no credential, no live provider call; both live flags remain
+  `false` (`TELEGRAM_LIVE_ENABLED`, `INSTAGRAM_LIVE_ENABLED`) and
+  `SMS_LIVE_ENABLED=false`; no scheduler; no social post; social publishing
+  lives only in `/admin/social` (D-197/D-203). No change to any order-level
+  status, history, tracking or stock row.
+- Any schema change is for the future Phase 3 implementation, additive and
+  applied only after owner approval, never to the demo DB
+  (`127.0.0.1:55433`). Phases 4–7 remain NOT started. The parallel
+  prerequisite (real public domain + real `PUBLIC_SITE_URL` and
+  `TELEGRAM_ADMIN_USERNAME`) remains at deployment time and is unrelated to
+  Phase 3.
+
+**OWNER-DECISION items (clearly marked — the related implementation stays
+blocked until the owner decides):**
+- **OD-P3-1** — Persian UI labels for the per-item states `NEW` /
+  `PREPARING` / `SHIPPED`.
+- **OD-P3-2** — seller-scoped tracking model (per item; per
+  (order, seller); or order-level edits only on a single-seller order).
+  Seller tracking-code editing stays out of Phase 3 until chosen.
+- **OD-P3-3** — the new seller-SMS kind id and its Persian body (mirroring
+  `local/canonical/sms_adapter.py::_BODY_TEMPLATES`, which has no seller
+  template). Trigger, recipient and idempotency key are defined above; the
+  SMS implementation stays blocked until the kind id and body are confirmed.
+- **OD-P3-4** — which later phase takes OTP, and its SMS provider/template.
+
+**Not started (all Phase 3 implementation):** the per-item status column and
+its migration, `/seller/orders` and `/seller/orders/[id]`, seller order
+services/actions, bottom-nav «سفارش‌ها» as a real section, and the seller SMS
+kind/outbox changes; plus Phases 4–7 (social requests, finance/payouts, PWA,
+subscription), `/admin/sellers`, and the seller notifications page.
+
+**Source:** owner instruction 2026-12-23 (D-205 Phase 3 scope amendment,
+documentation only).
+
+
+---
+
+## D-205 Phase 3 implementation amendment — seller orders and per-item status (2026-12-23)
+
+**Status:** Phase 3 UNBLOCKED SCOPE IMPLEMENTED and verified locally. The
+owner-decision parts remain OPEN and blocked (OD-P3-1..4); Phases 4–7 are NOT
+started. No deploy, no credential, no live provider call, both live flags
+remain false (`SMS_LIVE_ENABLED`, `TELEGRAM_LIVE_ENABLED`,
+`INSTAGRAM_LIVE_ENABLED`), no SMS, no scheduler, no social post.
+
+**Migration `0024_seller_phase3_item_status.sql`** (generated with
+`drizzle-kit generate --name seller_phase3_item_status`; `drizzle-kit check`
+clean; additive; applied to the local disposable harness
+`127.0.0.1:55431/commerce_smoke` WITHOUT a reset, preserving its 4 sellers,
+5 products, 4 orders, 5 order lines and 2 approvals, every line reading
+`NEW`): creates the closed enum `order_item_seller_status` (`NEW`,
+`PREPARING`, `SHIPPED`) and adds `order_items.seller_status`
+(`NOT NULL DEFAULT 'NEW'`). No other table is touched, no row is rewritten,
+and no item-status history table is added.
+
+**Implemented (only the unblocked scope):**
+- **Per-item seller status, closed and one-way.** `src/lib/seller-orders.ts`
+  is the pure rule: vocabulary `NEW` / `PREPARING` / `SHIPPED` (mirrors the
+  database enum; a test asserts the two lists are identical) and
+  `SELLER_ITEM_TRANSITIONS` = `NEW → PREPARING`, `PREPARING → SHIPPED`,
+  `SHIPPED` terminal — adjacent step only, no skip, no back-edge, no
+  self-transition, and no order-level status.
+- **Repository (`src/server/repository.ts`, `repository-memory.ts`).**
+  `getSellerOrderDetail` now returns `SellerOrderDetail` whose items are
+  `SellerOrderItemView` (each own line carries its own `sellerStatus`); the
+  admin `OrderDetail` / `OrderItemView` keep their exact shape. New
+  `updateSellerOrderItemStatus(sellerId, orderId, itemId, from, to)` writes
+  ONLY `order_items.seller_status`, and its WHERE carries `id`, `order_id`,
+  `seller_id = sellerId` and `seller_status = from`: `NOT_FOUND` for a line
+  that is not one of the seller's own in that order (another seller's line, a
+  store-owned `seller_id IS NULL` line, an unknown id), `STALE` when it is
+  their own but no longer in `from`. It never writes `orders.status`, an
+  `order_status_history` row, `orders.tracking_code` or stock.
+- **Service (`src/server/services/seller-orders.ts`).** `listSellerOrders`
+  and `readSellerOrderDetail` (non-uuid → `null`) wrap the Phase 0 SQL-scoped
+  reads with fixed failure messages; `updateSellerOrderItemStatus` checks the
+  payload shape, then the order ownership, then the line ownership, then the
+  allowed transition, then the `from`-guarded SQL write — refusals
+  `VALIDATION_ERROR` / `NOT_FOUND` / `ILLEGAL_TRANSITION` / `CONFLICT` /
+  `UNEXPECTED`.
+- **Server Action (`src/server/actions/seller-orders.ts`).**
+  `updateSellerOrderItemStatusAction` runs inside `withSellerRepository`, so
+  the seller id ALWAYS comes from the verified session and an anonymous call
+  answers `UNAUTHORIZED` before any validation or read; it revalidates
+  `/seller/orders` and `/seller/orders/<id>`.
+- **Pages.** `/seller/orders` (single-column card list of the orders holding
+  own lines, own quantities only, shared order status read-only) and
+  `/seller/orders/[id]` (own lines only, shared facts read-only, per-line
+  status badge and one transition control per allowed move, every control
+  `min-h-12 seller-target`); another seller's order, a store-owned order, an
+  unknown id and a non-uuid id all 404. The bottom nav's «سفارش‌ها» is now a
+  real link (`/seller/orders`, active for its sub-pages); «مالی» remains the
+  Phase 5 placeholder.
+- **Labels (OD-P3-1 stays open).** No Persian state label is invented: the
+  pages show the approved canonical code (`NEW` / `PREPARING` / `SHIPPED`) in
+  the project's Latin machine-code style, and the transition button reads
+  «تغییر وضعیت به» + the target code.
+- **Not implemented, by the recorded decisions:** no seller tracking-code
+  edit (OD-P3-2; `updateSellerOrderTracking` is left unchanged in the
+  repository and is called by no Phase 3 page or action — the detail only
+  SHOWS the shared `tracking_code` read-only); no seller SMS, notification
+  kind or outbox change (OD-P3-3; SMS stays MOCK-only and unbuilt); no OTP or
+  login change (OD-P3-4; OTP stays out of Phase 3); no order-level status
+  change, status derivation, payment behaviour or stock change.
+
+**Tests:** offline `lib/seller-orders.test.ts` (vocabulary mirrors the schema
+enum; transitions exactly adjacent/one-way; only `SHIPPED` terminal) +
+`services/seller-orders.test.ts` (own orders and own quantities; detail own
+items incl. a mixed-seller order; foreign/store-owned/unknown order reads
+null; update with guessed ids → NOT_FOUND and nothing written; malformed
+payloads refused before any read; NEW → PREPARING → SHIPPED and every
+invalid/skip/back/self/terminal move refused; one line moves while another
+own line of the same order stays; CONFLICT on a concurrent move; order
+status, history, tracking code and stock unchanged) +
+`actions/seller-orders.test.ts` (anonymous call → UNAUTHORIZED before
+validation) + extended `auth/seller-auth.test.ts` (`/seller/orders` and
+`/seller/orders/<id>` are seller paths; an admin session is refused;
+anonymous → login with `next`). Live PostgreSQL `d205-phase3-live.test.ts` →
+6/6 against the isolated disposable database `commerce_seller_phase3_test`
+(the suite refuses `/commerce_smoke`): migration 0024 (enum values, NOT NULL
+DEFAULT `'NEW'`, every line `NEW`, a value outside the closed set refused by
+PostgreSQL), the SQL ownership and own-quantity scoping, the stale-write
+`STALE`, and the order/history/tracking/stock rows byte-for-byte unchanged.
+Live Phase 0 + 1 + 2 + 3 suites together → 23/23 with
+`--test-concurrency=1`.
+
+**Checks:** `npm run test:build` OK; `npm run typecheck` OK; `npm run lint`
+OK (0 problems); full `npm test` 1319/1319; focused D-205 Phase 3 suites
+47/47; `drizzle-kit check` OK; `git diff --check` clean. The harness
+`commerce_smoke` now holds migration 25 (0024 applied without a reset),
+sellers 4, products 5, orders 4, order lines 5 (all `NEW`) and approvals 2.
+HTTP on the dev server (`127.0.0.1:13002`, the ACTIVE dev-login seller
+`b448649b…`): anonymous `/seller/orders` → 307 to
+`/seller/login?next=%2Fseller%2Forders`; the seller's `/seller/orders` → 200
+listing ONLY the two orders holding their own lines (the mixed order counts
+their own quantity only); the mixed order's detail → 200 with ONLY their own
+SKU (`D205-a-2`; the other seller's `D205-b-1` absent), the shared tracking
+code read-only and NO tracking input, and the single `PREPARING` transition
+button; another seller's only order → 404; an unknown id → 404; `/seller`
+and `/seller/products` still 200 and the bottom nav now links
+`/seller/orders`.
+
+**Still open / blocked (unchanged):** OD-P3-1 — Persian UI labels for
+`NEW` / `PREPARING` / `SHIPPED` (the pages show the approved canonical code
+until the owner approves labels); OD-P3-2 — seller-scoped tracking model
+(seller tracking-code editing deferred); OD-P3-3 — seller new-order SMS kind
+id + Persian body (SMS remains MOCK-only and the SMS implementation stays
+blocked; trigger, recipient and seller-scoped key were defined in the scope
+amendment); OD-P3-4 — OTP phase/provider (OTP deferred from Phase 2 and out
+of Phase 3). Phases 4–7 remain NOT started.
+
+**Source:** owner instruction 2026-12-23 (implement only the unblocked D-205
+Phase 3 scope; do not change OD-P3-1..4).

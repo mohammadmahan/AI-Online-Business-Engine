@@ -21,8 +21,9 @@ import { cn } from '@/lib/utils';
  * sits above the phone's bottom safe area (`env(safe-area-inset-bottom)`).
  *
  * Phase 2 made «محصولات» a real section (`/seller/products`, active for its
- * sub-pages too). Orders and Finance are still honest «به‌زودی» placeholders
- * (Phases 3 and 5). «بیشتر» opens `/seller/settings`, and the shop-profile
+ * sub-pages too). Phase 3 makes «سفارش‌ها» a real section (`/seller/orders`,
+ * active for its sub-pages too); Finance is still the honest «به‌زودی»
+ * placeholder (Phase 5). «بیشتر» opens `/seller/settings`, and the shop-profile
  * editor (`/seller/onboarding`) is reached from the dashboard card and from
  * settings.
  *
@@ -51,7 +52,14 @@ const ITEMS: NavItem[] = [
     active: (pathname) =>
       pathname === '/seller/products' || pathname.startsWith('/seller/products/'),
   },
-  { kind: 'upcoming', label: 'سفارش‌ها', icon: ClipboardList },
+  {
+    kind: 'link',
+    href: '/seller/orders',
+    label: 'سفارش‌ها',
+    icon: ClipboardList,
+    active: (pathname) =>
+      pathname === '/seller/orders' || pathname.startsWith('/seller/orders/'),
+  },
   { kind: 'upcoming', label: 'مالی', icon: Wallet },
   {
     kind: 'link',

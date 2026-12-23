@@ -590,6 +590,38 @@ secret and guard. It shares only the backend and the database. Plan:
     `product_approvals_rejection_reason` (a REJECTED request needs a
     non-empty reason); partial unique index `product_approvals_one_pending`
     (ONE PENDING request per product).
+- **Phase 3 (seller orders) — UNBLOCKED SCOPE IMPLEMENTED 2026-12-23;**
+  the owner-decision parts stay blocked (see the D-205 Phase 3
+  implementation amendment):
+  - **Migration `0024_seller_phase3_item_status.sql`** is additive: the
+    closed enum `order_item_seller_status` (`NEW`, `PREPARING`, `SHIPPED`)
+    and `order_items.seller_status` (`NOT NULL DEFAULT 'NEW'`). No existing
+    row is rewritten and no item-status history table is added.
+  - **Per-item status, not order-level:** the seller-facing status belongs
+    to ONE `order_items` row. Allowed moves are adjacent and one-way only —
+    `NEW → PREPARING`, `PREPARING → SHIPPED`, with `SHIPPED` terminal
+    (`SELLER_ITEM_TRANSITIONS` in `src/lib/seller-orders.ts`, the same map
+    the server re-checks). A write touches ONLY the line's `seller_status`:
+    no `orders.status`, no `order_status_history` row, no tracking code and
+    no stock.
+  - **`/seller/orders`** lists the orders containing the seller's own lines
+    (`seller_id` from the verified session in SQL), with their own
+    quantities only; **`/seller/orders/[id]`** shows ONLY the seller's own
+    items (a mixed order hides the other seller's lines) and the shared
+    order facts read-only. Another seller's order, a store-owned order and
+    an unknown/non-uuid id 404.
+  - **The only seller write** is `updateSellerOrderItemStatusAction`
+    (`withSellerRepository`, so the seller id is the session's; the SQL
+    UPDATE carries `seller_id` and the expected `from` status — a foreign
+    line answers NOT_FOUND, a concurrent move CONFLICT, an invalid/skipped/
+    back/self/terminal move ILLEGAL_TRANSITION). The bottom nav's
+    «سفارش‌ها» is now a real link.
+  - **Labels:** the Persian labels for the three states are OD-P3-1 (still
+    open), so the pages show the approved canonical code — no label is
+    invented. **Deferred by decision:** seller tracking-code editing
+    (OD-P3-2; the shared `tracking_code` is shown read-only and
+    `updateSellerOrderTracking` is unchanged and unwired); seller new-order
+    SMS (OD-P3-3; MOCK-only, unbuilt); OTP (OD-P3-4; out of Phase 3).
 
 **Verified (D-205 Phases 0–2, 2026-12-23).** `npm run typecheck`,
 `npm run lint` (0 problems), `npm run test:build` and `npm test` (1299
@@ -613,8 +645,34 @@ PDP, and the seller list shows «فعال»; an active product's price request
 leaves the storefront and DB price unchanged until the admin rejects it with
 a reason, after which the seller sees «آخرین درخواست شما رد شد» + the
 reason and the price is unchanged; draft create → edit → save → delete all
-worked. **Not started:** Phases 3–7, OTP login, `/admin/sellers`, seller
-notifications, and any social-publishing or deploy change.
+worked. **Not started:** Phases 4–7, OTP login, `/admin/sellers`, seller
+notifications, and any social-publishing or deploy change (the Phase 3
+owner-decision parts also remain open — see the Phase 3 verified record
+below).
+
+**Verified (D-205 Phase 3 unblocked scope, 2026-12-23).** `npm run
+test:build`, `npm run typecheck` and `npm run lint` (0 problems) all exit
+0; full `npm test` 1319/1319; focused D-205 Phase 3 suites 47/47
+(`lib/seller-orders`, `services/seller-orders`, `actions/seller-orders`,
+`seller-auth`); `drizzle-kit check` is clean and `git diff --check` is
+clean. Live PostgreSQL on an ISOLATED disposable database
+(`commerce_seller_phase3_test`; the suite refuses `commerce_smoke`): Phase 3
+6/6, and Phases 0 + 1 + 2 + 3 together 23/23 with `--test-concurrency=1`.
+Migration `0024` was applied to `commerce_smoke` WITHOUT a reset, which
+still holds migrations 25, sellers 4, products 5, orders 4, order lines 5
+(all `NEW`) and approvals 2. HTTP on the dev server (`127.0.0.1:13002`, the
+ACTIVE dev-login seller): anonymous `/seller/orders` → 307 to
+`/seller/login?next=%2Fseller%2Forders`; the seller's `/seller/orders` →
+200 listing ONLY the two orders holding their own lines; the mixed order's
+detail → 200 with ONLY their own SKU (the other seller's SKU absent), the
+shared tracking code read-only with no tracking input, and the single
+`PREPARING` transition button; another seller's order → 404; an unknown id →
+404; `/seller`, `/seller/products` and the bottom nav (now linking
+`/seller/orders`) still render. **Still blocked (OD-P3-1..4):** Persian
+state labels (the pages show the approved canonical code), seller
+tracking-code editing (deferred), seller new-order SMS (MOCK-only,
+unbuilt), OTP (out of Phase 3). Both live flags false; no deploy, no
+credential, no scheduler, no social post.
 
 ## Verification status
 

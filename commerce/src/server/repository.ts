@@ -95,6 +95,7 @@ import {
 import type {
   DiscountType,
   NotificationStatus,
+  OrderItemSellerStatus,
   OrderPaymentMethod,
   OrderStatus,
   OrderStatusSource,
@@ -588,6 +589,35 @@ export interface OrderDetail extends OrderListItem {
   paymentMethod: OrderPaymentMethod;
   items: OrderItemView[];
 }
+
+/**
+ * D-205 Phase 3 — one own order line as `/seller/orders/[id]` reads it.
+ *
+ * `sellerStatus` is the LINE's own seller-facing status
+ * (`order_items.seller_status`), never the shared order's. `OrderItemView`
+ * itself stays unchanged, so the admin and packing-slip reads keep their exact
+ * shape.
+ */
+export interface SellerOrderItemView extends OrderItemView {
+  sellerStatus: OrderItemSellerStatus;
+}
+
+/** D-205 Phase 3 — the seller's own order detail: own items only. */
+export interface SellerOrderDetail extends Omit<OrderDetail, 'items'> {
+  items: SellerOrderItemView[];
+}
+
+/**
+ * D-205 Phase 3 — the outcome of writing ONE line's seller status.
+ *
+ * `NOT_FOUND` — the line is not one of the seller's own lines in that order
+ * (another seller's line, a store-owned line or an unknown id);
+ * `STALE` — it IS the seller's own line, but its status is no longer the
+ * `from` the caller read (a concurrent change; nothing was written).
+ */
+export type SellerItemStatusWriteResult =
+  | { ok: true }
+  | { ok: false; reason: 'NOT_FOUND' | 'STALE' };
 
 /**
  * D-198 A4 — what the PUBLIC tracking page may show about an order.
@@ -1231,9 +1261,10 @@ export interface CommerceRepository {
 
   /**
    * The order detail limited to the seller's OWN items; `null` when the order
-   * holds none of them (so another seller's order reads as absent).
+   * holds none of them (so another seller's order reads as absent). Each own
+   * line also carries its seller-facing status (D-205 Phase 3).
    */
-  getSellerOrderDetail(sellerId: string, orderId: string): Promise<OrderDetail | null>;
+  getSellerOrderDetail(sellerId: string, orderId: string): Promise<SellerOrderDetail | null>;
 
   /**
    * Records the tracking code only on an order that holds at least one of the
@@ -1244,6 +1275,26 @@ export interface CommerceRepository {
     orderId: string,
     trackingCode: string,
   ): Promise<boolean>;
+
+  /**
+   * D-205 Phase 3 — writes ONE own line's seller-facing status: the ONLY
+   * column written is `order_items.seller_status` (`orders.status`,
+   * `order_status_history`, `orders.tracking_code` and stock are untouched).
+   * Ownership and the expected current status are part of the UPDATE's WHERE
+   * (`id`, `order_id`, `seller_id = sellerId`, `seller_status = from`), so
+   * another seller's line, a store-owned line (`seller_id IS NULL`) or a
+   * concurrent move can never be written — `NOT_FOUND` for a line that is not
+   * one of the seller's own in that order, `STALE` when it is their own but
+   * its status is no longer `from`. The allowed transitions themselves are
+   * the pure rule in `@/lib/seller-orders` and are checked by the service.
+   */
+  updateSellerOrderItemStatus(
+    sellerId: string,
+    orderId: string,
+    itemId: string,
+    from: OrderItemSellerStatus,
+    to: OrderItemSellerStatus,
+  ): Promise<SellerItemStatusWriteResult>;
 
   /* ------------------------------------------- D-205 Phase 1 — profile + stats */
 
@@ -3741,6 +3792,9 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
           colorName: productVariants.colorName,
           quantity: orderItems.quantity,
           unitPrice: orderItems.unitPrice,
+          // D-205 Phase 3 — the LINE's own seller-facing status, never the
+          // order's; the shared order head below is read-only for the seller.
+          sellerStatus: orderItems.sellerStatus,
         })
         .from(orderItems)
         .innerJoin(productVariants, eq(orderItems.variantId, productVariants.id))
@@ -3801,6 +3855,46 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         )
         .returning({ id: orders.id });
       return rows.length === 1;
+    },
+
+    async updateSellerOrderItemStatus(sellerId, orderId, itemId, from, to) {
+      // Ownership AND the expected current status are part of the UPDATE's
+      // WHERE: only an own line (`seller_id = sellerId`) of THAT order in the
+      // `from` state is written, and the ONLY column written is the line's
+      // own seller status — the shared order row, its history, its tracking
+      // code and stock are not touched at all.
+      const rows = await db
+        .update(orderItems)
+        .set({ sellerStatus: to })
+        .where(
+          and(
+            eq(orderItems.id, itemId),
+            eq(orderItems.orderId, orderId),
+            eq(orderItems.sellerId, sellerId),
+            eq(orderItems.sellerStatus, from),
+          ),
+        )
+        .returning({ id: orderItems.id });
+      if (rows.length === 1) {
+        return { ok: true as const };
+      }
+      // Nothing was written: a line that is not one of the seller's own in
+      // this order answers NOT_FOUND; their own line that is no longer in
+      // `from` (a concurrent move) answers STALE.
+      const [current] = await db
+        .select({ id: orderItems.id })
+        .from(orderItems)
+        .where(
+          and(
+            eq(orderItems.id, itemId),
+            eq(orderItems.orderId, orderId),
+            eq(orderItems.sellerId, sellerId),
+          ),
+        )
+        .limit(1);
+      return current === undefined
+        ? { ok: false as const, reason: 'NOT_FOUND' as const }
+        : { ok: false as const, reason: 'STALE' as const };
     },
 
     /* ------------------------------------------- D-205 Phase 1 — profile + stats */

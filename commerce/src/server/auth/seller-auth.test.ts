@@ -239,7 +239,14 @@ describe('D-205 seller auth — access decisions', () => {
       assert.deepEqual(decideSellerAccess({ pathname, state: absent }), { action: 'allow' });
       assert.equal(isSellerPath(pathname), false, pathname);
     }
-    for (const pathname of ['/seller', '/seller/login', '/seller/products', '/api/seller/x']) {
+    for (const pathname of [
+      '/seller',
+      '/seller/login',
+      '/seller/products',
+      '/seller/orders',
+      '/seller/orders/abc',
+      '/api/seller/x',
+    ]) {
       assert.equal(isSellerPath(pathname), true, pathname);
     }
     assert.equal(isSellerPath('/seller-foo'), false);
@@ -260,6 +267,22 @@ describe('D-205 seller auth — access decisions', () => {
     assert.deepEqual(
       decideSellerAccess({ pathname: '/seller/products', search: '?page=2', state: configured }),
       { action: 'login', next: '/seller/products?page=2', reason: 'signed_out' },
+    );
+    // The Phase 3 order pages are guarded like every other seller page.
+    assert.deepEqual(
+      decideSellerAccess({ pathname: '/seller/orders', state: configured }),
+      { action: 'login', next: '/seller/orders', reason: 'signed_out' },
+    );
+    assert.deepEqual(
+      decideSellerAccess({
+        pathname: '/seller/orders/00000000-0000-4000-8000-000000000000',
+        state: configured,
+      }),
+      {
+        action: 'login',
+        next: '/seller/orders/00000000-0000-4000-8000-000000000000',
+        reason: 'signed_out',
+      },
     );
   });
 
@@ -379,8 +402,15 @@ describe('D-205 seller auth — access decisions', () => {
       }),
       { action: 'login', next: '/seller', reason: 'signed_out' },
     );
-    // The Phase 2 product routes are seller paths: an admin session is refused.
-    for (const pathname of ['/seller/products', '/seller/products/new', '/seller/products/abc']) {
+    // The Phase 2 product routes and the Phase 3 order routes are seller
+    // paths: an admin session is refused on them too.
+    for (const pathname of [
+      '/seller/products',
+      '/seller/products/new',
+      '/seller/products/abc',
+      '/seller/orders',
+      '/seller/orders/abc',
+    ]) {
       assert.equal(isSellerPath(pathname), true, pathname);
       assert.deepEqual(
         decideSellerAccess({

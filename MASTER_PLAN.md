@@ -2116,3 +2116,43 @@ orders, social publishing from the seller panel (requests into the existing
 finance/settlement, PWA/notifications, monthly subscription. Documentation
 only: no code, migration, schema change, deploy or credential; both live flags
 remain false, no scheduler is running, and no post is authorized.
+
+**D-205 status update (2026-12-23 — Phases 0–2 implemented; Phase 3 scope
+recorded, docs only).** This supersedes the "documentation only" status
+sentence of the paragraph above, for Phases 0–2 and the Phase 3 scope only;
+the plan, the owner-confirmed requirements and the boundaries above are
+unchanged. Phases 0–2 are DONE and committed (`3be3441`, `843fc7d`,
+`3630529`; migrations `0021`, `0022`, `0023`; `/seller` dashboard,
+profile/settings, products and `/admin/approvals`; both live flags still
+false, no deploy, no credential). **Phase 3 (seller orders) scope is
+RECORDED in `DECISIONS.md` D-205 Phase 3 amendment — documentation only;
+implementation NOT started.** It records: seller order status is per order
+item (`NEW → PREPARING → SHIPPED`, never changing the shared order status);
+own items only; seller tracking-code editing deferred (OD-P3-2); seller
+new-order SMS MOCK-only with its trigger, recipient and seller-scoped key
+defined (OD-P3-3 for the kind id and Persian body); OTP deferred from
+Phase 2 and OUT of Phase 3 (OD-P3-4); per-item Persian labels open
+(OD-P3-1). Phases 4–7 remain NOT started. No code, schema, migration, test
+or runtime change was made by the Phase 3 scope record.
+
+
+**D-205 Phase 3 unblocked scope implemented (2026-12-23).** This supersedes
+the "Phase 3 ... implementation NOT started" sentence of the paragraph above,
+for the UNBLOCKED Phase 3 scope only; the plan, the owner-confirmed
+requirements, the Phase 3 recorded scope and OD-P3-1..4 are unchanged and
+still open. Implemented: migration `0024_seller_phase3_item_status.sql`
+(the closed `order_item_seller_status` enum and `order_items.seller_status`
+NOT NULL DEFAULT `'NEW'`, additive, applied to the harness without a reset);
+`/seller/orders` and `/seller/orders/[id]` (own-line orders and own items
+only, ownership in SQL; another seller's, store-owned or unknown order
+404s); per-item status updates `NEW → PREPARING → SHIPPED` (one-way, adjacent
+step only; the write touches ONLY the line's status — no order status,
+history, tracking code or stock); the bottom-nav «سفارش‌ها» is now a real
+link. Because OD-P3-1 is still open, the pages show the approved canonical
+code (`NEW` / `PREPARING` / `SHIPPED`) — no Persian state label was
+invented. Still blocked: seller tracking-code editing (OD-P3-2, deferred),
+seller new-order SMS (OD-P3-3, MOCK-only, unbuilt), per-item Persian labels
+(OD-P3-1), OTP (OD-P3-4, out of Phase 3). Phases 4–7 remain NOT started;
+no deploy, credential, live provider call, scheduler or social post; both
+live flags remain false. Details: `DECISIONS.md` D-205 Phase 3
+implementation amendment.
