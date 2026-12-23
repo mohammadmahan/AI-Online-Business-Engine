@@ -224,8 +224,9 @@ export const stockMovementSource = commerce.enum('stock_movement_source', [
  * `seller_payout_status` — `REQUESTED → APPROVED → PAID`.
  *
  * `product_approval_action` / `product_approval_status` — the owner's review
- * queue: a seller product/create, a seller price change or a stock change,
- * each PENDING until the owner approves or rejects it.
+ * queue: a seller product/create, a seller price change, a stock change or a
+ * deletion (D-205 Phase 2), each PENDING until the owner approves or rejects
+ * it.
  */
 export const userRole = commerce.enum('user_role', ['SELLER']);
 
@@ -245,6 +246,9 @@ export const productApprovalAction = commerce.enum('product_approval_action', [
   'CREATE',
   'EDIT_PRICE',
   'EDIT_STOCK',
+  // D-205 Phase 2 — an active product's deletion request (the owner's approval
+  // archives the product; live data is unchanged until then).
+  'DELETE',
 ]);
 
 export const productApprovalStatus = commerce.enum('product_approval_status', [

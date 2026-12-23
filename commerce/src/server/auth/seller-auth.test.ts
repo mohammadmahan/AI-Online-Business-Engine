@@ -379,6 +379,21 @@ describe('D-205 seller auth — access decisions', () => {
       }),
       { action: 'login', next: '/seller', reason: 'signed_out' },
     );
+    // The Phase 2 product routes are seller paths: an admin session is refused.
+    for (const pathname of ['/seller/products', '/seller/products/new', '/seller/products/abc']) {
+      assert.equal(isSellerPath(pathname), true, pathname);
+      assert.deepEqual(
+        decideSellerAccess({
+          pathname,
+          sessionToken: adminToken,
+          state: configured,
+          now,
+          seller: ACTIVE_SELLER,
+        }),
+        { action: 'login', next: pathname, reason: 'signed_out' },
+        pathname,
+      );
+    }
   });
 
   it('refuses a SELLER session at /admin/** (the admin rule never reads it)', () => {
@@ -409,6 +424,17 @@ describe('D-205 seller auth — access decisions', () => {
         now,
       }),
       { action: 'login', next: '/admin/orders' },
+    );
+    // /admin/approvals is an admin path like any other: a seller session is
+    // refused there too.
+    assert.deepEqual(
+      decideAdminAccess({
+        pathname: '/admin/approvals',
+        sessionToken: sellerToken,
+        state: adminState,
+        now,
+      }),
+      { action: 'login', next: '/admin/approvals' },
     );
   });
 });

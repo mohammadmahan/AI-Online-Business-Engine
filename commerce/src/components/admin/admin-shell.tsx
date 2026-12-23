@@ -3,6 +3,7 @@
 import {
   Bot,
   Boxes,
+  ClipboardCheck,
   ClipboardList,
   LayoutDashboard,
   ListChecks,
@@ -54,6 +55,7 @@ const ICONS = {
   jobs: ListChecks,
   promotions: Percent,
   social: Share2,
+  approvals: ClipboardCheck,
   assistant: Bot,
 } as const;
 

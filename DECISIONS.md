@@ -10362,3 +10362,103 @@ uploaded/compressed image) succeeded and the row was restored afterwards.
 **Not started:** Phases 2–7 (products/approvals, seller order workflow,
 social requests, finance/payouts, PWA, subscription), OTP login,
 `/admin/sellers`, notifications.
+
+---
+
+## D-205 Phase 2 amendment — seller products with admin approval implemented (2026-12-23)
+
+**Status:** Phase 2 IMPLEMENTED and verified locally. Phases 3–7 are NOT
+started. Documentation + code only; no deploy, no credential, no live provider
+call, both live flags remain false, no social post, no scheduler.
+
+**Migration `0023_seller_phase2_approval.sql`** (generated with `drizzle-kit
+generate --name seller_phase2_approval`; `drizzle-kit check` clean; additive;
+applied to the local disposable harness `127.0.0.1:55431/commerce_smoke`
+WITHOUT a reset, preserving its 4 sellers, 5 products and 2 approvals): adds
+`DELETE` to `product_approval_action`; adds `product_approvals.reviewed_at`
+(nullable), `reason` (nullable) and `payload` (jsonb, nullable); the check
+`product_approvals_rejection_reason` (a REJECTED request needs a non-empty
+reason); the partial unique index `product_approvals_one_pending` (ONE PENDING
+request per product).
+
+**Lifecycle and approval rules:**
+- `products.status` stays DRAFT/PUBLISHED/ARCHIVED. A seller-created product
+  is DRAFT (`seller_id` from the session); "pending approval" and "rejected"
+  are derived from the approval rows (`sellerProductState`) — a pending or
+  rejected CREATE stays DRAFT and is therefore invisible in the storefront
+  (which only reads PUBLISHED). Slack: submitting opens ONE PENDING `CREATE`
+  request; the owner's approval sets PUBLISHED; a rejection keeps DRAFT and
+  shows the owner's reason (the seller list shows «ردشده» + reason) and the
+  seller can edit and resubmit (a new PENDING row; the rejected row stays as
+  audit).
+- One pending request per product (the unique index + service checks); while
+  pending, draft edits and a second submit are refused, so the owner reviews
+  exactly what the seller submitted.
+- ACTIVE (PUBLISHED) product: details (title, description, category, fabric,
+  season, images) save directly through a payload that cannot carry price,
+  stock, status or slug; a price change creates an `EDIT_PRICE` request
+  (`{ basePrice }`); a stock change creates an `EDIT_STOCK` request
+  (`{ items: [{ variantId, stockQuantity }] }`, only changed rows); deletion
+  creates a `DELETE` request. Live product/variant rows are NOT written until
+  the owner approves.
+- Approval is ONE transaction with the approval row locked `FOR UPDATE`: it
+  verifies the request is still PENDING and its product belongs to a seller
+  (`seller_id` NOT NULL, else NOT_SELLER_PRODUCT); CREATE → PUBLISHED;
+  EDIT_PRICE → `base_price`; EDIT_STOCK → each proposed variant (must belong
+  to THIS product, else INVALID_PAYLOAD and nothing written) plus one
+  `MANUAL_ADJUST` stock-ledger row per actually changed variant; DELETE →
+  ARCHIVED (order history's FK RESTRICT is preserved; hidden from the
+  storefront); then APPROVED + `reviewed_by` + `reviewed_at`. A retry on an
+  already-APPROVED request is idempotent (`already: true`, nothing applied
+  twice, no duplicate rows/ledger); a REJECTED request answers NOT_PENDING.
+- Rejection requires the owner's reason (validation + check), sets REJECTED +
+  `reviewed_by` + `reviewed_at` + `reason`, leaves live data untouched; a
+  retry is idempotent (the first reason stands); an APPROVED request answers
+  NOT_PENDING.
+- Seller isolation in SQL: `listSellerProductSummaries`, `getSellerProductEditor`,
+  `updateSellerDraftProduct`, `deleteSellerDraftProduct`,
+  `updateSellerLiveDetails` are all scoped by `seller_id`; another seller's or
+  a store-owned (`seller_id IS NULL`) product reads as absent. `slug` and SKUs
+  are server-generated; client-supplied `sellerId`/`status`/`slug`/`sku` are
+  ignored, and `reviewed_by` is always the admin session's username.
+- Suspended sellers: a SUSPENDED seller's PUBLISHED products are hidden from
+  the storefront (list/detail/best-sellers/category counts/variant
+  availability/placeOrder), while store-owned and active-seller products stay.
+- Seller `/seller/products` list with states (پیشنویس / در انتظار تأیید /
+  فعال / ردشده), `/seller/products/new` and `/seller/products/[id]` (draft
+  form with variant rows + image picker via the seller media route; active
+  form with details save, price/stock/delete request forms); bottom nav
+  «محصولات» is now a real section; mobile «+ محصول جدید» floating button.
+- Admin `/admin/approvals` page (admin-only; added to the admin nav) lists
+  every PENDING seller request with seller/shop, product title, submission
+  time, photo/description preview, variants, and before/after price and
+  stock; approve/reject actions derive the reviewer from the admin session
+  and re-check the request is pending and belongs to a seller product.
+
+**Tests:** offline `lib/seller-products.test.ts` (validation, state,
+payloads, labels) + `services/seller-products.test.ts` (create draft, submit,
+approve/reject, idempotent retry, price/stock/delete requests, draft edit or
+delete, isolation, store-owned product refusal, suspended seller hidden,
+forged fields ignored) + extended `seller-auth.test.ts` (`/admin/approvals`
+and `/seller/products` cross-guard) → focused D-205 suites 81/81 pass. Live
+PostgreSQL `d205-phase2-live.test.ts` → 8/8 pass against the ISOLATED
+disposable database `commerce_seller_phase2_test` (the suite refuses
+`/commerce_smoke`); Phase 0 + Phase 1 + Phase 2 live suites together → 17/17.
+
+**Checks:** `npm run test:build` OK; `npm run typecheck` OK; `npm run lint`
+OK; focused D-205 tests 81/81; full `npm test` 1299/1299; `drizzle-kit check`
+OK; `git diff --check` clean. Browser (phone viewport, 360px checks): quick
+login → seller list (2 own products, no overflow at 360, nav/fab present) →
+create product (2 variant rows + uploaded/compressed image) → submit → pending
+view; storefront 404/catalog absent before approval; admin quick login →
+`/admin/approvals` shows seller/shop, title, preview, variants → approve →
+product PUBLISHED, in catalog/product page, seller list «فعال»; active product
+→ price request → storefront and DB still the old price → admin rejects with
+reason → seller sees «آخرین درخواست شما رد شد» + reason, price unchanged;
+draft create → edit → save → delete all worked. The harness was restored
+afterwards: `commerce_smoke` = migrations 24, sellers 4, products 5,
+approvals 2, jobs 0.
+
+**Not started:** Phases 3–7 (seller order workflow, social requests,
+finance/payouts, PWA, subscription), OTP login, `/admin/sellers`,
+notifications.

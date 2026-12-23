@@ -45,6 +45,10 @@ import {
 } from '@/lib/shipping';
 import { getShippingConfig } from '@/server/shipping/config';
 import { normalizePhoneNumber, normalizePostalCode } from '@/lib/validation';
+import {
+  parsePriceChangePayload,
+  parseStockChangePayload,
+} from '@/lib/seller-products';
 
 import {
   toImageRefs,
@@ -64,8 +68,15 @@ import {
   type OrderStatusHistoryEntry,
   type PaymentAuthorizationRecord,
   type PlaceOrderWriteResult,
+  type ProductApprovalDecisionResult,
+  type ProductApprovalQueueItem,
+  type ProductApprovalRecord,
   type ProductListFilter,
   type ProductListItem,
+  type SellerDraftWriteResult,
+  type SellerLiveDetailsWriteResult,
+  type SellerProductEditor,
+  type SellerProductSummaryRow,
   type StockMovementLedgerRow,
   type StockMovementRecord,
   type StorefrontHeadRow,
@@ -340,6 +351,53 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
     imageUrl: seller.imageUrl ?? null,
     createdAt: seller.createdAt ?? new Date('2026-07-01T00:00:00.000Z'),
   }));
+
+  /**
+   * D-205 Phase 2 — approval requests. Each row is stamped one minute after
+   * the last, so "latest" and the queue's oldest-first order never depend on
+   * how fast the test ran.
+   */
+  const approvalsTable: ProductApprovalRecord[] = [];
+  const APPROVAL_EPOCH = new Date('2026-08-01T00:00:00.000Z');
+  let approvalCursor = 0;
+
+  function nextApprovalTime(): Date {
+    approvalCursor += 1;
+    return new Date(APPROVAL_EPOCH.getTime() + approvalCursor * 60_000);
+  }
+
+  function approvalsFor(productId: string): ProductApprovalRecord[] {
+    return approvalsTable
+      .filter((row) => row.productId === productId)
+      .slice()
+      .sort(
+        (left, right) =>
+          right.createdAt.getTime() - left.createdAt.getTime() ||
+          right.id.localeCompare(left.id),
+      );
+  }
+
+  function pendingApprovalFor(productId: string): ProductApprovalRecord | null {
+    return (
+      approvalsTable.find(
+        (row) => row.productId === productId && row.status === 'PENDING',
+      ) ?? null
+    );
+  }
+
+  /** D-205 Phase 2 — a suspended seller's products are hidden from the storefront. */
+  function sellerSuspended(sellerId: string | null): boolean {
+    return (
+      sellerId !== null &&
+      sellersTable.some(
+        (seller) => seller.sellerId === sellerId && seller.status === 'SUSPENDED',
+      )
+    );
+  }
+
+  function storefrontVisible(product: MemoryProductRow): boolean {
+    return product.status === 'PUBLISHED' && !sellerSuspended(product.sellerId);
+  }
 
   function addProduct(graph: NewProductGraph): { productId: string; variantIds: string[] } {
     const productId = nextId();
@@ -749,7 +807,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
 
   function published(): MemoryProductRow[] {
     return productsTable
-      .filter((product) => product.status === 'PUBLISHED')
+      .filter((product) => storefrontVisible(product))
       .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime());
   }
 
@@ -1630,6 +1688,534 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       return true;
     },
 
+    /* ------------------------------------------- D-205 Phase 2 — seller products */
+
+    async listSellerProductSummaries(sellerId): Promise<SellerProductSummaryRow[]> {
+      return productsTable
+        .filter((product) => product.sellerId === sellerId && product.status !== 'ARCHIVED')
+        .slice()
+        .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
+        .map((product) => {
+          const approvals = approvalsFor(product.id);
+          const images = imagesTable
+            .filter((image) => image.productId === product.id)
+            .slice()
+            .sort(
+              (left, right) =>
+                Number(right.isPrimary) - Number(left.isPrimary) ||
+                left.displayOrder - right.displayOrder ||
+                left.id.localeCompare(right.id),
+            );
+          const variants = variantsTable.filter((variant) => variant.productId === product.id);
+          return {
+            id: product.id,
+            title: product.title,
+            slug: product.slug,
+            status: product.status,
+            basePrice: product.basePrice,
+            discountPrice: product.discountPrice,
+            variantCount: variants.length,
+            stockTotal: variants.reduce((sum, variant) => sum + variant.stockQuantity, 0),
+            primaryImageUrl: images[0]?.publicUrl ?? null,
+            pendingApproval: approvals.find((approval) => approval.status === 'PENDING') ?? null,
+            latestApproval: approvals[0] ?? null,
+          };
+        });
+    },
+
+    async getSellerProductEditor(sellerId, productId): Promise<SellerProductEditor | null> {
+      const product = productsTable.find(
+        (row) => row.id === productId && row.sellerId === sellerId,
+      );
+      if (!product || product.sellerId === null) {
+        return null;
+      }
+      const approvals = approvalsFor(productId);
+      return {
+        id: product.id,
+        sellerId: product.sellerId,
+        title: product.title,
+        slug: product.slug,
+        status: product.status,
+        categoryId: product.categoryId,
+        basePrice: product.basePrice,
+        discountPrice: product.discountPrice,
+        descriptionRaw: product.descriptionRaw,
+        descriptionHtml: product.descriptionHtml,
+        fabricType: product.fabricType,
+        season: product.season,
+        careInstructions: product.careInstructions,
+        variants: variantsTable
+          .filter((variant) => variant.productId === productId)
+          .slice()
+          .sort(
+            (left, right) =>
+              left.colorName.localeCompare(right.colorName) ||
+              left.size.localeCompare(right.size),
+          )
+          .map((variant) => ({
+            id: variant.variantId,
+            sku: variant.sku,
+            colorName: variant.colorName,
+            colorHex: variant.colorHex,
+            size: variant.size,
+            stockQuantity: variant.stockQuantity,
+            priceOverride: variant.priceOverride,
+            isActive: variant.isActive,
+          })),
+        images: imagesTable
+          .filter((image) => image.productId === productId)
+          .slice()
+          .sort(
+            (left, right) =>
+              left.displayOrder - right.displayOrder || left.id.localeCompare(right.id),
+          )
+          .map((image) => ({
+            id: image.id,
+            storagePath: image.storagePath,
+            publicUrl: image.publicUrl,
+            thumbnailPath: image.thumbnailPath ?? null,
+            thumbnailUrl: image.thumbnailUrl ?? null,
+            displayOrder: image.displayOrder,
+            isPrimary: image.isPrimary,
+          })),
+        pendingApproval: approvals.find((approval) => approval.status === 'PENDING') ?? null,
+        latestApproval: approvals[0] ?? null,
+      };
+    },
+
+    async updateSellerDraftProduct(sellerId, productId, input): Promise<SellerDraftWriteResult> {
+      const product = productsTable.find(
+        (row) => row.id === productId && row.sellerId === sellerId,
+      );
+      if (!product) {
+        return { ok: false, reason: 'NOT_FOUND' };
+      }
+      if (product.status !== 'DRAFT') {
+        return { ok: false, reason: 'NOT_DRAFT' };
+      }
+      if (pendingApprovalFor(productId)) {
+        return { ok: false, reason: 'PENDING_APPROVAL' };
+      }
+      if (!categories.some((category) => category.id === input.categoryId)) {
+        return { ok: false, reason: 'CATEGORY_NOT_FOUND' };
+      }
+      const oldVariantIds = new Set(
+        variantsTable
+          .filter((variant) => variant.productId === productId)
+          .map((variant) => variant.variantId),
+      );
+      if (
+        ordersTable.some((order) =>
+          order.items.some(
+            (item) => item.variantId !== null && oldVariantIds.has(item.variantId),
+          ),
+        )
+      ) {
+        return { ok: false, reason: 'HAS_ORDERS' };
+      }
+      if (
+        input.variants.some((variant) =>
+          variantsTable.some(
+            (row) => row.productId !== productId && row.sku === variant.sku,
+          ),
+        )
+      ) {
+        return { ok: false, reason: 'DUPLICATE_SKU' };
+      }
+
+      product.categoryId = input.categoryId;
+      product.categoryName =
+        categories.find((category) => category.id === input.categoryId)?.name ??
+        product.categoryName;
+      product.title = input.title;
+      product.basePrice = input.basePrice;
+      product.descriptionRaw = input.descriptionRaw;
+      product.descriptionHtml = input.descriptionHtml;
+      product.fabricType = input.fabricType;
+      product.season = input.season;
+
+      for (let index = variantsTable.length - 1; index >= 0; index -= 1) {
+        const entry = variantsTable[index];
+        if (entry !== undefined && entry.productId === productId) {
+          variantsTable.splice(index, 1);
+        }
+      }
+      for (let index = imagesTable.length - 1; index >= 0; index -= 1) {
+        const entry = imagesTable[index];
+        if (entry !== undefined && entry.productId === productId) {
+          imagesTable.splice(index, 1);
+        }
+      }
+
+      const variantIds: string[] = [];
+      for (const variant of input.variants) {
+        const variantId = nextId();
+        variantIds.push(variantId);
+        variantsTable.push({
+          variantId,
+          productId,
+          productTitle: input.title,
+          productSlug: product.slug,
+          sku: variant.sku,
+          size: variant.size,
+          colorName: variant.colorName,
+          colorHex: variant.colorHex,
+          stockQuantity: variant.stockQuantity,
+          priceOverride: variant.priceOverride,
+          basePrice: input.basePrice,
+          isActive: variant.isActive,
+        });
+      }
+      for (const image of input.images) {
+        imagesTable.push({
+          id: nextId(),
+          productId,
+          storagePath: image.storagePath,
+          publicUrl: image.publicUrl,
+          thumbnailPath: image.thumbnailPath,
+          thumbnailUrl: image.thumbnailUrl,
+          displayOrder: image.displayOrder,
+          isPrimary: image.isPrimary,
+          variantId: null,
+        });
+      }
+      return { ok: true, variantIds };
+    },
+
+    async deleteSellerDraftProduct(sellerId, productId) {
+      const index = productsTable.findIndex(
+        (row) => row.id === productId && row.sellerId === sellerId && row.status === 'DRAFT',
+      );
+      if (index === -1) {
+        return false;
+      }
+      if (pendingApprovalFor(productId)) {
+        return false;
+      }
+      const variantIds = new Set(
+        variantsTable
+          .filter((variant) => variant.productId === productId)
+          .map((variant) => variant.variantId),
+      );
+      if (
+        ordersTable.some((order) =>
+          order.items.some(
+            (item) => item.variantId !== null && variantIds.has(item.variantId),
+          ),
+        )
+      ) {
+        return false;
+      }
+      productsTable.splice(index, 1);
+      for (let i = variantsTable.length - 1; i >= 0; i -= 1) {
+        const entry = variantsTable[i];
+        if (entry !== undefined && entry.productId === productId) {
+          variantsTable.splice(i, 1);
+        }
+      }
+      for (let i = imagesTable.length - 1; i >= 0; i -= 1) {
+        const entry = imagesTable[i];
+        if (entry !== undefined && entry.productId === productId) {
+          imagesTable.splice(i, 1);
+        }
+      }
+      for (let i = approvalsTable.length - 1; i >= 0; i -= 1) {
+        const entry = approvalsTable[i];
+        if (entry !== undefined && entry.productId === productId) {
+          approvalsTable.splice(i, 1);
+        }
+      }
+      return true;
+    },
+
+    async updateSellerLiveDetails(sellerId, productId, input): Promise<SellerLiveDetailsWriteResult> {
+      const product = productsTable.find(
+        (row) => row.id === productId && row.sellerId === sellerId,
+      );
+      if (!product) {
+        return { ok: false, reason: 'NOT_FOUND' };
+      }
+      if (product.status !== 'PUBLISHED') {
+        return { ok: false, reason: 'NOT_LIVE' };
+      }
+      if (pendingApprovalFor(productId)) {
+        return { ok: false, reason: 'PENDING_APPROVAL' };
+      }
+      if (!categories.some((category) => category.id === input.categoryId)) {
+        return { ok: false, reason: 'CATEGORY_NOT_FOUND' };
+      }
+      product.categoryId = input.categoryId;
+      product.categoryName =
+        categories.find((category) => category.id === input.categoryId)?.name ??
+        product.categoryName;
+      product.title = input.title;
+      product.descriptionRaw = input.descriptionRaw;
+      product.descriptionHtml = input.descriptionHtml;
+      product.fabricType = input.fabricType;
+      product.season = input.season;
+      for (const variant of variantsTable) {
+        if (variant.productId === productId) {
+          variant.productTitle = input.title;
+        }
+      }
+      for (let i = imagesTable.length - 1; i >= 0; i -= 1) {
+        const entry = imagesTable[i];
+        if (entry !== undefined && entry.productId === productId) {
+          imagesTable.splice(i, 1);
+        }
+      }
+      for (const image of input.images) {
+        imagesTable.push({
+          id: nextId(),
+          productId,
+          storagePath: image.storagePath,
+          publicUrl: image.publicUrl,
+          thumbnailPath: image.thumbnailPath,
+          thumbnailUrl: image.thumbnailUrl,
+          displayOrder: image.displayOrder,
+          isPrimary: image.isPrimary,
+          variantId: null,
+        });
+      }
+      return { ok: true };
+    },
+
+    /* ------------------------------------------- D-205 Phase 2 — approvals */
+
+    async createProductApproval(input) {
+      if (pendingApprovalFor(input.productId)) {
+        return null;
+      }
+      const row: ProductApprovalRecord = {
+        id: nextId(),
+        productId: input.productId,
+        action: input.action,
+        status: 'PENDING',
+        reviewedBy: null,
+        reviewedAt: null,
+        reason: null,
+        payload: input.payload ?? null,
+        createdAt: nextApprovalTime(),
+      };
+      approvalsTable.push(row);
+      return { ...row };
+    },
+
+    async getProductApproval(id) {
+      const row = approvalsTable.find((entry) => entry.id === id);
+      return row ? { ...row } : null;
+    },
+
+    async listPendingProductApprovals(): Promise<ProductApprovalQueueItem[]> {
+      const pending = approvalsTable
+        .filter((row) => row.status === 'PENDING')
+        .slice()
+        .sort(
+          (left, right) =>
+            left.createdAt.getTime() - right.createdAt.getTime() ||
+            left.id.localeCompare(right.id),
+        );
+      const items: ProductApprovalQueueItem[] = [];
+      for (const approval of pending) {
+        const product = productsTable.find((entry) => entry.id === approval.productId);
+        if (!product || product.sellerId === null) {
+          continue;
+        }
+        const sellerRow =
+          product.sellerId === null
+            ? null
+            : (sellersTable.find((seller) => seller.sellerId === product.sellerId) ?? null);
+        items.push({
+          approval: { ...approval },
+          product: {
+            id: product.id,
+            title: product.title,
+            slug: product.slug,
+            status: product.status,
+            basePrice: product.basePrice,
+            discountPrice: product.discountPrice,
+            descriptionRaw: product.descriptionRaw,
+            fabricType: product.fabricType,
+            season: product.season,
+          },
+          seller: sellerRow
+            ? {
+                sellerId: sellerRow.sellerId,
+                shopName: sellerRow.shopName,
+                phone: sellerRow.phone,
+              }
+            : null,
+          images: imagesTable
+            .filter((image) => image.productId === product.id)
+            .slice()
+            .sort(
+              (left, right) =>
+                Number(right.isPrimary) - Number(left.isPrimary) ||
+                left.displayOrder - right.displayOrder,
+            )
+            .map((image) => ({
+              publicUrl: image.publicUrl,
+              thumbnailUrl: image.thumbnailUrl ?? null,
+              isPrimary: image.isPrimary,
+            })),
+          variants: variantsTable
+            .filter((variant) => variant.productId === product.id)
+            .slice()
+            .sort(
+              (left, right) =>
+                left.colorName.localeCompare(right.colorName) ||
+                left.size.localeCompare(right.size),
+            )
+            .map((variant) => ({
+              id: variant.variantId,
+              sku: variant.sku,
+              colorName: variant.colorName,
+              colorHex: variant.colorHex,
+              size: variant.size,
+              stockQuantity: variant.stockQuantity,
+              priceOverride: variant.priceOverride,
+              isActive: variant.isActive,
+            })),
+        });
+      }
+      return items;
+    },
+
+    async approveProductApproval(id, reviewedBy, now = new Date()): Promise<ProductApprovalDecisionResult> {
+      const approval = approvalsTable.find((row) => row.id === id);
+      if (!approval) {
+        return { ok: false, reason: 'NOT_FOUND' };
+      }
+      if (approval.status === 'APPROVED') {
+        return {
+          ok: true,
+          applied: false,
+          already: true,
+          approvalId: approval.id,
+          productId: approval.productId,
+          action: approval.action,
+        };
+      }
+      if (approval.status !== 'PENDING') {
+        return { ok: false, reason: 'NOT_PENDING' };
+      }
+      const product = productsTable.find((row) => row.id === approval.productId);
+      if (!product) {
+        return { ok: false, reason: 'PRODUCT_MISSING' };
+      }
+      if (product.sellerId === null) {
+        return { ok: false, reason: 'NOT_SELLER_PRODUCT' };
+      }
+
+      if (approval.action === 'CREATE') {
+        if (product.status === 'ARCHIVED') {
+          return { ok: false, reason: 'NOT_APPLICABLE' };
+        }
+        product.status = 'PUBLISHED';
+      } else if (approval.action === 'EDIT_PRICE') {
+        const payload = parsePriceChangePayload(approval.payload);
+        if (payload === null) {
+          return { ok: false, reason: 'INVALID_PAYLOAD' };
+        }
+        product.basePrice = payload.basePrice;
+        for (const variant of variantsTable) {
+          if (variant.productId === product.id) {
+            variant.basePrice = payload.basePrice;
+          }
+        }
+      } else if (approval.action === 'EDIT_STOCK') {
+        const payload = parseStockChangePayload(approval.payload);
+        if (payload === null) {
+          return { ok: false, reason: 'INVALID_PAYLOAD' };
+        }
+        const targets = payload.items.map((item) => ({
+          item,
+          variant: variantsTable.find(
+            (variant) =>
+              variant.variantId === item.variantId && variant.productId === product.id,
+          ),
+        }));
+        if (targets.some((target) => target.variant === undefined)) {
+          return { ok: false, reason: 'INVALID_PAYLOAD' };
+        }
+        for (const { item, variant } of targets) {
+          if (!variant) {
+            continue;
+          }
+          const delta = item.stockQuantity - variant.stockQuantity;
+          variant.stockQuantity = item.stockQuantity;
+          if (delta !== 0) {
+            appendStockMovement({
+              variantId: item.variantId,
+              orderId: null,
+              movementKind: 'MANUAL_ADJUST',
+              quantityDelta: delta,
+              resultingStock: item.stockQuantity,
+              source: 'MERCHANT_PANEL',
+              reason: STOCK_MOVEMENT_REASONS.MANUAL_ADJUSTMENT,
+            });
+          }
+        }
+      } else {
+        product.status = 'ARCHIVED';
+      }
+
+      approval.status = 'APPROVED';
+      approval.reviewedBy = reviewedBy;
+      approval.reviewedAt = now;
+      return {
+        ok: true,
+        applied: true,
+        already: false,
+        approvalId: id,
+        productId: product.id,
+        action: approval.action,
+      };
+    },
+
+    async rejectProductApproval(id, reviewedBy, reason, now = new Date()): Promise<ProductApprovalDecisionResult> {
+      const approval = approvalsTable.find((row) => row.id === id);
+      if (!approval) {
+        return { ok: false, reason: 'NOT_FOUND' };
+      }
+      if (approval.status === 'REJECTED') {
+        return {
+          ok: true,
+          applied: false,
+          already: true,
+          approvalId: approval.id,
+          productId: approval.productId,
+          action: approval.action,
+        };
+      }
+      if (approval.status !== 'PENDING') {
+        return { ok: false, reason: 'NOT_PENDING' };
+      }
+      const product = productsTable.find((row) => row.id === approval.productId);
+      if (!product) {
+        return { ok: false, reason: 'PRODUCT_MISSING' };
+      }
+      if (product.sellerId === null) {
+        return { ok: false, reason: 'NOT_SELLER_PRODUCT' };
+      }
+      if (reason.trim() === '') {
+        return { ok: false, reason: 'INVALID_REASON' };
+      }
+      approval.status = 'REJECTED';
+      approval.reviewedBy = reviewedBy;
+      approval.reviewedAt = now;
+      approval.reason = reason.trim();
+      return {
+        ok: true,
+        applied: true,
+        already: false,
+        approvalId: id,
+        productId: product.id,
+        action: approval.action,
+      };
+    },
+
     /* ------------------------------------------- D-205 Phase 1 — profile + stats */
 
     async getSellerProfile(sellerId) {
@@ -2045,7 +2631,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
 
     async getStorefrontProduct(slug) {
       const product = productsTable.find(
-        (entry) => entry.slug === slug && entry.status === 'PUBLISHED',
+        (entry) => entry.slug === slug && storefrontVisible(entry),
       );
       if (!product) {
         return null;
@@ -2103,7 +2689,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         .slice(0, Math.max(0, Math.trunc(limit)))
         .map(([productId]) => productsTable.find((entry) => entry.id === productId))
         .filter((product): product is MemoryProductRow => product !== undefined)
-        .filter((product) => product.status === 'PUBLISHED')
+        .filter((product) => storefrontVisible(product))
         .map(cardOf);
     },
 
@@ -2113,7 +2699,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
           name: category.name,
           slug: category.slug,
           productCount: productsTable.filter(
-            (product) => product.categoryId === category.id && product.status === 'PUBLISHED',
+            (product) => product.categoryId === category.id && storefrontVisible(product),
           ).length,
         }))
         .sort((left, right) => left.name.localeCompare(right.name, 'fa'));
@@ -2125,7 +2711,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         const product = variant
           ? productsTable.find((entry) => entry.id === variant.productId)
           : undefined;
-        if (!variant || !product || !variant.isActive || product.status !== 'PUBLISHED') {
+        if (!variant || !product || !variant.isActive || !storefrontVisible(product)) {
           return {
             variantId: item.variantId,
             productTitle: '',
@@ -2210,7 +2796,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         const product = variant
           ? productsTable.find((entry) => entry.id === variant.productId)
           : undefined;
-        if (!variant || !product || !variant.isActive || product.status !== 'PUBLISHED') {
+        if (!variant || !product || !variant.isActive || !storefrontVisible(product)) {
           return {
             ok: false,
             code: 'VARIANT_UNAVAILABLE',

@@ -2,7 +2,10 @@ import { sql } from 'drizzle-orm';
 import {
   check,
   index,
+  jsonb,
+  text,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
@@ -37,6 +40,22 @@ export const productApprovals = commerce.table(
     action: productApprovalAction('action').notNull(),
     status: productApprovalStatus('status').notNull().default('PENDING'),
     reviewedBy: varchar('reviewed_by', { length: 255 }),
+    /**
+     * D-205 Phase 2 — when the owner reviewed the request, and the owner's
+     * rejection REASON (shown to the seller so a rejected product returns as an
+     * editable draft with the reason visible). The reason is required exactly
+     * when the request is REJECTED; `reviewed_at` stays NULL for rows that
+     * predate this column (no timestamp is invented).
+     */
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    reason: text('reason'),
+    /**
+     * D-205 Phase 2 — the PROPOSED change for EDIT_PRICE / EDIT_STOCK
+     * (`{ basePrice }` / `{ items: [{ variantId, stockQuantity }] }`). NULL for
+     * CREATE (the draft product row is the content under review) and DELETE.
+     * Live product/variant data is untouched until the owner approves.
+     */
+    payload: jsonb('payload').$type<Record<string, unknown>>(),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -48,5 +67,15 @@ export const productApprovals = commerce.table(
       'product_approvals_review_consistent',
       sql`(${table.status} = 'PENDING' and ${table.reviewedBy} is null) or (${table.status} <> 'PENDING' and ${table.reviewedBy} is not null)`,
     ),
+    // D-205 Phase 2 — a rejection must carry the owner's reason.
+    check(
+      'product_approvals_rejection_reason',
+      sql`${table.status} <> 'REJECTED' or (${table.reason} is not null and btrim(${table.reason}) <> '')`,
+    ),
+    // D-205 Phase 2 — ONE pending request per product: a double-submit cannot
+    // open two queues for the same product (the second insert is refused).
+    uniqueIndex('product_approvals_one_pending')
+      .on(table.productId)
+      .where(sql`${table.status} = 'PENDING'`),
   ],
 );

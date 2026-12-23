@@ -20,11 +20,11 @@ import { cn } from '@/lib/utils';
  * سفارش‌ها | مالی | بیشتر`. Every slot is at least 48px tall (`min-h-12 seller-target`) and
  * sits above the phone's bottom safe area (`env(safe-area-inset-bottom)`).
  *
- * Phase 1 implements the dashboard, onboarding and settings only, so the
- * Products, Orders and Finance slots are honest «به‌زودی» placeholders (not
- * dead links to pages that do not exist yet — those arrive in Phases 2, 3 and
- * 5). «بیشتر» opens `/seller/settings`, and the shop-profile editor
- * (`/seller/onboarding`) is reached from the dashboard card and from settings.
+ * Phase 2 made «محصولات» a real section (`/seller/products`, active for its
+ * sub-pages too). Orders and Finance are still honest «به‌زودی» placeholders
+ * (Phases 3 and 5). «بیشتر» opens `/seller/settings`, and the shop-profile
+ * editor (`/seller/onboarding`) is reached from the dashboard card and from
+ * settings.
  *
  * Rendered on every seller page EXCEPT the login screen: the layout is shared
  * with `/seller/login`, so this component returns `null` there. The panel
@@ -43,7 +43,14 @@ const ITEMS: NavItem[] = [
     icon: LayoutDashboard,
     active: (pathname) => pathname === '/seller',
   },
-  { kind: 'upcoming', label: 'محصولات', icon: Package },
+  {
+    kind: 'link',
+    href: '/seller/products',
+    label: 'محصولات',
+    icon: Package,
+    active: (pathname) =>
+      pathname === '/seller/products' || pathname.startsWith('/seller/products/'),
+  },
   { kind: 'upcoming', label: 'سفارش‌ها', icon: ClipboardList },
   { kind: 'upcoming', label: 'مالی', icon: Wallet },
   {

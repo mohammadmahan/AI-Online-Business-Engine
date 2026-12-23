@@ -162,6 +162,13 @@
       "when": 1798023199149,
       "tag": "0022_seller_phase1_profile",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798024917298,
+      "tag": "0023_seller_phase2_approval",
+      "breakpoints": true
     }
   ]
 }

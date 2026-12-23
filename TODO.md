@@ -30,13 +30,16 @@ Living task list for the AI-First Online Business Engine.
 >
 > **Seller panel plan (added 2026-12-23, D-205):** the owner adopted
 > `docs/roadmap/SELLER_PANEL_PLAN.md` — a separate mobile-first `/seller/**`
-> panel with phases 0–7. **Phases 0–1 are DONE, 2026-12-23** (Phase 0:
+> panel with phases 0–7. **Phases 0–2 are DONE, 2026-12-23** (Phase 0:
 > migration 0021, login, separate seller cookie/guard, harness-only
 > `npm run seller:create`, isolation tests; Phase 1: migration 0022,
 > read-only dashboard, own-profile onboarding/settings, `/api/seller/media`,
 > 5-slot bottom nav, and the local-dev quick-login button behind all four
-> gates — OFF by default). Details in the D-205 Phase 0 / Phase 1 amendments.
-> Phases 2–7 are NOT started. It reuses the existing `/admin/social` approval
+> gates — OFF by default; Phase 2: migration 0023, `/seller/products` +
+> create/edit (draft direct; price/stock/delete via approval requests),
+> `/admin/approvals` approve/reject queue, unapproved + suspended products
+> hidden from the storefront). Details in the D-205 Phase 0 / Phase 1 /
+> Phase 2 amendments. Phases 3–7 are NOT started. It reuses the existing `/admin/social` approval
 > path (D-197/D-203) and does not authorize any publish or deploy.
 
 - Conventions: `[ ]` open, `[x]` done. Completed items stay until the
@@ -7741,11 +7744,21 @@ documentation only (no code, no migration, no schema change)**.
       gates (OFF by default). Focused tests 55/55, live Phase 1 4/4 (isolated
       DB), full suite 1273/1273. Details: `DECISIONS.md` D-205 Phase 1
       amendment. No Phase 2+ work; both live flags false; no post.
-- [ ] **Phase 2 — Products with admin approval** (1 week): seller product
+- [x] **Phase 2 — Products with admin approval** (1 week): seller product
       CRUD + photo upload from phone; `/admin/approvals` queue + rule:
       Draft → owner approval → published.
       Output: seller adds a product, owner approves it, it appears in the
       public storefront.
+      **DONE 2026-12-23** — migration `0023_seller_phase2_approval.sql`
+      applied to the harness without a reset (DELETE action + review/payload
+      columns + one-pending index + rejection check); `/seller/products`,
+      `/seller/products/new`, `/seller/products/[id]` (draft form, active
+      details + price/stock/delete requests); `/admin/approvals` queue with
+      approve/reject + reason; storefront hides unapproved and suspended
+      products; focused D-205 tests 81/81, live Phase 2 8/8 (isolated DB),
+      full suite 1299/1299, browser flows verified at phone width. Details:
+      `DECISIONS.md` D-205 Phase 2 amendment. No Phase 3+ work; both live
+      flags false; no post.
 - [ ] **Phase 3 — Seller orders** (3–4 days): order list and details (own
       items only) + shipping status change; SMS notification to seller for
       new orders.

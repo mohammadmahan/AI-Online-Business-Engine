@@ -26,6 +26,11 @@ import {
   SELLER_TODAY_SALES_STATUSES,
 } from '@/lib/seller-dashboard';
 import type { SellerProfileWrite } from '@/lib/seller-profile';
+import {
+  parsePriceChangePayload,
+  parseStockChangePayload,
+  type ProductApprovalPayload,
+} from '@/lib/seller-products';
 import type {
   SocialChannel,
   SocialPostDraft,
@@ -74,17 +79,18 @@ import {
   notificationOutbox,
   operationalAlerts,
   orderItems,
-  socialDrafts,
-  socialPostOutbox,
-  socialPublishJobs,
-  stockMovements,
   orderStatusHistory,
   orders,
+  productApprovals,
   productImages,
   productVariants,
   products,
   sellers,
   users,
+  socialDrafts,
+  socialPostOutbox,
+  socialPublishJobs,
+  stockMovements,
 } from '@/db/schema';
 import type {
   DiscountType,
@@ -92,6 +98,8 @@ import type {
   OrderPaymentMethod,
   OrderStatus,
   OrderStatusSource,
+  ProductApprovalAction,
+  ProductApprovalStatus,
   ProductStatus,
   SellerStatus,
   UserRole,
@@ -203,6 +211,202 @@ export interface SellerDashboardStats {
   /** Published own products with no active in-stock variant. */
   outOfStockProducts: number;
 }
+
+/* ------------------------------------------- D-205 Phase 2 — approvals */
+
+/** D-205 Phase 2 — one approval request row as read back. */
+export interface ProductApprovalRecord {
+  id: string;
+  productId: string;
+  action: ProductApprovalAction;
+  status: ProductApprovalStatus;
+  reviewedBy: string | null;
+  reviewedAt: Date | null;
+  /** The owner's rejection reason (required exactly when REJECTED). */
+  reason: string | null;
+  /** The proposed change for EDIT_PRICE / EDIT_STOCK; null otherwise. */
+  payload: ProductApprovalPayload | null;
+  createdAt: Date;
+}
+
+/** D-205 Phase 2 — one seller product row on `/seller/products`. */
+export interface SellerProductSummaryRow {
+  id: string;
+  title: string;
+  slug: string;
+  status: ProductStatus;
+  basePrice: number;
+  discountPrice: number | null;
+  variantCount: number;
+  stockTotal: number;
+  primaryImageUrl: string | null;
+  /** The PENDING approval, or null (at most one by the unique index). */
+  pendingApproval: ProductApprovalRecord | null;
+  /** The most recent approval row (any status), or null. */
+  latestApproval: ProductApprovalRecord | null;
+}
+
+/** One variant row the seller's edit page reads. */
+export interface SellerProductEditorVariant {
+  id: string;
+  sku: string;
+  colorName: string;
+  colorHex: string;
+  size: string;
+  stockQuantity: number;
+  priceOverride: number | null;
+  isActive: boolean;
+}
+
+/** One image row the seller's edit page reads. */
+export interface SellerProductEditorImage {
+  id: string;
+  storagePath: string;
+  publicUrl: string;
+  thumbnailPath: string | null;
+  thumbnailUrl: string | null;
+  displayOrder: number;
+  isPrimary: boolean;
+}
+
+/** D-205 Phase 2 — the seller's own product editor read. */
+export interface SellerProductEditor {
+  id: string;
+  sellerId: string;
+  title: string;
+  slug: string;
+  status: ProductStatus;
+  categoryId: string;
+  basePrice: number;
+  discountPrice: number | null;
+  descriptionRaw: string;
+  descriptionHtml: string;
+  fabricType: string;
+  season: string;
+  careInstructions: string | null;
+  variants: SellerProductEditorVariant[];
+  images: SellerProductEditorImage[];
+  pendingApproval: ProductApprovalRecord | null;
+  latestApproval: ProductApprovalRecord | null;
+}
+
+/** A validated image row a seller write stores. */
+export interface SellerProductImageWrite {
+  storagePath: string;
+  publicUrl: string;
+  thumbnailPath: string | null;
+  thumbnailUrl: string | null;
+  displayOrder: number;
+  isPrimary: boolean;
+}
+
+/** One variant row a seller draft write replaces the matrix with. */
+export interface SellerDraftVariantWrite {
+  sku: string;
+  colorName: string;
+  colorHex: string;
+  size: string;
+  stockQuantity: number;
+  priceOverride: number | null;
+  isActive: boolean;
+}
+
+/** D-205 Phase 2 — the whole draft write (details + variants + images). */
+export interface SellerDraftWrite {
+  categoryId: string;
+  title: string;
+  basePrice: number;
+  descriptionRaw: string;
+  descriptionHtml: string;
+  fabricType: string;
+  season: string;
+  variants: SellerDraftVariantWrite[];
+  images: SellerProductImageWrite[];
+}
+
+export type SellerDraftWriteResult =
+  | { ok: true; variantIds: string[] }
+  | {
+      ok: false;
+      reason:
+        | 'NOT_FOUND'
+        | 'NOT_DRAFT'
+        | 'PENDING_APPROVAL'
+        | 'DUPLICATE_SKU'
+        | 'DUPLICATE_SLUG'
+        | 'CATEGORY_NOT_FOUND'
+        | 'HAS_ORDERS';
+    };
+
+/**
+ * D-205 Phase 2 — an ACTIVE product's details edit (title, description,
+ * category, fabric, season, images). Price, stock, status, slug and discount
+ * are NOT in this payload: price/stock changes go through approval requests
+ * (`EDIT_PRICE` / `EDIT_STOCK`), so this write can never move money or stock.
+ */
+export interface SellerLiveDetailsWrite {
+  categoryId: string;
+  title: string;
+  descriptionRaw: string;
+  descriptionHtml: string;
+  fabricType: string;
+  season: string;
+  images: SellerProductImageWrite[];
+}
+
+export type SellerLiveDetailsWriteResult =
+  | { ok: true }
+  | {
+      ok: false;
+      reason:
+        | 'NOT_FOUND'
+        | 'NOT_LIVE'
+        | 'PENDING_APPROVAL'
+        | 'DUPLICATE_SLUG'
+        | 'CATEGORY_NOT_FOUND';
+    };
+
+/** D-205 Phase 2 — one PENDING approval with the context the owner reviews. */
+export interface ProductApprovalQueueItem {
+  approval: ProductApprovalRecord;
+  product: {
+    id: string;
+    title: string;
+    slug: string;
+    status: ProductStatus;
+    basePrice: number;
+    discountPrice: number | null;
+    descriptionRaw: string;
+    fabricType: string;
+    season: string;
+  };
+  seller: { sellerId: string; shopName: string; phone: string } | null;
+  images: Array<{ publicUrl: string; thumbnailUrl: string | null; isPrimary: boolean }>;
+  variants: SellerProductEditorVariant[];
+}
+
+export type ProductApprovalDecisionResult =
+  | {
+      ok: true;
+      /** true only for the call that actually decided the request. */
+      applied: boolean;
+      /** true for an idempotent retry of an already-decided request. */
+      already: boolean;
+      approvalId: string;
+      productId: string;
+      action: ProductApprovalAction;
+    }
+  | {
+      ok: false;
+      reason:
+        | 'NOT_FOUND'
+        | 'NOT_PENDING'
+        | 'NOT_SELLER_PRODUCT'
+        | 'PRODUCT_MISSING'
+        | 'INVALID_PAYLOAD'
+        | 'INVALID_REASON'
+        | 'NOT_APPLICABLE';
+    };
 
 /**
  * §2.1 — one gallery row as the EDIT page reads it.
@@ -1073,6 +1277,112 @@ export interface CommerceRepository {
     window: { start: Date; end: Date },
   ): Promise<SellerDashboardStats>;
 
+  /* ------------------------------------------- D-205 Phase 2 — seller products */
+
+  /**
+   * The seller's OWN product rows for `/seller/products`, newest first:
+   * details + variant/image counts + the primary image + the PENDING and the
+   * most recent approval rows. ARCHIVED products (the seller deleted them) are
+   * EXCLUDED. Scoped by `seller_id = sellerId` in SQL.
+   */
+  listSellerProductSummaries(sellerId: string): Promise<SellerProductSummaryRow[]>;
+
+  /**
+   * The seller's own product editor read (details + variants + ordered images
+   * + PENDING/latest approval). `null` for another seller's product, a
+   * store-owned product (`seller_id IS NULL`) or an unknown id.
+   */
+  getSellerProductEditor(sellerId: string, productId: string): Promise<SellerProductEditor | null>;
+
+  /**
+   * Replaces a DRAFT product's details, variant matrix and gallery in ONE
+   * transaction — ONLY when the product is the seller's own and still DRAFT
+   * and has NO pending approval. Price/stock here are the seller's own draft
+   * values (never live: a draft is not public). Refusals are named:
+   * NOT_FOUND / NOT_DRAFT / PENDING_APPROVAL / DUPLICATE_SKU /
+   * CATEGORY_NOT_FOUND / HAS_ORDERS.
+   */
+  updateSellerDraftProduct(
+    sellerId: string,
+    productId: string,
+    input: SellerDraftWrite,
+  ): Promise<SellerDraftWriteResult>;
+
+  /**
+   * Deletes a seller's own DRAFT product (and its variants/images/approvals)
+   * — ONLY when it is theirs, still DRAFT and has NO pending approval.
+   * `false` for anything else (never another seller's or a live product).
+   */
+  deleteSellerDraftProduct(sellerId: string, productId: string): Promise<boolean>;
+
+  /**
+   * Updates ONLY the details + gallery of a seller's own ACTIVE product, in
+   * one transaction, ONLY when it is still PUBLISHED and has NO pending
+   * approval. Price, stock, status and slug are not in the write.
+   */
+  updateSellerLiveDetails(
+    sellerId: string,
+    productId: string,
+    input: SellerLiveDetailsWrite,
+  ): Promise<SellerLiveDetailsWriteResult>;
+
+  /* ------------------------------------------- D-205 Phase 2 — approvals */
+
+  /**
+   * Inserts one PENDING approval request. The unique partial index
+   * (`product_approvals_one_pending`: one PENDING row per product) refuses a
+   * second pending request — the answer is `null`, not an exception, and
+   * nothing is written.
+   */
+  createProductApproval(input: {
+    productId: string;
+    action: ProductApprovalAction;
+    payload?: ProductApprovalPayload | null;
+  }): Promise<ProductApprovalRecord | null>;
+
+  /** One approval row by id, or `null`. */
+  getProductApproval(id: string): Promise<ProductApprovalRecord | null>;
+
+  /** The owner's queue: every PENDING request, oldest first, with context. */
+  listPendingProductApprovals(): Promise<ProductApprovalQueueItem[]>;
+
+  /**
+   * Approves ONE PENDING request atomically (row locked `FOR UPDATE`):
+   *  - the target product must exist and belong to a seller
+   *    (`seller_id IS NOT NULL`), else NOT_SELLER_PRODUCT / PRODUCT_MISSING;
+   *  - CREATE sets the DRAFT product PUBLISHED (one time);
+   *  - EDIT_PRICE sets `products.base_price` to the proposed value;
+   *  - EDIT_STOCK sets each proposed variant's stock (variants must belong to
+   *    THIS product, else INVALID_PAYLOAD and nothing is written) and appends
+   *    a MANUAL_ADJUST ledger row per actually changed variant;
+   *  - DELETE archives the product (`status = ARCHIVED`) — order history keeps
+   *    its FK (RESTRICT), so an approved deletion removes it from the
+   *    storefront without deleting rows orders reference;
+   *  - the request moves to APPROVED with `reviewed_by` + `reviewed_at`.
+   * A retry on an already-APPROVED request is idempotent: `{ ok: true,
+   * applied: false, already: true }` and NOTHING is applied twice. A REJECTED
+   * request refuses with NOT_PENDING.
+   */
+  approveProductApproval(
+    id: string,
+    reviewedBy: string,
+    now?: Date,
+  ): Promise<ProductApprovalDecisionResult>;
+
+  /**
+   * Rejects ONE PENDING request atomically (row locked `FOR UPDATE`): the
+   * request becomes REJECTED with the owner's `reviewedBy`, `reviewedAt` and
+   * `reason`; the product, its variants, its price and its stock are NOT
+   * touched (live data unchanged). A retry on an already-REJECTED request is
+   * idempotent (`already: true`); an APPROVED request answers NOT_PENDING.
+   */
+  rejectProductApproval(
+    id: string,
+    reviewedBy: string,
+    reason: string,
+    now?: Date,
+  ): Promise<ProductApprovalDecisionResult>;
+
   /**
    * §2.1 — updates ONLY the product row.
    *
@@ -1717,6 +2027,55 @@ function toSocialPostRecord(row: {
 }
 
 /** The columns every scheduled-job read selects, in one place. */
+/** D-205 Phase 2 — the columns every approval read selects, in one place. */
+const APPROVAL_COLUMNS = {
+  id: productApprovals.id,
+  productId: productApprovals.productId,
+  action: productApprovals.action,
+  status: productApprovals.status,
+  reviewedBy: productApprovals.reviewedBy,
+  reviewedAt: productApprovals.reviewedAt,
+  reason: productApprovals.reason,
+  payload: productApprovals.payload,
+  createdAt: productApprovals.createdAt,
+} as const;
+
+/**
+ * One approval row as the app reads it. The JSONB payload is parsed into its
+ * TYPED proposal for the action (`{ basePrice }` / `{ items: […] }`); a payload
+ * that does not fit answers `null` (approving it then answers INVALID_PAYLOAD
+ * instead of guessing a value).
+ */
+function toApprovalRecord(row: {
+  id: string;
+  productId: string;
+  action: ProductApprovalAction;
+  status: ProductApprovalStatus;
+  reviewedBy: string | null;
+  reviewedAt: Date | null;
+  reason: string | null;
+  payload: Record<string, unknown> | null;
+  createdAt: Date;
+}): ProductApprovalRecord {
+  const payload =
+    row.action === 'EDIT_PRICE'
+      ? parsePriceChangePayload(row.payload)
+      : row.action === 'EDIT_STOCK'
+        ? parseStockChangePayload(row.payload)
+        : null;
+  return {
+    id: row.id,
+    productId: row.productId,
+    action: row.action,
+    status: row.status,
+    reviewedBy: row.reviewedBy,
+    reviewedAt: row.reviewedAt,
+    reason: row.reason,
+    payload,
+    createdAt: row.createdAt,
+  };
+}
+
 /**
  * The catalog list's SQL conditions, in one place so the page read and the count
  * can never filter differently — a page of 20 rows reported against the wrong
@@ -1988,6 +2347,24 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
   /* Three narrow reads composed in JS, rather than one wide aggregate: the
    * catalog is small (a boutique's published range), and this keeps the SQL
    * readable and the mapping shared with the in-memory double. */
+  /**
+   * D-205 Phase 2 — a product is VISIBLE on the public storefront only while
+   * it is PUBLISHED and its seller (if any) is not SUSPENDED. Store-owned
+   * products (`seller_id IS NULL`) are unaffected: the subquery's `sellers.id =
+   * products.seller_id` never matches a NULL seller id.
+   */
+  function visibleOnStorefront() {
+    return and(
+      eq(products.status, 'PUBLISHED'),
+      notExists(
+        db
+          .select({ id: sellers.id })
+          .from(sellers)
+          .where(and(eq(sellers.id, products.sellerId), eq(sellers.status, 'SUSPENDED'))),
+      ),
+    );
+  }
+
   async function storefrontHeads(ids?: string[]): Promise<StorefrontHeadRow[]> {
     return db
       .select({
@@ -2003,8 +2380,8 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
       .innerJoin(categories, eq(products.categoryId, categories.id))
       .where(
         ids
-          ? and(eq(products.status, 'PUBLISHED'), inArray(products.id, ids))
-          : eq(products.status, 'PUBLISHED'),
+          ? and(visibleOnStorefront(), inArray(products.id, ids))
+          : visibleOnStorefront(),
       )
       .orderBy(desc(products.createdAt));
   }
@@ -3530,6 +3907,685 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
       };
     },
 
+    /* ------------------------------------------- D-205 Phase 2 — seller products */
+
+    async listSellerProductSummaries(sellerId) {
+      const productRows = await db
+        .select({
+          id: products.id,
+          title: products.title,
+          slug: products.slug,
+          status: products.status,
+          basePrice: products.basePrice,
+          discountPrice: products.discountPrice,
+          variantCount: sql<number>`count(${productVariants.id})`,
+          stockTotal: sql<number>`coalesce(sum(${productVariants.stockQuantity}), 0)`,
+        })
+        .from(products)
+        .leftJoin(productVariants, eq(productVariants.productId, products.id))
+        .where(and(eq(products.sellerId, sellerId), ne(products.status, 'ARCHIVED')))
+        .groupBy(products.id)
+        .orderBy(desc(products.createdAt));
+      if (productRows.length === 0) {
+        return [];
+      }
+      const ids = productRows.map((row) => row.id);
+      const [imageRows, approvalRows] = await Promise.all([
+        db
+          .select({
+            productId: productImages.productId,
+            publicUrl: productImages.publicUrl,
+            isPrimary: productImages.isPrimary,
+            displayOrder: productImages.displayOrder,
+          })
+          .from(productImages)
+          .where(inArray(productImages.productId, ids))
+          .orderBy(
+            desc(productImages.isPrimary),
+            asc(productImages.displayOrder),
+            asc(productImages.id),
+          ),
+        db
+          .select(APPROVAL_COLUMNS)
+          .from(productApprovals)
+          .where(inArray(productApprovals.productId, ids))
+          .orderBy(desc(productApprovals.createdAt), desc(productApprovals.id)),
+      ]);
+      return productRows.map((row) => {
+        const approvals = approvalRows
+          .filter((approval) => approval.productId === row.id)
+          .map(toApprovalRecord);
+        const image = imageRows.find((entry) => entry.productId === row.id) ?? null;
+        return {
+          id: row.id,
+          title: row.title,
+          slug: row.slug,
+          status: row.status,
+          basePrice: row.basePrice,
+          discountPrice: row.discountPrice,
+          variantCount: Number(row.variantCount),
+          stockTotal: Number(row.stockTotal),
+          primaryImageUrl: image?.publicUrl ?? null,
+          pendingApproval:
+            approvals.find((approval) => approval.status === 'PENDING') ?? null,
+          latestApproval: approvals[0] ?? null,
+        };
+      });
+    },
+
+    async getSellerProductEditor(sellerId, productId) {
+      const [product] = await db
+        .select({
+          id: products.id,
+          sellerId: products.sellerId,
+          title: products.title,
+          slug: products.slug,
+          status: products.status,
+          categoryId: products.categoryId,
+          basePrice: products.basePrice,
+          discountPrice: products.discountPrice,
+          descriptionRaw: products.descriptionRaw,
+          descriptionHtml: products.descriptionHtml,
+          fabricType: products.fabricType,
+          season: products.season,
+          careInstructions: products.careInstructions,
+        })
+        .from(products)
+        .where(and(eq(products.id, productId), eq(products.sellerId, sellerId)))
+        .limit(1);
+      if (!product || product.sellerId === null) {
+        return null;
+      }
+      const [variantRows, imageRows, approvalRows] = await Promise.all([
+        db
+          .select({
+            id: productVariants.id,
+            sku: productVariants.sku,
+            colorName: productVariants.colorName,
+            colorHex: productVariants.colorHex,
+            size: productVariants.size,
+            stockQuantity: productVariants.stockQuantity,
+            priceOverride: productVariants.priceOverride,
+            isActive: productVariants.isActive,
+          })
+          .from(productVariants)
+          .where(eq(productVariants.productId, productId))
+          .orderBy(asc(productVariants.colorName), asc(productVariants.size)),
+        db
+          .select({
+            id: productImages.id,
+            storagePath: productImages.storagePath,
+            publicUrl: productImages.publicUrl,
+            thumbnailPath: productImages.thumbnailPath,
+            thumbnailUrl: productImages.thumbnailUrl,
+            displayOrder: productImages.displayOrder,
+            isPrimary: productImages.isPrimary,
+          })
+          .from(productImages)
+          .where(eq(productImages.productId, productId))
+          .orderBy(asc(productImages.displayOrder), asc(productImages.id)),
+        db
+          .select(APPROVAL_COLUMNS)
+          .from(productApprovals)
+          .where(eq(productApprovals.productId, productId))
+          .orderBy(desc(productApprovals.createdAt), desc(productApprovals.id)),
+      ]);
+      const approvals = approvalRows.map(toApprovalRecord);
+      return {
+        id: product.id,
+        sellerId: product.sellerId,
+        title: product.title,
+        slug: product.slug,
+        status: product.status,
+        categoryId: product.categoryId,
+        basePrice: product.basePrice,
+        discountPrice: product.discountPrice,
+        descriptionRaw: product.descriptionRaw,
+        descriptionHtml: product.descriptionHtml,
+        fabricType: product.fabricType,
+        season: product.season,
+        careInstructions: product.careInstructions,
+        variants: variantRows,
+        images: imageRows,
+        pendingApproval:
+          approvals.find((approval) => approval.status === 'PENDING') ?? null,
+        latestApproval: approvals[0] ?? null,
+      };
+    },
+
+    async updateSellerDraftProduct(sellerId, productId, input) {
+      try {
+        return await db.transaction(async (tx) => {
+          const [product] = await tx
+            .select({ id: products.id, status: products.status })
+            .from(products)
+            .where(and(eq(products.id, productId), eq(products.sellerId, sellerId)))
+            .for('update');
+          if (!product) {
+            return { ok: false as const, reason: 'NOT_FOUND' as const };
+          }
+          if (product.status !== 'DRAFT') {
+            return { ok: false as const, reason: 'NOT_DRAFT' as const };
+          }
+          const [pending] = await tx
+            .select({ id: productApprovals.id })
+            .from(productApprovals)
+            .where(
+              and(
+                eq(productApprovals.productId, productId),
+                eq(productApprovals.status, 'PENDING'),
+              ),
+            )
+            .limit(1);
+          if (pending) {
+            return { ok: false as const, reason: 'PENDING_APPROVAL' as const };
+          }
+
+          await tx
+            .update(products)
+            .set({
+              categoryId: input.categoryId,
+              title: input.title,
+              basePrice: input.basePrice,
+              descriptionRaw: input.descriptionRaw,
+              descriptionHtml: input.descriptionHtml,
+              fabricType: input.fabricType,
+              season: input.season,
+              updatedAt: new Date(),
+            })
+            .where(eq(products.id, productId));
+
+          await tx.delete(productImages).where(eq(productImages.productId, productId));
+          await tx.delete(productVariants).where(eq(productVariants.productId, productId));
+
+          const variantIds: string[] = [];
+          for (const variant of input.variants) {
+            const [row] = await tx
+              .insert(productVariants)
+              .values({ ...variant, productId })
+              .returning({ id: productVariants.id });
+            if (!row) {
+              throw new Error('variant insert returned no row');
+            }
+            variantIds.push(row.id);
+          }
+
+          if (input.images.length > 0) {
+            await tx.insert(productImages).values(
+              input.images.map((image) => ({
+                productId,
+                variantId: null,
+                storagePath: image.storagePath,
+                publicUrl: image.publicUrl,
+                thumbnailPath: image.thumbnailPath,
+                thumbnailUrl: image.thumbnailUrl,
+                displayOrder: image.displayOrder,
+                isPrimary: image.isPrimary,
+              })),
+            );
+          }
+
+          return { ok: true as const, variantIds };
+        });
+      } catch (error) {
+        const { code, constraint } = driverViolation(error);
+        if (
+          code === '23505' &&
+          (constraint === 'product_variants_sku_unique' ||
+            constraint === 'product_variants_matrix_unique')
+        ) {
+          return { ok: false, reason: 'DUPLICATE_SKU' };
+        }
+        if (code === '23505' && constraint === 'products_slug_unique') {
+          return { ok: false, reason: 'DUPLICATE_SLUG' };
+        }
+        if (code === '23503' && constraint === 'products_category_id_categories_id_fk') {
+          return { ok: false, reason: 'CATEGORY_NOT_FOUND' };
+        }
+        if (code === '23503') {
+          return { ok: false, reason: 'HAS_ORDERS' };
+        }
+        throw error;
+      }
+    },
+
+    async deleteSellerDraftProduct(sellerId, productId) {
+      try {
+        const rows = await db
+          .delete(products)
+          .where(
+            and(
+              eq(products.id, productId),
+              eq(products.sellerId, sellerId),
+              eq(products.status, 'DRAFT'),
+              notExists(
+                db
+                  .select({ id: productApprovals.id })
+                  .from(productApprovals)
+                  .where(
+                    and(
+                      eq(productApprovals.productId, products.id),
+                      eq(productApprovals.status, 'PENDING'),
+                    ),
+                  ),
+              ),
+            ),
+          )
+          .returning({ id: products.id });
+        return rows.length === 1;
+      } catch (error) {
+        if (driverViolation(error).code === '23503') {
+          return false;
+        }
+        throw error;
+      }
+    },
+
+    async updateSellerLiveDetails(sellerId, productId, input) {
+      try {
+        return await db.transaction(async (tx) => {
+          const [product] = await tx
+            .select({ id: products.id, status: products.status })
+            .from(products)
+            .where(and(eq(products.id, productId), eq(products.sellerId, sellerId)))
+            .for('update');
+          if (!product) {
+            return { ok: false as const, reason: 'NOT_FOUND' as const };
+          }
+          if (product.status !== 'PUBLISHED') {
+            return { ok: false as const, reason: 'NOT_LIVE' as const };
+          }
+          const [pending] = await tx
+            .select({ id: productApprovals.id })
+            .from(productApprovals)
+            .where(
+              and(
+                eq(productApprovals.productId, productId),
+                eq(productApprovals.status, 'PENDING'),
+              ),
+            )
+            .limit(1);
+          if (pending) {
+            return { ok: false as const, reason: 'PENDING_APPROVAL' as const };
+          }
+
+          await tx
+            .update(products)
+            .set({
+              categoryId: input.categoryId,
+              title: input.title,
+              descriptionRaw: input.descriptionRaw,
+              descriptionHtml: input.descriptionHtml,
+              fabricType: input.fabricType,
+              season: input.season,
+              updatedAt: new Date(),
+            })
+            .where(eq(products.id, productId));
+
+          await tx.delete(productImages).where(eq(productImages.productId, productId));
+          if (input.images.length > 0) {
+            await tx.insert(productImages).values(
+              input.images.map((image) => ({
+                productId,
+                variantId: null,
+                storagePath: image.storagePath,
+                publicUrl: image.publicUrl,
+                thumbnailPath: image.thumbnailPath,
+                thumbnailUrl: image.thumbnailUrl,
+                displayOrder: image.displayOrder,
+                isPrimary: image.isPrimary,
+              })),
+            );
+          }
+          return { ok: true as const };
+        });
+      } catch (error) {
+        const { code, constraint } = driverViolation(error);
+        if (code === '23505' && constraint === 'products_slug_unique') {
+          return { ok: false, reason: 'DUPLICATE_SLUG' };
+        }
+        if (code === '23503' && constraint === 'products_category_id_categories_id_fk') {
+          return { ok: false, reason: 'CATEGORY_NOT_FOUND' };
+        }
+        throw error;
+      }
+    },
+
+    /* ------------------------------------------- D-205 Phase 2 — approvals */
+
+    async createProductApproval(input) {
+      try {
+        const [row] = await db
+          .insert(productApprovals)
+          .values({
+            productId: input.productId,
+            action: input.action,
+            status: 'PENDING',
+            payload:
+              input.payload === undefined || input.payload === null
+                ? null
+                : (input.payload as unknown as Record<string, unknown>),
+          })
+          .returning(APPROVAL_COLUMNS);
+        return row ? toApprovalRecord(row) : null;
+      } catch (error) {
+        if (driverViolation(error).code === '23505') {
+          return null;
+        }
+        throw error;
+      }
+    },
+
+    async getProductApproval(id) {
+      const [row] = await db
+        .select(APPROVAL_COLUMNS)
+        .from(productApprovals)
+        .where(eq(productApprovals.id, id))
+        .limit(1);
+      return row ? toApprovalRecord(row) : null;
+    },
+
+    async listPendingProductApprovals() {
+      const approvalRows = await db
+        .select(APPROVAL_COLUMNS)
+        .from(productApprovals)
+        .where(eq(productApprovals.status, 'PENDING'))
+        .orderBy(asc(productApprovals.createdAt), asc(productApprovals.id));
+      if (approvalRows.length === 0) {
+        return [];
+      }
+      const productIds = [...new Set(approvalRows.map((row) => row.productId))];
+      const productRows = await db
+        .select({
+          id: products.id,
+          sellerId: products.sellerId,
+          title: products.title,
+          slug: products.slug,
+          status: products.status,
+          basePrice: products.basePrice,
+          discountPrice: products.discountPrice,
+          descriptionRaw: products.descriptionRaw,
+          fabricType: products.fabricType,
+          season: products.season,
+        })
+        .from(products)
+        .where(inArray(products.id, productIds));
+      const sellerIds = [
+        ...new Set(
+          productRows
+            .map((row) => row.sellerId)
+            .filter((id): id is string => id !== null),
+        ),
+      ];
+      const sellerRows =
+        sellerIds.length === 0
+          ? []
+          : await db
+              .select({ sellerId: sellers.id, shopName: sellers.shopName, phone: sellers.phone })
+              .from(sellers)
+              .where(inArray(sellers.id, sellerIds));
+      const [imageRows, variantRows] = await Promise.all([
+        db
+          .select({
+            productId: productImages.productId,
+            publicUrl: productImages.publicUrl,
+            thumbnailUrl: productImages.thumbnailUrl,
+            isPrimary: productImages.isPrimary,
+          })
+          .from(productImages)
+          .where(inArray(productImages.productId, productIds))
+          .orderBy(desc(productImages.isPrimary), asc(productImages.displayOrder)),
+        db
+          .select({
+            id: productVariants.id,
+            productId: productVariants.productId,
+            sku: productVariants.sku,
+            colorName: productVariants.colorName,
+            colorHex: productVariants.colorHex,
+            size: productVariants.size,
+            stockQuantity: productVariants.stockQuantity,
+            priceOverride: productVariants.priceOverride,
+            isActive: productVariants.isActive,
+          })
+          .from(productVariants)
+          .where(inArray(productVariants.productId, productIds))
+          .orderBy(asc(productVariants.colorName), asc(productVariants.size)),
+      ]);
+
+      const items: ProductApprovalQueueItem[] = [];
+      for (const approvalRow of approvalRows) {
+        const product = productRows.find((row) => row.id === approvalRow.productId);
+        // The queue is the owner's SELLER-product queue: a store-owned product
+        // (`seller_id IS NULL`) is not a seller submission (and approving one
+        // answers NOT_SELLER_PRODUCT).
+        if (!product || product.sellerId === null) {
+          continue;
+        }
+        const seller =
+          product.sellerId === null
+            ? null
+            : (sellerRows.find((row) => row.sellerId === product.sellerId) ?? null);
+        items.push({
+          approval: toApprovalRecord(approvalRow),
+          product: {
+            id: product.id,
+            title: product.title,
+            slug: product.slug,
+            status: product.status,
+            basePrice: product.basePrice,
+            discountPrice: product.discountPrice,
+            descriptionRaw: product.descriptionRaw,
+            fabricType: product.fabricType,
+            season: product.season,
+          },
+          seller,
+          images: imageRows
+            .filter((image) => image.productId === product.id)
+            .map((image) => ({
+              publicUrl: image.publicUrl,
+              thumbnailUrl: image.thumbnailUrl,
+              isPrimary: image.isPrimary,
+            })),
+          variants: variantRows
+            .filter((variant) => variant.productId === product.id)
+            .map((variant) => ({
+              id: variant.id,
+              sku: variant.sku,
+              colorName: variant.colorName,
+              colorHex: variant.colorHex,
+              size: variant.size,
+              stockQuantity: variant.stockQuantity,
+              priceOverride: variant.priceOverride,
+              isActive: variant.isActive,
+            })),
+        });
+      }
+      return items;
+    },
+
+    async approveProductApproval(id, reviewedBy, now = new Date()) {
+      return db.transaction(async (tx) => {
+        const [approval] = await tx
+          .select(APPROVAL_COLUMNS)
+          .from(productApprovals)
+          .where(eq(productApprovals.id, id))
+          .for('update');
+        if (!approval) {
+          return { ok: false as const, reason: 'NOT_FOUND' as const };
+        }
+        if (approval.status === 'APPROVED') {
+          // Idempotent retry: the first approval applied the change; nothing
+          // is applied a second time.
+          return {
+            ok: true as const,
+            applied: false,
+            already: true,
+            approvalId: approval.id,
+            productId: approval.productId,
+            action: approval.action,
+          };
+        }
+        if (approval.status !== 'PENDING') {
+          return { ok: false as const, reason: 'NOT_PENDING' as const };
+        }
+
+        const [product] = await tx
+          .select({ id: products.id, status: products.status, sellerId: products.sellerId })
+          .from(products)
+          .where(eq(products.id, approval.productId))
+          .for('update');
+        if (!product) {
+          return { ok: false as const, reason: 'PRODUCT_MISSING' as const };
+        }
+        if (product.sellerId === null) {
+          return { ok: false as const, reason: 'NOT_SELLER_PRODUCT' as const };
+        }
+
+        if (approval.action === 'CREATE') {
+          if (product.status === 'ARCHIVED') {
+            return { ok: false as const, reason: 'NOT_APPLICABLE' as const };
+          }
+          await tx
+            .update(products)
+            .set({ status: 'PUBLISHED', updatedAt: now })
+            .where(eq(products.id, product.id));
+        } else if (approval.action === 'EDIT_PRICE') {
+          const payload = parsePriceChangePayload(approval.payload);
+          if (payload === null) {
+            return { ok: false as const, reason: 'INVALID_PAYLOAD' as const };
+          }
+          await tx
+            .update(products)
+            .set({ basePrice: payload.basePrice, updatedAt: now })
+            .where(eq(products.id, product.id));
+        } else if (approval.action === 'EDIT_STOCK') {
+          const payload = parseStockChangePayload(approval.payload);
+          if (payload === null) {
+            return { ok: false as const, reason: 'INVALID_PAYLOAD' as const };
+          }
+          const variantIds = payload.items.map((item) => item.variantId);
+          const variantRows = await tx
+            .select({ id: productVariants.id, stockQuantity: productVariants.stockQuantity })
+            .from(productVariants)
+            .where(
+              and(
+                eq(productVariants.productId, product.id),
+                inArray(productVariants.id, variantIds),
+              ),
+            )
+            .for('update');
+          // Every proposed variant must belong to THIS product; otherwise the
+          // request is refused BEFORE the first write.
+          if (variantRows.length !== variantIds.length) {
+            return { ok: false as const, reason: 'INVALID_PAYLOAD' as const };
+          }
+          for (const item of payload.items) {
+            const current = variantRows.find((row) => row.id === item.variantId);
+            if (!current) {
+              return { ok: false as const, reason: 'INVALID_PAYLOAD' as const };
+            }
+            const delta = item.stockQuantity - current.stockQuantity;
+            await tx
+              .update(productVariants)
+              .set({ stockQuantity: item.stockQuantity })
+              .where(
+                and(
+                  eq(productVariants.id, item.variantId),
+                  eq(productVariants.productId, product.id),
+                ),
+              );
+            if (delta !== 0) {
+              await tx.insert(stockMovements).values({
+                variantId: item.variantId,
+                orderId: null,
+                movementKind: 'MANUAL_ADJUST',
+                quantityDelta: delta,
+                resultingStock: item.stockQuantity,
+                source: 'MERCHANT_PANEL',
+                reason: STOCK_MOVEMENT_REASONS.MANUAL_ADJUSTMENT,
+              });
+            }
+          }
+        } else {
+          // DELETE — archive the product: order history keeps its FK
+          // (RESTRICT), so an approved deletion removes the product from the
+          // storefront without deleting rows orders reference.
+          await tx
+            .update(products)
+            .set({ status: 'ARCHIVED', updatedAt: now })
+            .where(eq(products.id, product.id));
+        }
+
+        await tx
+          .update(productApprovals)
+          .set({ status: 'APPROVED', reviewedBy, reviewedAt: now })
+          .where(and(eq(productApprovals.id, id), eq(productApprovals.status, 'PENDING')));
+
+        return {
+          ok: true as const,
+          applied: true,
+          already: false,
+          approvalId: id,
+          productId: product.id,
+          action: approval.action,
+        };
+      });
+    },
+
+    async rejectProductApproval(id, reviewedBy, reason, now = new Date()) {
+      return db.transaction(async (tx) => {
+        const [approval] = await tx
+          .select(APPROVAL_COLUMNS)
+          .from(productApprovals)
+          .where(eq(productApprovals.id, id))
+          .for('update');
+        if (!approval) {
+          return { ok: false as const, reason: 'NOT_FOUND' as const };
+        }
+        if (approval.status === 'REJECTED') {
+          // Idempotent retry: the first rejection already decided the request;
+          // its first reason stands and live data stays untouched.
+          return {
+            ok: true as const,
+            applied: false,
+            already: true,
+            approvalId: approval.id,
+            productId: approval.productId,
+            action: approval.action,
+          };
+        }
+        if (approval.status !== 'PENDING') {
+          return { ok: false as const, reason: 'NOT_PENDING' as const };
+        }
+
+        const [product] = await tx
+          .select({ id: products.id, sellerId: products.sellerId })
+          .from(products)
+          .where(eq(products.id, approval.productId))
+          .for('update');
+        if (!product) {
+          return { ok: false as const, reason: 'PRODUCT_MISSING' as const };
+        }
+        if (product.sellerId === null) {
+          return { ok: false as const, reason: 'NOT_SELLER_PRODUCT' as const };
+        }
+
+        await tx
+          .update(productApprovals)
+          .set({ status: 'REJECTED', reviewedBy, reviewedAt: now, reason })
+          .where(and(eq(productApprovals.id, id), eq(productApprovals.status, 'PENDING')));
+
+        return {
+          ok: true as const,
+          applied: true,
+          already: false,
+          approvalId: id,
+          productId: product.id,
+          action: approval.action,
+        };
+      });
+    },
+
     /**
      * Status change, with the TWO things a status change owes the record:
      * cancelling an order returns the stock that order consumed (§3.4
@@ -3860,7 +4916,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         })
         .from(products)
         .innerJoin(categories, eq(products.categoryId, categories.id))
-        .where(and(eq(products.slug, slug), eq(products.status, 'PUBLISHED')));
+        .where(and(eq(products.slug, slug), visibleOnStorefront()));
       if (!head) {
         return null;
       }
@@ -3898,7 +4954,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         .innerJoin(orders, eq(orderItems.orderId, orders.id))
         .innerJoin(productVariants, eq(orderItems.variantId, productVariants.id))
         .innerJoin(products, eq(productVariants.productId, products.id))
-        .where(and(ne(orders.status, 'CANCELLED'), eq(products.status, 'PUBLISHED')))
+        .where(and(ne(orders.status, 'CANCELLED'), visibleOnStorefront()))
         .groupBy(productVariants.productId)
         .orderBy(desc(sql`coalesce(sum(${orderItems.quantity}), 0)`))
         .limit(Math.max(0, Math.trunc(limit)));
@@ -3924,7 +4980,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         .from(categories)
         .leftJoin(
           products,
-          and(eq(products.categoryId, categories.id), eq(products.status, 'PUBLISHED')),
+          and(eq(products.categoryId, categories.id), visibleOnStorefront()),
         )
         .groupBy(categories.id, categories.name, categories.slug)
         .orderBy(asc(categories.name));
@@ -3948,14 +5004,21 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
           discountPrice: products.discountPrice,
           isActive: productVariants.isActive,
           status: products.status,
+          sellerStatus: sellers.status,
         })
         .from(productVariants)
         .innerJoin(products, eq(productVariants.productId, products.id))
+        .leftJoin(sellers, eq(products.sellerId, sellers.id))
         .where(inArray(productVariants.id, variantIds));
 
       return items.map((item): CartAvailabilityLine => {
         const row = rows.find((entry) => entry.variantId === item.variantId);
-        if (!row || !row.isActive || row.status !== 'PUBLISHED') {
+        if (
+          !row ||
+          !row.isActive ||
+          row.status !== 'PUBLISHED' ||
+          row.sellerStatus === 'SUSPENDED'
+        ) {
           // Not "zero in stock": the line is not sellable at all. No price and
           // no title are invented for it — the drawer keeps the customer's own
           // label and simply refuses the line.
@@ -4083,8 +5146,10 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
                     // the order line below, so a seller's order list is the
                     // orders containing their own items.
                     sellerId: products.sellerId,
+                    sellerStatus: sellers.status,
                   })
                   .from(products)
+                  .leftJoin(sellers, eq(products.sellerId, sellers.id))
                   .where(inArray(products.id, productIds));
 
           const unitPriceByVariant = new Map<string, number>();
@@ -4096,7 +5161,13 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
             const product = variant
               ? productRows.find((entry) => entry.id === variant.productId)
               : undefined;
-            if (!variant || !product || !variant.isActive || product.status !== 'PUBLISHED') {
+            if (
+              !variant ||
+              !product ||
+              !variant.isActive ||
+              product.status !== 'PUBLISHED' ||
+              product.sellerStatus === 'SUSPENDED'
+            ) {
               return {
                 ok: false,
                 code: 'VARIANT_UNAVAILABLE',

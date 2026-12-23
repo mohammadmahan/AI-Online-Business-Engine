@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
 import { SellerBottomNav } from '@/components/seller/seller-bottom-nav';
+import { SellerNewProductFab } from '@/components/seller/seller-new-product-fab';
 
 /**
  * D-205 Phase 0 — the seller panel's OWN route group and layout.
@@ -41,6 +42,7 @@ export default function SellerLayout({ children }: { children: ReactNode }) {
       >
         {children}
       </main>
+      <SellerNewProductFab />
       <SellerBottomNav />
     </div>
   );

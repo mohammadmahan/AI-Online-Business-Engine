@@ -21,6 +21,7 @@ export type ShellNavIcon =
   | 'jobs'
   | 'promotions'
   | 'social'
+  | 'approvals'
   | 'assistant';
 
 export interface ShellNavItem {
@@ -41,6 +42,14 @@ export const PANEL_SECTIONS: ReadonlyArray<{ title: string | null; items: readon
       { href: '/admin/products/new', label: 'افزودن محصول', icon: 'add' },
       { href: '/admin/categories', label: 'دسته‌بندی‌ها', icon: 'categories' },
       { href: '/admin/inventory', label: 'موجودی و قیمت', icon: 'inventory' },
+    ],
+  },
+  {
+    title: 'فروشندگان',
+    items: [
+      // D-205 Phase 2 — the owner's approval queue for seller product
+      // submissions and price/stock/delete requests.
+      { href: '/admin/approvals' as Route, label: 'صف تأیید فروشندگان', icon: 'approvals' },
     ],
   },
   {

@@ -527,8 +527,8 @@ secret and guard. It shares only the backend and the database. Plan:
     mobile, status), link to the profile editor, and sign-out.
   - **Bottom navigation:** the plan's 5 slots at ≥48px each
     (`داشبورد | محصولات | سفارش‌ها | مالی | بیشتر`); `بیشتر` opens settings.
-    Products/Orders/Finance are honest «به‌زودی» placeholders until Phases 2,
-    3 and 5 (no dead links).
+    Orders/Finance are honest «به‌زودی» placeholders until Phases 3 and 5
+    (no dead links).
   - **Local development quick login (OFF by default):** `/seller/login` shows
     a second button «ورود سریع (فقط محیط توسعه)» ONLY when ALL FOUR gates pass:
     `NODE_ENV === 'development'`, `SELLER_DEV_LOGIN_ENABLED=true`,
@@ -539,6 +539,82 @@ secret and guard. It shares only the backend and the database. Plan:
     missing/pending/suspended seller, and issues the NORMAL signed seller
     cookie through the same session code as the password login. Not a
     production login method; see `.env.example` for the flags.
+- **Phase 2 (D-205 Phase 2, migration `0023_seller_phase2_approval.sql`)**
+  adds the seller's product management behind an owner approval queue:
+  - **`/seller/products`:** the seller's own products (ARCHIVED excluded) with
+    their derived state — «پیش‌نویس» / «در انتظار تأیید» / «فعال» / «ردشده»
+    (`sellerProductState` in `src/lib/seller-products.ts`). `products.status`
+    stays `DRAFT`/`PUBLISHED`/`ARCHIVED`; "pending" and "rejected" come from
+    the `product_approvals` rows, so a pending or rejected CREATE is still
+    DRAFT and therefore invisible in the storefront (which reads PUBLISHED
+    only). «محصولات» in the bottom nav is now a real section, and a floating
+    «+ محصول جدید» button opens `/seller/products/new` on every seller page
+    except login and the forms.
+  - **Drafts (`/seller/products/new`, `/seller/products/[id]`):** a new product
+    is created directly as the seller's own DRAFT (`seller_id` from the
+    verified session; client `sellerId`/`status`/`slug`/`sku` ignored; slug
+    `p-<10 hex>` and SKUs generated server-side). Draft details, variants
+    and up to 8 images (compressed in the browser and uploaded through the
+    seller-guarded `POST /api/seller/media`) save in one transaction;
+    «ذخیره و ارسال برای تأیید» opens one PENDING `CREATE` request. While
+    pending, edits and a second submit are refused (one pending per product,
+    also enforced by the partial unique index). A rejection keeps the product
+    DRAFT, shows the owner's reason, and leaves it editable for resubmit (the
+    rejected row stays as audit).
+  - **Active (PUBLISHED) products:** details (title, description, category,
+    fabric, season, images) save directly; nothing about price, stock, status
+    or slug rides in that payload. A price change files an `EDIT_PRICE`
+    request (`{ basePrice }`), a stock change an `EDIT_STOCK` request
+    (`{ items: [{ variantId, stockQuantity }] }`, changed rows only) and
+    deletion a `DELETE` request. Live rows are untouched until approval.
+  - **`/admin/approvals` (admin-only, added to the admin nav):** the owner's
+    queue of PENDING requests on seller-owned products (store-owned products
+    never enter it) with shop, title, preview, variants and before/after
+    price or stock. Approve applies the request in one transaction
+    (`CREATE` → PUBLISHED, `EDIT_PRICE` → `base_price`, `EDIT_STOCK` →
+    variant stock plus one `MANUAL_ADJUST` ledger row per changed variant,
+    `DELETE` → ARCHIVED while order-history FK RESTRICT is kept) and records
+    `reviewed_by`/`reviewed_at`; a retry on an APPROVED request is
+    idempotent (`already: true`). Reject requires a 1–1000 character reason,
+    records it with `reviewed_by`/`reviewed_at`, and touches no live data;
+    an APPROVED request answers NOT_PENDING.
+  - **Isolation and suspension:** every seller read/write is scoped by
+    `seller_id` in SQL; another seller's or store-owned (`seller_id IS NULL`)
+    product reads as absent. Storefront visibility
+    (`visibleOnStorefront`) now also excludes every product of a SUSPENDED
+    seller — list, PDP, best sellers, category counts, variant availability
+    and `placeOrder` — while active-seller and store-owned products stay.
+  - **Migration `0023_seller_phase2_approval.sql`** is additive: `DELETE`
+    added to `product_approval_action`; `reviewed_at`, `reason` and `payload`
+    (jsonb) added to `product_approvals`; check
+    `product_approvals_rejection_reason` (a REJECTED request needs a
+    non-empty reason); partial unique index `product_approvals_one_pending`
+    (ONE PENDING request per product).
+
+**Verified (D-205 Phases 0–2, 2026-12-23).** `npm run typecheck`,
+`npm run lint` (0 problems), `npm run test:build` and `npm test` (1299
+tests / 343 suites, 0 fail) all exit 0; the focused D-205 suites pass 81/81
+(`seller-auth`, `lib/seller-products`, `services/seller-products`,
+`lib/seller-dashboard`, `lib/seller-profile`, `services/sellers`);
+`drizzle-kit check` is clean and `git diff --check` is clean. Live
+PostgreSQL on an ISOLATED disposable database
+(`commerce_seller_phase2_test`; the suite refuses `commerce_smoke`): Phase 2
+8/8, and Phases 0 + 1 + 2 together 17/17 with `--test-concurrency=1`.
+Migration `0023` was applied to `commerce_smoke` WITHOUT a reset, which
+still holds migrations 24, sellers 4, products 5, approvals 2 and no social
+jobs; `GET /healthz` on the local stack answers 200. Browser (phone
+viewport, 360px, no horizontal overflow): quick login → seller product list
+(own products only) → create a product (two variant rows + an
+uploaded/compressed image) → submit → pending view; the product is 404 on
+the storefront and absent from the catalog until approval; admin quick login
+→ `/admin/approvals` lists the request with seller/shop, title, preview and
+variants → approve → the product is PUBLISHED, in the catalog and on its
+PDP, and the seller list shows «فعال»; an active product's price request
+leaves the storefront and DB price unchanged until the admin rejects it with
+a reason, after which the seller sees «آخرین درخواست شما رد شد» + the
+reason and the price is unchanged; draft create → edit → save → delete all
+worked. **Not started:** Phases 3–7, OTP login, `/admin/sellers`, seller
+notifications, and any social-publishing or deploy change.
 
 ## Verification status
 
