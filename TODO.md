@@ -30,12 +30,14 @@ Living task list for the AI-First Online Business Engine.
 >
 > **Seller panel plan (added 2026-12-23, D-205):** the owner adopted
 > `docs/roadmap/SELLER_PANEL_PLAN.md` — a separate mobile-first `/seller/**`
-> panel with phases 0–7. **Phase 0 is DONE, 2026-12-23** (migration 0021,
-> `/seller/login` + minimal landing, separate seller cookie/guard, harness-only
-> `npm run seller:create`, offline + live isolation tests; details in the
-> D-205 Phase 0 amendment). Phases 1–7 are NOT started. It reuses the existing
-> `/admin/social` approval path (D-197/D-203) and does not authorize any
-> publish or deploy.
+> panel with phases 0–7. **Phases 0–1 are DONE, 2026-12-23** (Phase 0:
+> migration 0021, login, separate seller cookie/guard, harness-only
+> `npm run seller:create`, isolation tests; Phase 1: migration 0022,
+> read-only dashboard, own-profile onboarding/settings, `/api/seller/media`,
+> 5-slot bottom nav, and the local-dev quick-login button behind all four
+> gates — OFF by default). Details in the D-205 Phase 0 / Phase 1 amendments.
+> Phases 2–7 are NOT started. It reuses the existing `/admin/social` approval
+> path (D-197/D-203) and does not authorize any publish or deploy.
 
 - Conventions: `[ ]` open, `[x]` done. Completed items stay until the
   phase closes.
@@ -7727,9 +7729,18 @@ documentation only (no code, no migration, no schema change)**.
       PostgreSQL (5/5); full suite 1245/1245. Details: `DECISIONS.md` D-205
       Phase 0 amendment. No admin panel change; both live flags false; no post,
       no deploy.
-- [ ] **Phase 1 — Dashboard + profile** (3–4 days): readable `/seller`
+- [x] **Phase 1 — Dashboard + profile** (3–4 days): readable `/seller`
       dashboard + `/seller/onboarding` + `/seller/settings`.
       Output: seller logs in, completes shop profile, sees today's sales.
+      **DONE 2026-12-23** — migration `0022_seller_phase1_profile.sql`
+      applied to the loopback harness without a reset; read-only dashboard
+      cards (today's sales / new orders / out-of-stock, own data only),
+      own-profile onboarding (name, address, description, optional image via
+      `/api/seller/media`), settings + logout, 5-slot bottom nav at ≥48px;
+      local-dev quick-login button «ورود سریع (فقط محیط توسعه)» behind all four
+      gates (OFF by default). Focused tests 55/55, live Phase 1 4/4 (isolated
+      DB), full suite 1273/1273. Details: `DECISIONS.md` D-205 Phase 1
+      amendment. No Phase 2+ work; both live flags false; no post.
 - [ ] **Phase 2 — Products with admin approval** (1 week): seller product
       CRUD + photo upload from phone; `/admin/approvals` queue + rule:
       Draft → owner approval → published.

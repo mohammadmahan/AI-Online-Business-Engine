@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, gt, gte, ilike, inArray, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gt, gte, ilike, inArray, lt, lte, ne, notExists, or, sql } from 'drizzle-orm';
 
 import type {
   CartAvailabilityLine,
@@ -21,6 +21,11 @@ import {
   type StockMovementSource,
 } from '@/lib/stock-ledger';
 import { REVENUE_STATUSES, normalizeOrderNumber } from '@/lib/order-rules';
+import {
+  SELLER_NEW_ORDER_STATUSES,
+  SELLER_TODAY_SALES_STATUSES,
+} from '@/lib/seller-dashboard';
+import type { SellerProfileWrite } from '@/lib/seller-profile';
 import type {
   SocialChannel,
   SocialPostDraft,
@@ -173,6 +178,30 @@ export interface SellerSessionRecord {
   shopName: string;
   status: SellerStatus;
   role: UserRole;
+}
+
+/** D-205 Phase 1 — the seller's own shop profile as onboarding/settings read it. */
+export interface SellerProfileRecord {
+  sellerId: string;
+  shopName: string;
+  slug: string;
+  phone: string;
+  status: SellerStatus;
+  commissionPercent: number;
+  description: string | null;
+  address: string | null;
+  imagePath: string | null;
+  imageUrl: string | null;
+}
+
+/** D-205 Phase 1 — the three read-only dashboard figures. */
+export interface SellerDashboardStats {
+  /** Own lines' gross sales (`quantity * unit_price`) since the day's start. */
+  todaySales: number;
+  /** Distinct orders holding own lines that are still PENDING or PAID. */
+  newOrders: number;
+  /** Published own products with no active in-stock variant. */
+  outOfStockProducts: number;
 }
 
 /**
@@ -1011,6 +1040,38 @@ export interface CommerceRepository {
     orderId: string,
     trackingCode: string,
   ): Promise<boolean>;
+
+  /* ------------------------------------------- D-205 Phase 1 — profile + stats */
+
+  /**
+   * The seller's own shop profile by seller id, or `null`.
+   * Used by `/seller/onboarding` and `/seller/settings`; the id always comes
+   * from the verified seller session, never from the browser.
+   */
+  getSellerProfile(sellerId: string): Promise<SellerProfileRecord | null>;
+
+  /**
+   * D-205 Phase 1 — updates ONLY the four profile columns of the seller's own
+   * row (shop name, address, description, image path/url) plus `updated_at`.
+   * The WHERE carries `id = sellerId`, so one seller can never write another's
+   * row; `slug`, `phone`, `status`, `commission_percent` and `user_id` are not
+   * in the payload and cannot change here. `false` for an unknown seller.
+   */
+  updateSellerProfile(sellerId: string, input: SellerProfileWrite): Promise<boolean>;
+
+  /**
+   * D-205 Phase 1 — the seller dashboard's three figures, computed in SQL for
+   * ONE seller id (from the verified session):
+   *  - `todaySales`: own lines (`seller_id = sellerId`) in revenue-bearing
+   *    orders whose `created_at` is in `[window.start, window.end)`;
+   *  - `newOrders`: distinct orders holding own lines with status PENDING/PAID;
+   *  - `outOfStockProducts`: PUBLISHED own products with no ACTIVE variant
+   *    holding a positive quantity.
+   */
+  getSellerDashboardStats(
+    sellerId: string,
+    window: { start: Date; end: Date },
+  ): Promise<SellerDashboardStats>;
 
   /**
    * §2.1 — updates ONLY the product row.
@@ -3363,6 +3424,110 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         )
         .returning({ id: orders.id });
       return rows.length === 1;
+    },
+
+    /* ------------------------------------------- D-205 Phase 1 — profile + stats */
+
+    async getSellerProfile(sellerId) {
+      const [row] = await db
+        .select({
+          sellerId: sellers.id,
+          shopName: sellers.shopName,
+          slug: sellers.slug,
+          phone: sellers.phone,
+          status: sellers.status,
+          commissionPercent: sellers.commissionPercent,
+          description: sellers.description,
+          address: sellers.address,
+          imagePath: sellers.imagePath,
+          imageUrl: sellers.imageUrl,
+        })
+        .from(sellers)
+        .where(eq(sellers.id, sellerId))
+        .limit(1);
+      return row ?? null;
+    },
+
+    async updateSellerProfile(sellerId, input) {
+      // Only the four profile columns (+ updated_at) are in the SET; the WHERE
+      // carries `id = sellerId`, so neither slug/phone/status/commission nor
+      // another seller's row can be touched by this write.
+      const rows = await db
+        .update(sellers)
+        .set({
+          shopName: input.shopName,
+          address: input.address,
+          description: input.description,
+          imagePath: input.imagePath,
+          imageUrl: input.imageUrl,
+          updatedAt: new Date(),
+        })
+        .where(eq(sellers.id, sellerId))
+        .returning({ id: sellers.id });
+      return rows.length === 1;
+    },
+
+    async getSellerDashboardStats(sellerId, window) {
+      // Today's sales: the seller's OWN lines only, in revenue-bearing orders
+      // whose created_at falls in the Tehran day window. Commission is not
+      // subtracted here (Phase 5 finance owns that).
+      const [sales] = await db
+        .select({
+          total: sql<number>`coalesce(sum(${orderItems.quantity} * ${orderItems.unitPrice}), 0)`,
+        })
+        .from(orderItems)
+        .innerJoin(orders, eq(orderItems.orderId, orders.id))
+        .where(
+          and(
+            eq(orderItems.sellerId, sellerId),
+            inArray(orders.status, SELLER_TODAY_SALES_STATUSES),
+            gte(orders.createdAt, window.start),
+            lt(orders.createdAt, window.end),
+          ),
+        );
+
+      // New orders: DISTINCT orders holding an own line that are still PENDING
+      // or PAID (awaiting fulfilment).
+      const [incoming] = await db
+        .select({ count: sql<number>`count(distinct ${orders.id})` })
+        .from(orders)
+        .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
+        .where(
+          and(
+            eq(orderItems.sellerId, sellerId),
+            inArray(orders.status, SELLER_NEW_ORDER_STATUSES),
+          ),
+        );
+
+      // Out-of-stock: PUBLISHED own products with NO active variant holding a
+      // positive quantity — the inverse of the storefront's in-stock rule.
+      const [out] = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(products)
+        .where(
+          and(
+            eq(products.sellerId, sellerId),
+            eq(products.status, 'PUBLISHED'),
+            notExists(
+              db
+                .select({ id: productVariants.id })
+                .from(productVariants)
+                .where(
+                  and(
+                    eq(productVariants.productId, products.id),
+                    eq(productVariants.isActive, true),
+                    gt(productVariants.stockQuantity, 0),
+                  ),
+                ),
+            ),
+          ),
+        );
+
+      return {
+        todaySales: Number(sales?.total ?? 0),
+        newOrders: Number(incoming?.count ?? 0),
+        outOfStockProducts: Number(out?.count ?? 0),
+      };
     },
 
     /**

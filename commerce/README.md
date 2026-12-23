@@ -446,7 +446,7 @@ subcategories have no panel surface yet. Rename and delete are deliberately not
 offered: a rename changes storefront copy, and `categories` is FK `RESTRICT`-protected
 by its products.
 
-## Seller panel — D-205 Phase 0 (`/seller/**`)
+## Seller panel — D-205 (`/seller/**`)
 
 The seller panel is a separate route group (`src/app/(seller)/layout.tsx`) and a
 separate identity from the admin panel: its own login page, cookie, expiry,
@@ -494,11 +494,51 @@ secret and guard. It shares only the backend and the database. Plan:
   existing 7 PUBLISHED products stay untouched); `order_items.seller_id` is
   snapshotted from the product at checkout. Unit and live-PostgreSQL suites
   exercise Seller A vs Seller B for both products and orders.
-- **Phase 0 is identity only:** `/seller` is a minimal signed-in landing page
-  (shop name + sign-out). No dashboard, product CRUD, orders, social or
-  finance UI yet — those are Phases 1–6. Social publishing still lives only in
-  `/admin/social` (D-197/D-203); the seller panel will submit requests into
-  that existing approval path and never publish directly.
+- **Phase 0 is identity only:** `/seller` was a minimal signed-in landing page;
+  product CRUD, orders, social requests and finance remain Phases 2–6. Social
+  publishing still lives only in `/admin/social` (D-197/D-203); the seller
+  panel will submit requests into that existing approval path and never publish
+  directly.
+- **Phase 1 (D-205 Phase 1, migration `0022_seller_phase1_profile.sql`)** adds
+  the seller's own profile columns (`sellers.description`, `address`,
+  `image_path`, `image_url`, `updated_at`; the image pair is both-or-neither):
+  - **`/seller` dashboard (read-only):** three cards, each with one stated
+    meaning in `src/lib/seller-dashboard.ts` — «فروش امروز» is the seller's own
+    lines' gross value (`quantity * unit_price`) in revenue-bearing orders
+    (`PAID`, `PROCESSING`, `SHIPPED`, `DELIVERED`) created today in Tehran
+    (UTC+03:30 fixed, no DST — commission is NOT subtracted; Phase 5 owns
+    that); «سفارش‌های تازه» is the count of distinct orders holding an own line
+    that are still `PENDING` or `PAID`; «محصولات ناموجود» is the count of
+    PUBLISHED own products with no ACTIVE variant holding a positive quantity
+    (the inverse of the storefront's in-stock rule; drafts/archived are not
+    counted). Every query is scoped to the seller id from the verified
+    session; a failed read shows a banner, never fabricated zeros. The date
+    means the ORDER's `created_at`, not a payment date.
+  - **`/seller/onboarding`:** the seller completes/updates ONLY their own shop
+    name, address, description and optional image (`validateSellerProfile`,
+    `saveSellerProfile`, `saveSellerProfileAction`; seller id from the verified
+    session, never from the form). The image is chosen from the phone camera or
+    gallery, compressed in the browser (`compressImage`), uploaded through the
+    seller-guarded `POST /api/seller/media` (the existing local media pipeline)
+    and stored as a validated content-addressed reference
+    (`validateStoredImageReference` — a forged/foreign URL is refused).
+    `slug`, `phone`, `status` and `commission_percent` are NOT writable here.
+  - **`/seller/settings`:** read-only account facts (shop name, slug, login
+    mobile, status), link to the profile editor, and sign-out.
+  - **Bottom navigation:** the plan's 5 slots at ≥48px each
+    (`داشبورد | محصولات | سفارش‌ها | مالی | بیشتر`); `بیشتر` opens settings.
+    Products/Orders/Finance are honest «به‌زودی» placeholders until Phases 2,
+    3 and 5 (no dead links).
+  - **Local development quick login (OFF by default):** `/seller/login` shows
+    a second button «ورود سریع (فقط محیط توسعه)» ONLY when ALL FOUR gates pass:
+    `NODE_ENV === 'development'`, `SELLER_DEV_LOGIN_ENABLED=true`,
+    `DATABASE_URL` is EXACTLY `postgresql://…@127.0.0.1:55431/commerce_smoke`,
+    and `SELLER_DEV_LOGIN_ID` is the UUID of one ACTIVE test seller. It is a
+    no-argument server action that re-checks every gate, reads that seller by
+    id (never "the first seller", never creates/activates one), refuses a
+    missing/pending/suspended seller, and issues the NORMAL signed seller
+    cookie through the same session code as the password login. Not a
+    production login method; see `.env.example` for the flags.
 
 ## Verification status
 

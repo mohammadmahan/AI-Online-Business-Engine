@@ -61,7 +61,24 @@ export const sellers = commerce.table(
     status: sellerStatus('status').notNull().default('PENDING'),
     /** Whole percent the store keeps from each sale (0..100). */
     commissionPercent: integer('commission_percent').notNull().default(10),
+    /**
+     * D-205 Phase 1 — the shop profile the seller edits in `/seller/onboarding`.
+     *
+     * All four are NULLABLE: every row created before Phase 1 (and every seller
+     * who has not completed the profile yet) keeps NULL, and the panel shows
+     * the safe empty state instead of a fabricated value. `image_path` +
+     * `image_url` are a stored media reference (the check below keeps them
+     * both absent or both present); the URL is validated against the configured
+     * media prefix by `validateStoredImageReference` before it is written.
+     */
+    description: text('description'),
+    address: text('address'),
+    imagePath: text('image_path'),
+    imageUrl: text('image_url'),
     createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
@@ -70,6 +87,10 @@ export const sellers = commerce.table(
     check(
       'sellers_commission_percent_range',
       sql`${table.commissionPercent} >= 0 and ${table.commissionPercent} <= 100`,
+    ),
+    check(
+      'sellers_image_reference_complete',
+      sql`(${table.imagePath} is null and ${table.imageUrl} is null) or (${table.imagePath} is not null and ${table.imagePath} <> '' and ${table.imageUrl} is not null and ${table.imageUrl} <> '')`,
     ),
   ],
 );

@@ -140,6 +140,15 @@
     min-height: 44px;
   }
 
+  /* D-205 Phase 1 — the seller panel's 48px touch floor. `cp-target` is
+     emitted after Tailwind's `min-h-12` in this layer, so an element with
+     both classes measured 44px until this utility restated the seller's
+     minimum AFTER `cp-target`. Seller controls carry both classes. */
+  .seller-target {
+    min-width: 48px;
+    min-height: 48px;
+  }
+
   /* Refined scrollbar for the panel's wide tables and its phone tab strip. */
   .cp-scroll {
     scrollbar-width: thin;

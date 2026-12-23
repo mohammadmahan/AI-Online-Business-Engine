@@ -5,14 +5,25 @@ import type { ProductStatus } from '@/db/schema';
 import { DEFAULT_SHIPPING_METHOD_ID } from '@/lib/shipping';
 import {
   INVALID_SELLER_CREDENTIALS_MESSAGE,
+  SELLER_DEV_LOGIN_DISABLED_MESSAGE,
+  SELLER_DEV_LOGIN_MISSING_SELLER_MESSAGE,
+  SELLER_DEV_LOGIN_NOT_ACTIVE_MESSAGE,
   SELLER_PENDING_MESSAGE,
   SELLER_SUSPENDED_MESSAGE,
   hashSellerPassword,
   verifySellerPassword,
 } from '@/server/auth/seller-auth';
+import type { MediaEnvironment } from '@/server/media';
 import type { CommerceRepository, ProductDetailsWrite } from '@/server/repository';
 import { createMemoryRepository } from '@/server/repository-memory';
-import { authenticateSeller } from '@/server/services/sellers';
+import {
+  SELLER_DASHBOARD_READ_FAILED_MESSAGE,
+  authenticateDevSeller,
+  authenticateSeller,
+  readSellerDashboard,
+  readSellerProfile,
+  saveSellerProfile,
+} from '@/server/services/sellers';
 
 /**
  * D-205 Phase 0 — seller login and the seller-scoped isolation rules, against
@@ -460,5 +471,428 @@ describe('D-205 Phase 0 — seller A cannot see or edit seller B data', () => {
     // B can edit the B-only order; A's edit of it never happened.
     assert.equal(await repo.updateSellerOrderTracking(sellerB, orderB, 'TRK-B-00000001'), true);
     assert.equal((await repo.getOrderDetail(orderB))?.trackingCode, 'TRK-B-00000001');
+  });
+});
+
+/* ------------------------------------------- D-205 Phase 1 — seller dev quick login */
+
+describe('D-205 Phase 1 — seller dev quick-login service (local development only)', () => {
+  const HARNESS_URL =
+    'postgresql://commerce_smoke:commerce_smoke_local_only@127.0.0.1:55431/commerce_smoke';
+
+  function devEnv(overrides: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
+    return {
+      NODE_ENV: 'development',
+      SELLER_DEV_LOGIN_ENABLED: 'true',
+      DATABASE_URL: HARNESS_URL,
+      SELLER_DEV_LOGIN_ID: OVERRIDES_PLACEHOLDER,
+      ...overrides,
+    } as NodeJS.ProcessEnv;
+  }
+
+  let OVERRIDES_PLACEHOLDER = '';
+
+  async function seeded() {
+    const repository = createMemoryRepository({
+      sellers: [
+        {
+          phone: PHONE_A,
+          passwordHash: hashSellerPassword(PASSWORD_A),
+          shopName: 'فروشگاه الف',
+          slug: 'shop-a',
+          status: 'ACTIVE',
+        },
+        {
+          phone: PHONE_B,
+          passwordHash: hashSellerPassword(PASSWORD_B),
+          shopName: 'فروشگاه ب',
+          slug: 'shop-b',
+          status: 'ACTIVE',
+        },
+        {
+          phone: PHONE_PENDING,
+          passwordHash: hashSellerPassword(PASSWORD_A),
+          shopName: 'فروشگاه در انتظار',
+          slug: 'shop-pending',
+          status: 'PENDING',
+        },
+        {
+          phone: PHONE_SUSPENDED,
+          passwordHash: hashSellerPassword(PASSWORD_A),
+          shopName: 'فروشگاه معلق',
+          slug: 'shop-suspended',
+          status: 'SUSPENDED',
+        },
+      ],
+    });
+    const a = await repository.findSellerLogin(PHONE_A);
+    const b = await repository.findSellerLogin(PHONE_B);
+    const pending = await repository.findSellerLogin(PHONE_PENDING);
+    const suspended = await repository.findSellerLogin(PHONE_SUSPENDED);
+    assert.ok(a && b && pending && suspended);
+    OVERRIDES_PLACEHOLDER = a.sellerId;
+    return {
+      repository,
+      sellerA: a.sellerId,
+      userA: a.userId,
+      sellerB: b.sellerId,
+      sellerPending: pending.sellerId,
+      sellerSuspended: suspended.sellerId,
+    };
+  }
+
+  it('returns the configured ACTIVE seller only when every gate passes', async () => {
+    const { repository, sellerA, userA } = await seeded();
+    const outcome = await authenticateDevSeller(repository, devEnv());
+    assert.deepEqual(outcome, { ok: true, sellerId: sellerA, userId: userA });
+  });
+
+  it('refuses when any one of the four gates is missing', async () => {
+    const { repository } = await seeded();
+    const production = await authenticateDevSeller(repository, devEnv({ NODE_ENV: 'production' }));
+    assert.deepEqual(production, { ok: false, message: SELLER_DEV_LOGIN_DISABLED_MESSAGE });
+
+    const flagOff = await authenticateDevSeller(
+      repository,
+      devEnv({ SELLER_DEV_LOGIN_ENABLED: 'false' }),
+    );
+    assert.deepEqual(flagOff, { ok: false, message: SELLER_DEV_LOGIN_DISABLED_MESSAGE });
+
+    const demoDb = await authenticateDevSeller(
+      repository,
+      devEnv({
+        DATABASE_URL: 'postgresql://commerce_smoke:commerce_smoke_local_only@127.0.0.1:55433/commerce_smoke',
+      }),
+    );
+    assert.deepEqual(demoDb, { ok: false, message: SELLER_DEV_LOGIN_DISABLED_MESSAGE });
+
+    const noId = await authenticateDevSeller(
+      repository,
+      devEnv({ SELLER_DEV_LOGIN_ID: '' }),
+    );
+    assert.deepEqual(noId, { ok: false, message: SELLER_DEV_LOGIN_DISABLED_MESSAGE });
+  });
+
+  it('refuses a missing, pending or suspended configured seller (and never picks another)', async () => {
+    const { repository, sellerPending, sellerSuspended } = await seeded();
+
+    // A valid UUID that names no seller: it must NOT fall back to the first
+    // ACTIVE seller in the double.
+    const missing = await authenticateDevSeller(
+      repository,
+      devEnv({ SELLER_DEV_LOGIN_ID: '99999999-9999-4999-8999-999999999999' }),
+    );
+    assert.deepEqual(missing, { ok: false, message: SELLER_DEV_LOGIN_MISSING_SELLER_MESSAGE });
+
+    const pending = await authenticateDevSeller(
+      repository,
+      devEnv({ SELLER_DEV_LOGIN_ID: sellerPending }),
+    );
+    assert.deepEqual(pending, { ok: false, message: SELLER_DEV_LOGIN_NOT_ACTIVE_MESSAGE });
+
+    const suspended = await authenticateDevSeller(
+      repository,
+      devEnv({ SELLER_DEV_LOGIN_ID: sellerSuspended }),
+    );
+    assert.deepEqual(suspended, { ok: false, message: SELLER_DEV_LOGIN_NOT_ACTIVE_MESSAGE });
+  });
+
+  it('never creates or activates a seller on the quick-login path', async () => {
+    const { repository, sellerPending } = await seeded();
+    const before = await repository.findSellerLogin(PHONE_PENDING);
+    assert.equal(before?.status, 'PENDING');
+
+    await authenticateDevSeller(repository, devEnv({ SELLER_DEV_LOGIN_ID: sellerPending }));
+    assert.equal((await repository.findSellerLogin(PHONE_PENDING))?.status, 'PENDING');
+    // No seller appeared for a phone that never had one.
+    assert.equal(await repository.findSellerLogin('09120009999'), null);
+  });
+});
+
+/* ------------------------------------------- D-205 Phase 1 — profile ownership */
+
+describe('D-205 Phase 1 — seller profile ownership and validation', () => {
+  const STORAGE_PATH = `products/sha256/ab/ab${'c'.repeat(62)}.jpg`;
+  const PUBLIC_URL = `/media/${STORAGE_PATH}`;
+  const MEDIA_ENV = {
+    NODE_ENV: 'development',
+    MEDIA_PROVIDER: 'local',
+    MEDIA_LOCAL_DIR: '/tmp/seller-services-test-media',
+  } as MediaEnvironment;
+
+  it('reads and updates only the signed seller row; the other seller is untouched', async () => {
+    const { repository: repo, sellerA, sellerB } = await state();
+    const beforeA = await readSellerProfile(repo, sellerA);
+    const beforeB = await readSellerProfile(repo, sellerB);
+    assert.ok(beforeA && beforeB);
+    assert.equal(beforeA.slug, 'shop-a');
+    assert.equal(beforeB.slug, 'shop-b');
+    assert.equal(beforeA.address, null);
+    assert.equal(beforeA.description, null);
+    assert.equal(beforeA.imageUrl, null);
+
+    const saved = await saveSellerProfile(
+      repo,
+      sellerA,
+      {
+        shopName: 'فروشگاه تازهٔ الف',
+        address: 'تهران، خیابان ولیعصر',
+        description: 'مانتو و پوشاک زنانه',
+        imagePath: STORAGE_PATH,
+        imageUrl: PUBLIC_URL,
+      },
+      MEDIA_ENV,
+    );
+    assert.deepEqual(saved, { ok: true });
+
+    const afterA = await readSellerProfile(repo, sellerA);
+    assert.ok(afterA);
+    assert.equal(afterA.shopName, 'فروشگاه تازهٔ الف');
+    assert.equal(afterA.address, 'تهران، خیابان ولیعصر');
+    assert.equal(afterA.description, 'مانتو و پوشاک زنانه');
+    assert.equal(afterA.imagePath, STORAGE_PATH);
+    assert.equal(afterA.imageUrl, PUBLIC_URL);
+    // Identity, slug, phone, status and commission are NOT writable here.
+    assert.equal(afterA.sellerId, beforeA.sellerId);
+    assert.equal(afterA.slug, beforeA.slug);
+    assert.equal(afterA.phone, beforeA.phone);
+    assert.equal(afterA.status, beforeA.status);
+    assert.equal(afterA.commissionPercent, beforeA.commissionPercent);
+
+    // Seller B's row is byte-for-byte what it was.
+    assert.deepEqual(await readSellerProfile(repo, sellerB), beforeB);
+  });
+
+  it('refuses a foreign image URL or a missing shop name and writes nothing', async () => {
+    const { repository: repo, sellerA } = await state();
+    const before = await readSellerProfile(repo, sellerA);
+    assert.ok(before);
+
+    const forged = await saveSellerProfile(
+      repo,
+      sellerA,
+      {
+        shopName: 'فروشگاه الف',
+        address: '',
+        description: '',
+        imagePath: STORAGE_PATH,
+        imageUrl: 'https://evil.test/x.jpg',
+      },
+      MEDIA_ENV,
+    );
+    assert.ok(!forged.ok);
+    assert.equal(forged.code, 'VALIDATION_ERROR');
+    assert.equal(forged.issues?.[0]?.field, 'imageUrl');
+
+    const nameless = await saveSellerProfile(
+      repo,
+      sellerA,
+      { shopName: ' ', address: '', description: '', imagePath: '', imageUrl: '' },
+      MEDIA_ENV,
+    );
+    assert.ok(!nameless.ok);
+    assert.equal(nameless.code, 'VALIDATION_ERROR');
+    assert.equal(nameless.issues?.[0]?.field, 'shopName');
+
+    assert.deepEqual(await readSellerProfile(repo, sellerA), before);
+  });
+
+  it('clears optional fields to null and returns NOT_FOUND for an unknown seller', async () => {
+    const { repository: repo, sellerA } = await state();
+    const saved = await saveSellerProfile(
+      repo,
+      sellerA,
+      { shopName: 'فروشگاه الف', address: '', description: '', imagePath: '', imageUrl: '' },
+      MEDIA_ENV,
+    );
+    assert.deepEqual(saved, { ok: true });
+    const cleared = await readSellerProfile(repo, sellerA);
+    assert.equal(cleared?.address, null);
+    assert.equal(cleared?.description, null);
+    assert.equal(cleared?.imagePath, null);
+    assert.equal(cleared?.imageUrl, null);
+
+    const unknown = await saveSellerProfile(
+      repo,
+      '99999999-9999-4999-8999-999999999999',
+      { shopName: 'فروشگاه', address: '', description: '', imagePath: '', imageUrl: '' },
+      MEDIA_ENV,
+    );
+    assert.ok(!unknown.ok);
+    assert.equal(unknown.code, 'NOT_FOUND');
+  });
+});
+
+/* ------------------------------------------- D-205 Phase 1 — dashboard scoping */
+
+describe('D-205 Phase 1 — seller dashboard scoping (in-memory double)', () => {
+  // The double stamps every placed order at 2026-03-01T00:00:00Z, which is
+  // 03:30 Tehran on 2026-03-01 — inside this day's Tehran window.
+  const DAY = new Date('2026-03-01T12:00:00.000Z');
+  const NEXT_DAY = new Date('2026-03-02T12:00:00.000Z');
+  const PRICE = 1_500_000;
+
+  it('counts only own lines, revenue statuses, new-order statuses and the Tehran day', async () => {
+    const { repository: repo, sellerA, sellerB } = await state();
+
+    const aInStock = await createOwnedProduct(repo, sellerA, 'dash-a-in', { stock: 5 });
+    const aOut = await createOwnedProduct(repo, sellerA, 'dash-a-out', { stock: 0 });
+    const aDraftOut = await createOwnedProduct(repo, sellerA, 'dash-a-draft', {
+      status: 'DRAFT',
+      stock: 0,
+    });
+    const bOut = await createOwnedProduct(repo, sellerB, 'dash-b-out', { stock: 0 });
+    const aOrderProduct = await createOwnedProduct(repo, sellerA, 'dash-a-order', { stock: 10 });
+    const bOrderProduct = await createOwnedProduct(repo, sellerB, 'dash-b-order', { stock: 10 });
+    // Referenced so the unused-product fixtures are clearly intentional.
+    assert.ok(aInStock.productId && aOut.productId && aDraftOut.productId && bOut.productId);
+
+    // Out of stock: only A's PUBLISHED, stockless product (draft and B's are
+    // not A's). No orders yet.
+    const initial = await readSellerDashboard(repo, sellerA, DAY);
+    assert.ok(initial.ok);
+    assert.deepEqual(initial.stats, {
+      todaySales: 0,
+      newOrders: 0,
+      outOfStockProducts: 1,
+    });
+    const initialB = await readSellerDashboard(repo, sellerB, DAY);
+    assert.ok(initialB.ok);
+    assert.deepEqual(initialB.stats, {
+      todaySales: 0,
+      newOrders: 0,
+      outOfStockProducts: 1,
+    });
+
+    // Two PENDING orders: each counts as ONE new order for its own seller;
+    // a PENDING order is not revenue (no money yet).
+    const orderA = await placeOrder(
+      repo,
+      [{ variantId: aOrderProduct.variantId, quantity: 2 }],
+      '09121112001',
+    );
+    const orderB = await placeOrder(
+      repo,
+      [{ variantId: bOrderProduct.variantId, quantity: 3 }],
+      '09121112002',
+    );
+    let dashboardA = await readSellerDashboard(repo, sellerA, DAY);
+    assert.ok(dashboardA.ok);
+    assert.deepEqual(dashboardA.stats, {
+      todaySales: 0,
+      newOrders: 1,
+      outOfStockProducts: 1,
+    });
+    const dashboardB = await readSellerDashboard(repo, sellerB, DAY);
+    assert.ok(dashboardB.ok);
+    assert.deepEqual(dashboardB.stats, {
+      todaySales: 0,
+      newOrders: 1,
+      outOfStockProducts: 1,
+    });
+
+    // PAID: A's own line becomes today's sales (2 × 1,500,000 = 3,000,000);
+    // B's PAID order never leaks into A's figures.
+    assert.equal(
+      await repo.updateOrderStatus(orderA, 'PAID', { source: 'PAYMENT_CALLBACK' }),
+      true,
+    );
+    assert.equal(
+      await repo.updateOrderStatus(orderB, 'PAID', { source: 'PAYMENT_CALLBACK' }),
+      true,
+    );
+    dashboardA = await readSellerDashboard(repo, sellerA, DAY);
+    assert.ok(dashboardA.ok);
+    assert.deepEqual(dashboardA.stats, {
+      todaySales: 2 * PRICE,
+      newOrders: 1,
+      outOfStockProducts: 1,
+    });
+
+    // PROCESSING: no longer "new", still revenue.
+    assert.equal(
+      await repo.updateOrderStatus(orderA, 'PROCESSING', { source: 'MERCHANT_PANEL' }),
+      true,
+    );
+    dashboardA = await readSellerDashboard(repo, sellerA, DAY);
+    assert.ok(dashboardA.ok);
+    assert.deepEqual(dashboardA.stats, {
+      todaySales: 2 * PRICE,
+      newOrders: 0,
+      outOfStockProducts: 1,
+    });
+
+    // A mixed order (A + B): "new orders" counts the DISTINCT order once, and
+    // once PAID each seller's sales include ONLY their own line.
+    const mixed = await placeOrder(
+      repo,
+      [
+        { variantId: aOrderProduct.variantId, quantity: 1 },
+        { variantId: bOrderProduct.variantId, quantity: 2 },
+      ],
+      '09121112003',
+    );
+    dashboardA = await readSellerDashboard(repo, sellerA, DAY);
+    assert.ok(dashboardA.ok);
+    assert.equal(dashboardA.stats.newOrders, 1);
+    assert.equal(
+      await repo.updateOrderStatus(mixed, 'PAID', { source: 'PAYMENT_CALLBACK' }),
+      true,
+    );
+    dashboardA = await readSellerDashboard(repo, sellerA, DAY);
+    assert.ok(dashboardA.ok);
+    assert.deepEqual(dashboardA.stats, {
+      todaySales: 2 * PRICE + 1 * PRICE,
+      newOrders: 1,
+      outOfStockProducts: 1,
+    });
+    const dashboardBAfter = await readSellerDashboard(repo, sellerB, DAY);
+    assert.ok(dashboardBAfter.ok);
+    // B: PAID orderB (3 × PRICE) + own 2 lines of the mixed order (2 × PRICE);
+    // both of B's PAID orders still count as "new" (awaiting fulfilment).
+    assert.equal(dashboardBAfter.stats.todaySales, 3 * PRICE + 2 * PRICE);
+    assert.equal(dashboardBAfter.stats.newOrders, 2);
+
+    // Cancelled: neither revenue nor new, and it never leaks in.
+    const cancelled = await placeOrder(
+      repo,
+      [{ variantId: aOrderProduct.variantId, quantity: 1 }],
+      '09121112004',
+    );
+    assert.equal(
+      await repo.updateOrderStatus(cancelled, 'CANCELLED', { source: 'MERCHANT_PANEL' }),
+      true,
+    );
+    dashboardA = await readSellerDashboard(repo, sellerA, DAY);
+    assert.ok(dashboardA.ok);
+    assert.deepEqual(dashboardA.stats, {
+      todaySales: 3 * PRICE,
+      newOrders: 1,
+      outOfStockProducts: 1,
+    });
+
+    // A day later the day-window sales reset, while "new orders" is not
+    // date-bounded and still counts the still-PAID mixed order.
+    dashboardA = await readSellerDashboard(repo, sellerA, NEXT_DAY);
+    assert.ok(dashboardA.ok);
+    assert.deepEqual(dashboardA.stats, {
+      todaySales: 0,
+      newOrders: 1,
+      outOfStockProducts: 1,
+    });
+  });
+
+  it('returns a fixed message when the read fails (never the driver text)', async () => {
+    const { repository: repo, sellerA } = await state();
+    const failing: CommerceRepository = {
+      ...repo,
+      getSellerDashboardStats: async () => {
+        throw new Error('connect failed: postgresql://secret@db in pg driver');
+      },
+    };
+    const dashboard = await readSellerDashboard(failing, sellerA, DAY);
+    assert.ok(!dashboard.ok);
+    assert.equal(dashboard.message, SELLER_DASHBOARD_READ_FAILED_MESSAGE);
+    assert.doesNotMatch(dashboard.message, /postgresql:\/\/|secret/);
   });
 });

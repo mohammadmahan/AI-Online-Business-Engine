@@ -4,6 +4,7 @@ import type { Route } from 'next';
 import { redirect } from 'next/navigation';
 
 import {
+  SELLER_HOME_PATH,
   SELLER_LOGIN_PATH,
   SELLER_LOGIN_THROTTLED_MESSAGE,
   SELLER_PHONE_PASSWORD_REQUIRED_MESSAGE,
@@ -16,7 +17,7 @@ import {
 } from '../auth/seller-auth';
 import { clearSellerSessionCookie, setSellerSessionCookie } from '../auth/seller-request';
 import { DB_NOT_CONFIGURED_MESSAGE, getRepository } from '../db-context';
-import { authenticateSeller } from '../services/sellers';
+import { authenticateDevSeller, authenticateSeller } from '../services/sellers';
 
 /**
  * D-205 Phase 0 — sign in / sign out for the seller panel.
@@ -88,4 +89,37 @@ export async function sellerLoginAction(input: SellerLoginInput): Promise<Seller
 export async function sellerLogoutAction(): Promise<void> {
   await clearSellerSessionCookie();
   redirect(SELLER_LOGIN_PATH as Route);
+}
+
+/**
+ * D-205 Phase 1 — LOCAL DEVELOPMENT ONLY quick login (no arguments).
+ *
+ * A server action, so the browser cannot pass a seller id: the action re-reads
+ * every gate from the server environment and reads the ONE configured
+ * `SELLER_DEV_LOGIN_ID` seller. When any gate is missing (not development,
+ * flag off, not the local harness database, no valid id) or the configured
+ * seller is missing / not `SELLER` / not `ACTIVE`, it returns a refusal and
+ * sets NO cookie. On success it issues the NORMAL signed seller cookie
+ * through the same `createSellerSessionToken` + `setSellerSessionCookie` path
+ * as the password login — never a client-side session, never the admin cookie.
+ */
+export async function sellerDevLoginAction(): Promise<SellerLoginResult> {
+  const auth = readSellerAuthState();
+  if (!auth.configured) {
+    return { ok: false, message: sellerAuthProblemMessage(auth.problem) };
+  }
+  const repository = getRepository();
+  if (repository === null) {
+    return { ok: false, message: DB_NOT_CONFIGURED_MESSAGE };
+  }
+  const outcome = await authenticateDevSeller(repository, process.env);
+  if (!outcome.ok) {
+    return { ok: false, message: outcome.message };
+  }
+  const { token, expiresAt } = createSellerSessionToken(auth.config, {
+    sellerId: outcome.sellerId,
+    userId: outcome.userId,
+  });
+  await setSellerSessionCookie(token, expiresAt);
+  redirect(SELLER_HOME_PATH as Route);
 }

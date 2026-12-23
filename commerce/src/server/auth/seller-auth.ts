@@ -375,3 +375,104 @@ export const SELLER_SUSPENDED_MESSAGE =
 
 export const SELLER_LOGIN_THROTTLED_MESSAGE =
   'تلاش‌های ناموفق زیاد بوده است؛ چند دقیقه بعد دوباره امتحان کنید.';
+
+/* -------------------------------------------------------- dev quick login */
+
+/**
+ * D-205 Phase 1 — LOCAL DEVELOPMENT ONLY seller quick-login gates.
+ *
+ * NOT a production login method and NOT an authentication bypass. The button is
+ * absent AND the server action refuses unless ALL FOUR gates pass:
+ *
+ *  1. `NODE_ENV === 'development'` — a production build or a preview never
+ *     shows or accepts it;
+ *  2. `SELLER_DEV_LOGIN_ENABLED=true` — explicit opt-in; anything else (unset,
+ *     `false`, `1`, `TRUE`) is OFF;
+ *  3. `DATABASE_URL` names EXACTLY the local harness
+ *     `postgresql://…@127.0.0.1:55431/commerce_smoke` — another host, port or
+ *     database (the demo DB on 55433, staging, production) is refused;
+ *  4. `SELLER_DEV_LOGIN_ID` is a UUID — the ONE configured test seller. It is
+ *     never "the first seller in the database", and the click never creates or
+ *     activates a seller.
+ *
+ * The configured seller must still exist, carry role `SELLER` and be `ACTIVE`
+ * when the action runs — the same rule the normal login applies — otherwise
+ * the request is refused safely and no cookie is set.
+ */
+
+export const SELLER_DEV_LOGIN_ENABLED_VAR = 'SELLER_DEV_LOGIN_ENABLED';
+export const SELLER_DEV_LOGIN_ID_VAR = 'SELLER_DEV_LOGIN_ID';
+
+/** The ONE database URL the shortcut is allowed to run against. */
+export const SELLER_DEV_LOGIN_DB_HOST = '127.0.0.1';
+export const SELLER_DEV_LOGIN_DB_PORT = '55431';
+export const SELLER_DEV_LOGIN_DB_NAME = 'commerce_smoke';
+
+export type SellerDevLoginProblem =
+  | 'NOT_DEVELOPMENT'
+  | 'FLAG_OFF'
+  | 'NOT_LOCAL_HARNESS'
+  | 'BAD_SELLER_ID';
+
+export type SellerDevLoginAvailability =
+  | { available: true; sellerId: string }
+  | { available: false; problems: SellerDevLoginProblem[] };
+
+/**
+ * True ONLY for the exact local harness database URL: protocol `postgres(ql):`,
+ * host `127.0.0.1`, port `55431`, database `commerce_smoke`. `localhost`,
+ * another port, another database, a query string or a non-URL refuses.
+ */
+export function isLocalHarnessDatabaseUrl(raw: string | undefined): boolean {
+  const value = raw?.trim() ?? '';
+  if (value === '') {
+    return false;
+  }
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'postgresql:' && url.protocol !== 'postgres:') {
+    return false;
+  }
+  return (
+    url.hostname === SELLER_DEV_LOGIN_DB_HOST &&
+    url.port === SELLER_DEV_LOGIN_DB_PORT &&
+    url.pathname === `/${SELLER_DEV_LOGIN_DB_NAME}` &&
+    url.search === '' &&
+    url.hash === ''
+  );
+}
+
+/** All four gates, read from the environment. Any missing gate = unavailable. */
+export function readSellerDevLoginState(
+  env: NodeJS.ProcessEnv = process.env,
+): SellerDevLoginAvailability {
+  const problems: SellerDevLoginProblem[] = [];
+  if (env.NODE_ENV !== 'development') {
+    problems.push('NOT_DEVELOPMENT');
+  }
+  if (env[SELLER_DEV_LOGIN_ENABLED_VAR]?.trim() !== 'true') {
+    problems.push('FLAG_OFF');
+  }
+  if (!isLocalHarnessDatabaseUrl(env.DATABASE_URL)) {
+    problems.push('NOT_LOCAL_HARNESS');
+  }
+  const sellerId = env[SELLER_DEV_LOGIN_ID_VAR]?.trim() ?? '';
+  if (!UUID_RE.test(sellerId)) {
+    problems.push('BAD_SELLER_ID');
+  }
+  if (problems.length > 0) {
+    return { available: false, problems };
+  }
+  return { available: true, sellerId };
+}
+
+export const SELLER_DEV_LOGIN_DISABLED_MESSAGE =
+  'ورود سریع فقط در محیط توسعهٔ محلی (NODE_ENV=development، SELLER_DEV_LOGIN_ENABLED=true، پایگاه‌دادهٔ 127.0.0.1:55431/commerce_smoke و SELLER_DEV_LOGIN_ID) فعال است.';
+export const SELLER_DEV_LOGIN_MISSING_SELLER_MESSAGE =
+  'فروشندهٔ آزمایشی تنظیم‌شده در پایگاه داده پیدا نشد یا حساب آزمایشی معتبری نیست.';
+export const SELLER_DEV_LOGIN_NOT_ACTIVE_MESSAGE =
+  'فروشندهٔ آزمایشی تنظیم‌شده فعال نیست؛ حساب باید ACTIVE باشد.';

@@ -155,6 +155,13 @@
       "when": 1798021689522,
       "tag": "0021_seller_panel_phase0",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798023199149,
+      "tag": "0022_seller_phase1_profile",
+      "breakpoints": true
     }
   ]
 }

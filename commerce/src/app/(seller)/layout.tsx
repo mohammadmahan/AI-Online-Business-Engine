@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
+import { SellerBottomNav } from '@/components/seller/seller-bottom-nav';
+
 /**
  * D-205 Phase 0 — the seller panel's OWN route group and layout.
  *
@@ -35,10 +37,11 @@ export default function SellerLayout({ children }: { children: ReactNode }) {
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-md flex-1 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5"
+        className="mx-auto w-full max-w-md flex-1 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-5"
       >
         {children}
       </main>
+      <SellerBottomNav />
     </div>
   );
 }

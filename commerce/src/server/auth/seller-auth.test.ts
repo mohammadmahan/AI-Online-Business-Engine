@@ -16,7 +16,11 @@ import {
   SELLER_SESSION_COOKIE,
   SELLER_SESSION_TTL_MS,
   SELLER_SESSION_SECRET_VAR,
+  SELLER_DEV_LOGIN_ENABLED_VAR,
+  SELLER_DEV_LOGIN_ID_VAR,
   decideSellerAccess,
+  isLocalHarnessDatabaseUrl,
+  readSellerDevLoginState,
   createSellerSessionToken,
   hashSellerPassword,
   isSellerPath,
@@ -440,5 +444,96 @@ describe('D-205 seller auth — post-login redirect is never open', () => {
     assert.equal(normalizeSellerLoginPhone('08120000001'), null);
     assert.equal(normalizeSellerLoginPhone(undefined), null);
     assert.equal(normalizeSellerLoginPhone(42), null);
+  });
+});
+
+describe('D-205 Phase 1 — seller dev quick-login gates (local development only)', () => {
+  const DEV_SELLER_ID = SELLER_ID;
+  const HARNESS_URL =
+    'postgresql://commerce_smoke:commerce_smoke_local_only@127.0.0.1:55431/commerce_smoke';
+
+  function devEnv(overrides: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
+    return env({
+      NODE_ENV: 'development',
+      SELLER_DEV_LOGIN_ENABLED: 'true',
+      DATABASE_URL: HARNESS_URL,
+      SELLER_DEV_LOGIN_ID: DEV_SELLER_ID,
+      ...overrides,
+    });
+  }
+
+  it('names its two variables', () => {
+    assert.equal(SELLER_DEV_LOGIN_ENABLED_VAR, 'SELLER_DEV_LOGIN_ENABLED');
+    assert.equal(SELLER_DEV_LOGIN_ID_VAR, 'SELLER_DEV_LOGIN_ID');
+  });
+
+  it('is available only when ALL four gates pass', () => {
+    assert.deepEqual(readSellerDevLoginState(devEnv()), {
+      available: true,
+      sellerId: DEV_SELLER_ID,
+    });
+    // A trimmed flag and id still count; a trimmed id is what is returned.
+    assert.deepEqual(
+      readSellerDevLoginState(devEnv({ SELLER_DEV_LOGIN_ENABLED: ' true ', SELLER_DEV_LOGIN_ID: ` ${DEV_SELLER_ID} ` })),
+      { available: true, sellerId: DEV_SELLER_ID },
+    );
+    assert.deepEqual(
+      readSellerDevLoginState({} as NodeJS.ProcessEnv),
+      {
+        available: false,
+        problems: ['NOT_DEVELOPMENT', 'FLAG_OFF', 'NOT_LOCAL_HARNESS', 'BAD_SELLER_ID'],
+      },
+    );
+  });
+
+  it('is NOT available outside NODE_ENV=development (production, preview, test)', () => {
+    for (const NODE_ENV of ['production', 'test', 'Development', undefined]) {
+      const state = readSellerDevLoginState(devEnv({ NODE_ENV }));
+      assert.equal(state.available, false, String(NODE_ENV));
+      assert.ok(!state.available && state.problems.includes('NOT_DEVELOPMENT'));
+    }
+  });
+
+  it('is NOT available unless SELLER_DEV_LOGIN_ENABLED is exactly "true"', () => {
+    for (const flag of [undefined, '', 'false', '1', 'TRUE', 'True', 'yes']) {
+      const state = readSellerDevLoginState(devEnv({ SELLER_DEV_LOGIN_ENABLED: flag }));
+      assert.equal(state.available, false, String(flag));
+      assert.ok(!state.available && state.problems.includes('FLAG_OFF'));
+    }
+  });
+
+  it('is NOT available for any database but 127.0.0.1:55431/commerce_smoke', () => {
+    for (const url of [
+      undefined,
+      '',
+      'not-a-url',
+      'postgresql://u:p@localhost:55431/commerce_smoke',
+      'postgresql://u:p@127.0.0.1:55433/commerce_smoke',
+      'postgresql://u:p@127.0.0.1:55431/other_db',
+      'postgresql://u:p@db.example.test:55431/commerce_smoke',
+      'mysql://u:p@127.0.0.1:55431/commerce_smoke',
+      `${HARNESS_URL}?sslmode=disable`,
+      `${HARNESS_URL}#frag`,
+    ]) {
+      const state = readSellerDevLoginState(devEnv({ DATABASE_URL: url }));
+      assert.equal(state.available, false, String(url));
+      assert.ok(!state.available && state.problems.includes('NOT_LOCAL_HARNESS'), String(url));
+    }
+    // Both postgres URL schemes are accepted for the exact harness target.
+    assert.equal(isLocalHarnessDatabaseUrl(HARNESS_URL), true);
+    assert.equal(
+      isLocalHarnessDatabaseUrl(
+        'postgres://commerce_smoke:commerce_smoke_local_only@127.0.0.1:55431/commerce_smoke',
+      ),
+      true,
+    );
+  });
+
+  it('is NOT available without a UUID SELLER_DEV_LOGIN_ID', () => {
+    for (const id of [undefined, '', 'first-seller', '123', OTHER_SELLER_ID.slice(0, -1), '  ']) {
+      const state = readSellerDevLoginState(devEnv({ SELLER_DEV_LOGIN_ID: id }));
+      assert.equal(state.available, false, String(id));
+      assert.ok(!state.available && state.problems.includes('BAD_SELLER_ID'), String(id));
+    }
   });
 });

@@ -10277,3 +10277,88 @@ stayed false; no post, no scheduler, no deploy.
 **Not started:** Phases 1–7 (dashboard metrics, product CRUD + approvals UI,
 seller orders UI, social requests UI, finance/payouts UI, PWA, subscription),
 OTP login, and the `/admin/sellers` admin UI.
+
+---
+
+## D-205 Phase 1 amendment — seller dashboard, shop profile/settings and local dev quick login implemented (2026-12-23)
+
+**Status:** Phase 1 IMPLEMENTED and verified locally. Phases 2–7 are NOT
+started. Documentation + code only; no deploy, no credential, no live provider
+call, both live flags remain false, no social post, no scheduler.
+
+**Migration `0022_seller_phase1_profile.sql`** (generated with `drizzle-kit
+generate --name seller_phase1_profile`; `drizzle-kit check` clean; additive
+only — `ADD COLUMN`s plus one check; applied to the local disposable harness
+`127.0.0.1:55431/commerce_smoke` WITHOUT any reset, preserving its 4 sellers
+and 5 products): adds `sellers.description`, `address`, `image_path`,
+`image_url`, `updated_at` and the check `sellers_image_reference_complete`
+(the image pair is both absent or both present). `slug`, `phone`, `status`,
+`commission_percent` and `user_id` stay non-writable from the seller profile.
+
+**Phase 1 pages (seller route group/layout; no admin branding/links):**
+- `/seller` dashboard (read-only): three cards with one stated meaning each
+  (`src/lib/seller-dashboard.ts`): «فروش امروز» = the seller's own lines'
+  gross value (`quantity * unit_price`) in revenue-bearing orders
+  (`PAID/PROCESSING/SHIPPED/DELIVERED`) whose `created_at` is in the Tehran
+  day window (UTC+03:30 fixed, no DST; commission NOT subtracted — Phase 5);
+  «سفارش‌های تازه» = distinct orders holding an own line that are `PENDING` or
+  `PAID`; «محصولات ناموجود» = PUBLISHED own products with no ACTIVE in-stock
+  variant (drafts/archived not counted). Every query is scoped by the seller
+  id from the verified session; a failed read shows a banner, never
+  fabricated zeros. An incomplete profile shows a link to onboarding.
+- `/seller/onboarding`: the seller edits ONLY own shop name, address,
+  description and optional image (`validateSellerProfile`,
+  `saveSellerProfile`, `saveSellerProfileAction`; seller id from the verified
+  session, never from the form). The image is picked from camera/gallery,
+  compressed in the browser (`compressImage`), uploaded through the
+  seller-guarded `POST /api/seller/media` (existing local media pipeline) and
+  stored as a validated content-addressed reference
+  (`validateStoredImageReference`).
+- `/seller/settings`: read-only account facts (shop name, slug, login mobile,
+  status), link to the profile editor and sign-out.
+- Bottom navigation: the plan's 5 slots at ≥48px (`داشبورد | محصولات |
+  سفارش‌ها | مالی | بیشتر`); Products/Orders/Finance are honest «به‌زودی»
+  placeholders until Phases 2/3/5; «بیشتر» opens settings.
+- Mobile: the shared `cp-target` (44px) is emitted after Tailwind's
+  `min-h-12`, so a new `.seller-target` utility restates the seller's 48px
+  floor; measured controls 48px, bottom-nav slots 52px, no horizontal
+  overflow at 360px.
+
+**Local development quick login (OFF by default):** `/seller/login` renders
+the second button «ورود سریع (فقط محیط توسعه)» BELOW the normal login button
+ONLY when ALL four gates pass: `NODE_ENV === "development"`,
+`SELLER_DEV_LOGIN_ENABLED=true`, `DATABASE_URL` is EXACTLY
+`postgresql://…@127.0.0.1:55431/commerce_smoke`, and `SELLER_DEV_LOGIN_ID` is
+a UUID. The action is a no-argument server action that re-checks all gates,
+reads the configured seller BY ID (never "the first seller"; never creates or
+activates one), requires role `SELLER` and status `ACTIVE`, and issues the
+NORMAL signed seller cookie through the same `createSellerSessionToken` /
+`setSellerSessionCookie` path as the password login. Not a production login
+method; `.env.example` documents the flags; the local `.env` (gitignored) has
+the flag enabled with the ACTIVE test seller `b448649b…` for dev only.
+
+**Tests:** offline `seller-dashboard.test.ts`, `seller-profile.test.ts`,
+extended `seller-auth.test.ts` + `services/sellers.test.ts` → 55 focused tests
+(dev-login gates: each gate missing / production / non-local DB / bad id;
+missing/pending/suspended configured seller; no first-seller fallback; no
+create/activate; profile ownership A vs B; forged image URL refused; dashboard
+scoping own lines/statuses/window/out-of-stock/error path). Live PostgreSQL
+`d205-phase1-live.test.ts` → 4/4 pass against an ISOLATED disposable database
+`commerce_seller_phase1_test` (the suite refuses `/commerce_smoke`), proving
+migration 0022 + checks, profile ownership, the three SQL aggregates and
+dev-login. Phase 0 live suite re-run 5/5 against the isolated DB.
+
+**Checks:** `npm run test:build` OK; `npm run typecheck` OK; `npm run lint`
+OK; focused seller tests 55/55; live Phase 1 4/4; live Phase 0 5/5; full
+`npm test` 1273/1273; `drizzle-kit check` OK; `git diff --check` clean. HTTP
+checks on the dev server: quick-login button present with gates and absent
+with the flag off; seller media upload 200 for the seller, 401 for
+unauthenticated / admin-cookie-only / pending seller; media GET 200; browser
+login via the quick button landed on `/seller`; profile save (with a browser
+uploaded/compressed image) succeeded and the row was restored afterwards.
+`commerce_smoke` integrity: migrations 23, sellers 4, products 5, jobs 0
+(unchanged; no reset run).
+
+**Not started:** Phases 2–7 (products/approvals, seller order workflow,
+social requests, finance/payouts, PWA, subscription), OTP login,
+`/admin/sellers`, notifications.

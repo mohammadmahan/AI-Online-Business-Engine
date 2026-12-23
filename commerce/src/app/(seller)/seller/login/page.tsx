@@ -6,6 +6,7 @@ import { Banner, Card, PageHeader } from '@/components/ui/primitives';
 import {
   SELLER_HOME_PATH,
   readSellerAuthState,
+  readSellerDevLoginState,
   sellerAuthProblemMessage,
 } from '@/server/auth/seller-auth';
 import { getSellerSession } from '@/server/auth/seller-request';
@@ -36,6 +37,7 @@ export default async function SellerLoginPage({
   }
 
   const state = readSellerAuthState();
+  const devLogin = readSellerDevLoginState();
   const { next, reason } = await searchParams;
   const connected = isDatabaseConfigured();
 
@@ -54,7 +56,7 @@ export default async function SellerLoginPage({
 
       {state.configured && connected ? (
         <Card>
-          <SellerLoginForm next={next} />
+          <SellerLoginForm next={next} devLogin={devLogin.available} />
         </Card>
       ) : null}
 

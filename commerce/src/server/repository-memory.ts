@@ -20,6 +20,11 @@ import {
 import { stockLevelFor } from '@/lib/inventory-rules';
 import { REVENUE_STATUSES, normalizeOrderNumber } from '@/lib/order-rules';
 import {
+  SELLER_NEW_ORDER_STATUSES,
+  SELLER_TODAY_SALES_STATUSES,
+} from '@/lib/seller-dashboard';
+import type { SellerProfileWrite } from '@/lib/seller-profile';
+import {
   STOCK_MOVEMENT_REASONS,
   stockMovementKindForRestock,
   type StockMovementKind,
@@ -173,6 +178,10 @@ export interface MemorySellerSeed {
   slug: string;
   status?: SellerStatus;
   commissionPercent?: number;
+  description?: string | null;
+  address?: string | null;
+  imagePath?: string | null;
+  imageUrl?: string | null;
   createdAt?: Date;
 }
 
@@ -263,6 +272,10 @@ interface MemorySellerRow {
   status: SellerStatus;
   role: UserRole;
   commissionPercent: number;
+  description: string | null;
+  address: string | null;
+  imagePath: string | null;
+  imageUrl: string | null;
   createdAt: Date;
 }
 
@@ -321,6 +334,10 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
     status: seller.status ?? 'PENDING',
     role: 'SELLER',
     commissionPercent: seller.commissionPercent ?? 10,
+    description: seller.description ?? null,
+    address: seller.address ?? null,
+    imagePath: seller.imagePath ?? null,
+    imageUrl: seller.imageUrl ?? null,
     createdAt: seller.createdAt ?? new Date('2026-07-01T00:00:00.000Z'),
   }));
 
@@ -1453,6 +1470,10 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         status: 'PENDING',
         role: 'SELLER',
         commissionPercent: input.commissionPercent ?? 10,
+        description: null,
+        address: null,
+        imagePath: null,
+        imageUrl: null,
         createdAt: new Date('2026-07-01T00:00:00.000Z'),
       });
       return { sellerId, userId, status: 'PENDING' };
@@ -1607,6 +1628,84 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       }
       order.trackingCode = trackingCode;
       return true;
+    },
+
+    /* ------------------------------------------- D-205 Phase 1 — profile + stats */
+
+    async getSellerProfile(sellerId) {
+      const row = sellersTable.find((seller) => seller.sellerId === sellerId);
+      if (!row) {
+        return null;
+      }
+      return {
+        sellerId: row.sellerId,
+        shopName: row.shopName,
+        slug: row.slug,
+        phone: row.phone,
+        status: row.status,
+        commissionPercent: row.commissionPercent,
+        description: row.description,
+        address: row.address,
+        imagePath: row.imagePath,
+        imageUrl: row.imageUrl,
+      };
+    },
+
+    async updateSellerProfile(sellerId, input: SellerProfileWrite) {
+      // Only the four profile columns change; slug/phone/status/commission and
+      // every other seller's row are untouched (`id = sellerId`).
+      const row = sellersTable.find((seller) => seller.sellerId === sellerId);
+      if (!row) {
+        return false;
+      }
+      row.shopName = input.shopName;
+      row.address = input.address;
+      row.description = input.description;
+      row.imagePath = input.imagePath;
+      row.imageUrl = input.imageUrl;
+      return true;
+    },
+
+    async getSellerDashboardStats(sellerId, window) {
+      // The same three rules as the SQL: own lines only, revenue statuses only
+      // inside the Tehran day window / PENDING|PAID for new orders, and the
+      // inverse of the storefront's in-stock rule for published own products.
+      let todaySales = 0;
+      for (const order of ordersTable) {
+        const at = order.createdAt.getTime();
+        if (at < window.start.getTime() || at >= window.end.getTime()) {
+          continue;
+        }
+        if (!SELLER_TODAY_SALES_STATUSES.includes(order.status)) {
+          continue;
+        }
+        for (const item of order.items) {
+          if (item.sellerId !== sellerId) {
+            continue;
+          }
+          todaySales += item.quantity * item.unitPrice;
+        }
+      }
+
+      const newOrders = ordersTable.filter(
+        (order) =>
+          SELLER_NEW_ORDER_STATUSES.includes(order.status) &&
+          order.items.some((item) => item.sellerId === sellerId),
+      ).length;
+
+      const outOfStockProducts = productsTable.filter(
+        (product) =>
+          product.sellerId === sellerId &&
+          product.status === 'PUBLISHED' &&
+          !variantsTable.some(
+            (variant) =>
+              variant.productId === product.id &&
+              variant.isActive &&
+              variant.stockQuantity > 0,
+          ),
+      ).length;
+
+      return { todaySales, newOrders, outOfStockProducts };
     },
 
     async countProducts(filter = {}) {
