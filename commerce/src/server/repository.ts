@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, ilike, inArray, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gt, gte, ilike, inArray, lt, lte, ne, or, sql } from 'drizzle-orm';
 
 import type {
   CartAvailabilityLine,
@@ -78,6 +78,8 @@ import {
   productImages,
   productVariants,
   products,
+  sellers,
+  users,
 } from '@/db/schema';
 import type {
   DiscountType,
@@ -86,6 +88,8 @@ import type {
   OrderStatus,
   OrderStatusSource,
   ProductStatus,
+  SellerStatus,
+  UserRole,
 } from '@/db/schema';
 
 /**
@@ -123,6 +127,52 @@ export interface ProductListItem {
 export interface ProductListFilter {
   search?: string;
   status?: ProductStatus;
+  /**
+   * D-205 Phase 0 — when set, only the products this seller owns. Omitted (or
+   * `null` is never passed) means the admin list: every product, store-owned
+   * (`seller_id IS NULL`) included.
+   */
+  sellerId?: string;
+}
+
+/** D-205 Phase 0 — creating one seller login account + its shop. */
+export interface NewSellerAccountInput {
+  /** Normalised Iranian mobile (`09…`); the login identity. */
+  phone: string;
+  /** `scrypt:N:r:p:saltHex:keyHex` (see `hashSellerPassword`). */
+  passwordHash: string;
+  shopName: string;
+  /** Latin lowercase slug, unique across shops. */
+  slug: string;
+  /** Whole percent 0..100; omitted = the column's own default (10). */
+  commissionPercent?: number;
+}
+
+/** What creating a seller writes; the shop starts `PENDING`. */
+export interface SellerAccountRecord {
+  sellerId: string;
+  userId: string;
+  status: SellerStatus;
+}
+
+/** What the seller login check reads (never sent to the browser). */
+export interface SellerLoginRecord {
+  sellerId: string;
+  userId: string;
+  shopName: string;
+  status: SellerStatus;
+  role: UserRole;
+  passwordHash: string;
+  commissionPercent: number;
+}
+
+/** What the seller guard re-reads from the database on every request. */
+export interface SellerSessionRecord {
+  sellerId: string;
+  userId: string;
+  shopName: string;
+  status: SellerStatus;
+  role: UserRole;
 }
 
 /**
@@ -389,6 +439,11 @@ export interface NewProductGraph {
     status: ProductStatus;
     /** Ordered 360° frame URLs stored for this product, or null. */
     spinFrames?: string[] | null;
+    /**
+     * D-205 Phase 0 — the seller who owns this product, or omitted/null for
+     * the store's own product (the existing 7 PUBLISHED products).
+     */
+    sellerId?: string | null;
   };
   variants: Array<{
     sku: string;
@@ -893,6 +948,69 @@ export interface CommerceRepository {
 
   /** The id of the product holding `slug`, or `null` when the slug is free. */
   findProductIdBySlug(slug: string): Promise<string | null>;
+
+  /* ------------------------------------------------- D-205 Phase 0 — sellers */
+
+  /**
+   * Creates one seller login account and its shop in ONE transaction: the
+   * `users` row (`role = SELLER`, phone + scrypt hash) and the `sellers` row
+   * (`PENDING` until the owner approves it). A duplicate phone or slug answers
+   * `null` and writes nothing (the transaction rolls back).
+   */
+  createSellerAccount(input: NewSellerAccountInput): Promise<SellerAccountRecord | null>;
+
+  /** The seller login pair by normalised phone, or `null` when none exists. */
+  findSellerLogin(phone: string): Promise<SellerLoginRecord | null>;
+
+  /**
+   * The live seller row + role for one seller id. The guard re-reads this on
+   * every `/seller/**` request, so a suspended seller loses access before the
+   * signed cookie expires.
+   */
+  getSellerSessionRecord(sellerId: string): Promise<SellerSessionRecord | null>;
+
+  /**
+   * D-205 Phase 0 — the seller's OWN products only (`seller_id = sellerId`).
+   * Store-owned products (`seller_id IS NULL`) and every other seller's
+   * products are excluded.
+   */
+  listSellerProducts(sellerId: string, window?: ListWindow): Promise<ProductListItem[]>;
+
+  /** The seller's own product for edit; `null` for any other seller's product. */
+  getSellerProductForEdit(sellerId: string, productId: string): Promise<ProductEditRecord | null>;
+
+  /**
+   * Updates ONLY a product the seller owns: the UPDATE's WHERE carries
+   * `seller_id = sellerId`, so another seller's product answers `NOT_FOUND`
+   * and is not written (same contract as `updateProductDetails`).
+   */
+  updateSellerProductDetails(
+    sellerId: string,
+    productId: string,
+    input: ProductDetailsWrite,
+  ): Promise<ProductDetailsWriteResult>;
+
+  /**
+   * Orders containing at least one item owned by this seller; the item count is
+   * the seller's own items only. Orders with no item of theirs are excluded.
+   */
+  listSellerOrders(sellerId: string, window?: ListWindow): Promise<OrderListItem[]>;
+
+  /**
+   * The order detail limited to the seller's OWN items; `null` when the order
+   * holds none of them (so another seller's order reads as absent).
+   */
+  getSellerOrderDetail(sellerId: string, orderId: string): Promise<OrderDetail | null>;
+
+  /**
+   * Records the tracking code only on an order that holds at least one of the
+   * seller's items; `false` for another seller's order, nothing written.
+   */
+  updateSellerOrderTracking(
+    sellerId: string,
+    orderId: string,
+    trackingCode: string,
+  ): Promise<boolean>;
 
   /**
    * §2.1 — updates ONLY the product row.
@@ -1557,6 +1675,9 @@ function productFilterConditions(filter: ProductListFilter) {
   if (filter.status !== undefined) {
     conditions.push(eq(products.status, filter.status) as NonNullable<ReturnType<typeof eq>>);
   }
+  if (filter.sellerId !== undefined) {
+    conditions.push(eq(products.sellerId, filter.sellerId) as NonNullable<ReturnType<typeof eq>>);
+  }
   return conditions;
 }
 
@@ -1879,6 +2000,54 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         variants.filter((variant) => variant.productId === head.id),
       ),
     );
+  }
+
+  /*
+   * D-205 Phase 0 — the product page read, shared by the admin list and the
+   * seller's own list so the two cannot drift on JOINs, counts, ordering or
+   * the window.
+   *
+   * Counts arrive as `count(distinct …)` over LEFT JOINs, not as correlated
+   * subqueries written in raw `sql`: measured against live PostgreSQL (Phase 2
+   * hardening), a raw `sql` chunk renders its column references UNQUALIFIED,
+   * so `(select count(*) from product_variants where product_id = id)` bound
+   * BOTH names to `product_variants` — `product_variants.product_id =
+   * product_variants.id` — and every product reported 0 variants and 0 images
+   * while the rows sat in the table. `distinct` is what keeps the two
+   * one-to-many joins from multiplying each other's rows.
+   */
+  async function listProductsQuery(
+    window: ListWindow,
+    filter: ProductListFilter,
+  ): Promise<ProductListItem[]> {
+    const conditions = productFilterConditions(filter);
+    const base = db
+      .select({
+        id: products.id,
+        title: products.title,
+        slug: products.slug,
+        status: products.status,
+        basePrice: products.basePrice,
+        discountPrice: products.discountPrice,
+        variantCount: sql<number>`count(distinct ${productVariants.id})`,
+        imageCount: sql<number>`count(distinct ${productImages.id})`,
+      })
+      .from(products)
+      .leftJoin(productVariants, eq(productVariants.productId, products.id))
+      .leftJoin(productImages, eq(productImages.productId, products.id));
+    const query = (conditions.length === 0 ? base : base.where(and(...conditions)))
+      .groupBy(products.id)
+      .orderBy(desc(products.createdAt));
+    // D-198 C6 — a page, not a dump. `undefined` keeps the old full read.
+    const rows =
+      window.limit === undefined
+        ? await query
+        : await query.limit(window.limit).offset(window.offset ?? 0);
+    return rows.map((row) => ({
+      ...row,
+      variantCount: Number(row.variantCount),
+      imageCount: Number(row.imageCount),
+    }));
   }
 
   return {
@@ -2697,46 +2866,145 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
     },
 
     async listProducts(window: ListWindow = {}, filter: ProductListFilter = {}) {
-      /**
-       * Counts arrive as `count(distinct …)` over LEFT JOINs, not as correlated
-       * subqueries written in raw `sql`.
-       *
-       * Measured against live PostgreSQL (Phase 2 hardening): a raw `sql` chunk
-       * renders its column references UNQUALIFIED, so
-       * `(select count(*) from product_variants where product_id = id)` bound
-       * BOTH names to `product_variants` — `product_variants.product_id =
-       * product_variants.id` — and every product reported 0 variants and 0
-       * images while the rows sat in the table. `distinct` is what keeps the two
-       * one-to-many joins from multiplying each other's rows.
-       */
-      const conditions = productFilterConditions(filter);
-      const base = db
+      return listProductsQuery(window, filter);
+    },
+
+    /* ------------------------------------------- D-205 Phase 0 — seller scope */
+
+    async listSellerProducts(sellerId, window: ListWindow = {}) {
+      // Same query, ordering, counts and window as the admin list — only the
+      // WHERE gains `seller_id = sellerId`. Store-owned products (NULL) and
+      // every other seller's products are excluded in SQL, not in the page.
+      return listProductsQuery(window, { sellerId });
+    },
+
+    async createSellerAccount(input) {
+      try {
+        return await db.transaction(async (tx) => {
+          const [user] = await tx
+            .insert(users)
+            .values({ role: 'SELLER', phone: input.phone, passwordHash: input.passwordHash })
+            .returning({ id: users.id });
+          if (!user) {
+            throw new Error('user insert returned no row');
+          }
+          const [seller] = await tx
+            .insert(sellers)
+            .values({
+              userId: user.id,
+              shopName: input.shopName,
+              slug: input.slug,
+              phone: input.phone,
+              status: 'PENDING',
+              ...(input.commissionPercent === undefined
+                ? {}
+                : { commissionPercent: input.commissionPercent }),
+            })
+            .returning({ id: sellers.id, status: sellers.status });
+          if (!seller) {
+            throw new Error('seller insert returned no row');
+          }
+          return { sellerId: seller.id, userId: user.id, status: seller.status };
+        });
+      } catch (error) {
+        // A duplicate phone or slug is a refusal (`null`), not a database
+        // fault. Drizzle wraps the driver's unique_violation in its cause
+        // chain, which is what `driverViolation` reads through.
+        if (driverViolation(error).code === '23505') {
+          return null;
+        }
+        throw error;
+      }
+    },
+
+    async findSellerLogin(phone) {
+      const [row] = await db
+        .select({
+          sellerId: sellers.id,
+          userId: users.id,
+          shopName: sellers.shopName,
+          status: sellers.status,
+          role: users.role,
+          passwordHash: users.passwordHash,
+          commissionPercent: sellers.commissionPercent,
+        })
+        .from(sellers)
+        .innerJoin(users, eq(sellers.userId, users.id))
+        .where(eq(users.phone, phone))
+        .limit(1);
+      return row ?? null;
+    },
+
+    async getSellerSessionRecord(sellerId) {
+      const [row] = await db
+        .select({
+          sellerId: sellers.id,
+          userId: users.id,
+          shopName: sellers.shopName,
+          status: sellers.status,
+          role: users.role,
+        })
+        .from(sellers)
+        .innerJoin(users, eq(sellers.userId, users.id))
+        .where(eq(sellers.id, sellerId))
+        .limit(1);
+      return row ?? null;
+    },
+
+    async getSellerProductForEdit(sellerId, productId) {
+      // The ownership predicate is IN the WHERE, so another seller's product
+      // (and a store-owned product) is indistinguishable from an unknown id.
+      const [row] = await db
         .select({
           id: products.id,
+          categoryId: products.categoryId,
           title: products.title,
           slug: products.slug,
-          status: products.status,
           basePrice: products.basePrice,
           discountPrice: products.discountPrice,
-          variantCount: sql<number>`count(distinct ${productVariants.id})`,
-          imageCount: sql<number>`count(distinct ${productImages.id})`,
+          descriptionRaw: products.descriptionRaw,
+          descriptionHtml: products.descriptionHtml,
+          metaDescription: products.metaDescription,
+          fabricType: products.fabricType,
+          season: products.season,
+          careInstructions: products.careInstructions,
+          status: products.status,
+          spinFrames: products.spinFrames,
         })
         .from(products)
-        .leftJoin(productVariants, eq(productVariants.productId, products.id))
-        .leftJoin(productImages, eq(productImages.productId, products.id));
-      const query = (conditions.length === 0 ? base : base.where(and(...conditions)))
-        .groupBy(products.id)
-        .orderBy(desc(products.createdAt));
-      // D-198 C6 — a page, not a dump. `undefined` keeps the old full read.
-      const rows =
-        window.limit === undefined
-          ? await query
-          : await query.limit(window.limit).offset(window.offset ?? 0);
-      return rows.map((row) => ({
+        .where(and(eq(products.id, productId), eq(products.sellerId, sellerId)))
+        .limit(1);
+      if (!row) {
+        return null;
+      }
+      return {
         ...row,
-        variantCount: Number(row.variantCount),
-        imageCount: Number(row.imageCount),
-      }));
+        spinFrames: Array.isArray(row.spinFrames)
+          ? row.spinFrames.filter((frame): frame is string => typeof frame === 'string')
+          : null,
+      };
+    },
+
+    async updateSellerProductDetails(sellerId, productId, input) {
+      try {
+        const rows = await db
+          .update(products)
+          .set({ ...input, updatedAt: new Date() })
+          .where(and(eq(products.id, productId), eq(products.sellerId, sellerId)))
+          .returning({ id: products.id });
+        return rows.length === 0
+          ? { ok: false as const, reason: 'NOT_FOUND' as const }
+          : { ok: true as const };
+      } catch (error) {
+        const { code, constraint } = driverViolation(error);
+        if (code === '23505' && constraint === 'products_slug_unique') {
+          return { ok: false as const, reason: 'DUPLICATE_SLUG' as const };
+        }
+        if (code === '23503' && constraint === 'products_category_id_categories_id_fk') {
+          return { ok: false as const, reason: 'CATEGORY_NOT_FOUND' as const };
+        }
+        throw error;
+      }
     },
 
     async countProducts(filter: ProductListFilter = {}) {
@@ -2986,6 +3254,115 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
 
       const itemCount = items.reduce((total, item) => total + item.quantity, 0);
       return { ...head, itemCount, items };
+    },
+
+    /* ------------------------------------------- D-205 Phase 0 — seller scope */
+
+    async listSellerOrders(sellerId, window: ListWindow = {}) {
+      // The join to `order_items` is filtered to the seller, so the list is the
+      // orders containing THEIR items and `itemCount` is their own quantities
+      // only — never the whole order's item count.
+      const rows = await db
+        .select({
+          id: orders.id,
+          customerName: customers.fullName,
+          customerPhone: customers.phoneNumber,
+          status: orders.status,
+          paymentMethod: orders.paymentMethod,
+          totalAmount: orders.totalAmount,
+          discountAmount: orders.discountAmount,
+          shippingAmount: orders.shippingAmount,
+          carrierId: orders.carrierId,
+          carrierName: orders.carrierName,
+          trackingCode: orders.trackingCode,
+          createdAt: orders.createdAt,
+          itemCount: sql<number>`coalesce(sum(${orderItems.quantity}), 0)`,
+        })
+        .from(orders)
+        .innerJoin(customers, eq(orders.customerId, customers.id))
+        .innerJoin(
+          orderItems,
+          and(eq(orderItems.orderId, orders.id), eq(orderItems.sellerId, sellerId)),
+        )
+        .groupBy(orders.id, customers.id)
+        .orderBy(desc(orders.createdAt))
+        .limit(window.limit ?? -1)
+        .offset(window.offset ?? 0);
+      return rows.map((row) => ({ ...row, itemCount: Number(row.itemCount) }));
+    },
+
+    async getSellerOrderDetail(sellerId, orderId) {
+      // Own items first: an order holding none of them answers `null`, so
+      // another seller's order reads as absent instead of an empty shell.
+      const items = await db
+        .select({
+          id: orderItems.id,
+          sku: productVariants.sku,
+          productTitle: products.title,
+          size: productVariants.size,
+          colorName: productVariants.colorName,
+          quantity: orderItems.quantity,
+          unitPrice: orderItems.unitPrice,
+        })
+        .from(orderItems)
+        .innerJoin(productVariants, eq(orderItems.variantId, productVariants.id))
+        .innerJoin(products, eq(productVariants.productId, products.id))
+        .where(and(eq(orderItems.orderId, orderId), eq(orderItems.sellerId, sellerId)))
+        .orderBy(products.title);
+      if (items.length === 0) {
+        return null;
+      }
+
+      const [head] = await db
+        .select({
+          id: orders.id,
+          customerName: customers.fullName,
+          customerPhone: customers.phoneNumber,
+          status: orders.status,
+          totalAmount: orders.totalAmount,
+          discountAmount: orders.discountAmount,
+          shippingAmount: orders.shippingAmount,
+          carrierId: orders.carrierId,
+          carrierName: orders.carrierName,
+          trackingCode: orders.trackingCode,
+          createdAt: orders.createdAt,
+          shippingAddress: orders.shippingAddress,
+          postalCode: customers.postalCode,
+          paymentRefId: orders.paymentRefId,
+          paymentMethod: orders.paymentMethod,
+        })
+        .from(orders)
+        .innerJoin(customers, eq(orders.customerId, customers.id))
+        .where(eq(orders.id, orderId));
+      if (!head) {
+        return null;
+      }
+      const itemCount = items.reduce((total, item) => total + item.quantity, 0);
+      return { ...head, itemCount, items };
+    },
+
+    async updateSellerOrderTracking(sellerId, orderId, trackingCode) {
+      // The EXISTS predicate makes ownership part of the UPDATE itself: a
+      // seller can never write another seller's order, and a read-then-write
+      // race cannot slip between the check and the update.
+      const rows = await db
+        .update(orders)
+        .set({ trackingCode, updatedAt: new Date() })
+        .where(
+          and(
+            eq(orders.id, orderId),
+            exists(
+              db
+                .select({ id: orderItems.id })
+                .from(orderItems)
+                .where(
+                  and(eq(orderItems.orderId, orders.id), eq(orderItems.sellerId, sellerId)),
+                ),
+            ),
+          ),
+        )
+        .returning({ id: orders.id });
+      return rows.length === 1;
     },
 
     /**
@@ -3537,11 +3914,16 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
                     status: products.status,
                     basePrice: products.basePrice,
                     discountPrice: products.discountPrice,
+                    // D-205 Phase 0 — the product's seller is snapshotted onto
+                    // the order line below, so a seller's order list is the
+                    // orders containing their own items.
+                    sellerId: products.sellerId,
                   })
                   .from(products)
                   .where(inArray(products.id, productIds));
 
           const unitPriceByVariant = new Map<string, number>();
+          const sellerByVariant = new Map<string, string | null>();
           let subtotal = 0;
 
           for (const item of input.items) {
@@ -3568,6 +3950,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
             // Same resolution the storefront displayed (D-024), re-read here.
             const unitPrice = variant.priceOverride ?? product.discountPrice ?? product.basePrice;
             unitPriceByVariant.set(item.variantId, unitPrice);
+            sellerByVariant.set(item.variantId, product.sellerId ?? null);
             subtotal += unitPrice * item.quantity;
           }
 
@@ -3747,6 +4130,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
             input.items.map((item) => ({
               orderId: order.id,
               variantId: item.variantId,
+              sellerId: sellerByVariant.get(item.variantId) ?? null,
               quantity: item.quantity,
               unitPrice: unitPriceByVariant.get(item.variantId) as number,
             })),

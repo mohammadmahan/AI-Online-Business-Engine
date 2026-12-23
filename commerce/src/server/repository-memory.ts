@@ -7,6 +7,8 @@ import type {
   OrderStatus,
   OrderStatusSource,
   ProductStatus,
+  SellerStatus,
+  UserRole,
 } from '@/db/schema';
 import { computeCheckoutTotals, evaluateCoupon } from '@/lib/checkout-rules';
 import {
@@ -152,6 +154,26 @@ export interface MemoryRepositorySeed {
    * fixture that was never walked through the lifecycle.
    */
   history?: MemoryStatusHistorySeed[];
+  /**
+   * D-205 Phase 0 — seller accounts seeded as one `users` + `sellers` pair
+   * each, mirroring `createSellerAccount`. `sellerId`/`userId` are generated
+   * when omitted, like the database's `defaultRandom()`.
+   */
+  sellers?: MemorySellerSeed[];
+}
+
+/** D-205 Phase 0 — one seeded seller account (login + shop row). */
+export interface MemorySellerSeed {
+  sellerId?: string;
+  userId?: string;
+  phone: string;
+  /** Omitted = a placeholder hash no password verifies against. */
+  passwordHash?: string;
+  shopName: string;
+  slug: string;
+  status?: SellerStatus;
+  commissionPercent?: number;
+  createdAt?: Date;
 }
 
 /** A seeded audit row; `id` and `createdAt` are generated when omitted. */
@@ -178,6 +200,8 @@ function nextId(): string {
 /** A stored catalog row: the product columns the public read path needs. */
 interface MemoryProductRow {
   id: string;
+  /** D-205 Phase 0 — `null` is the store's own product. */
+  sellerId: string | null;
   title: string;
   slug: string;
   status: ProductStatus;
@@ -222,7 +246,25 @@ interface MemoryCustomerRow {
  * `order_items.variant_id` — here it is spelled out on the row rather than kept
  * in a side table, so the double still has ONE source of truth per order.
  */
-type MemoryOrderItem = OrderItemView & { variantId: string | null };
+type MemoryOrderItem = OrderItemView & {
+  variantId: string | null;
+  /** D-205 Phase 0 — `null` is the store's own line. */
+  sellerId: string | null;
+};
+
+/** D-205 Phase 0 — one seller account (the `users` + `sellers` pair in one row). */
+interface MemorySellerRow {
+  sellerId: string;
+  userId: string;
+  phone: string;
+  passwordHash: string;
+  shopName: string;
+  slug: string;
+  status: SellerStatus;
+  role: UserRole;
+  commissionPercent: number;
+  createdAt: Date;
+}
 
 type MemoryOrderRow = Omit<OrderDetail, 'items'> & { items: MemoryOrderItem[] };
 
@@ -231,7 +273,7 @@ type MemoryOrderRow = Omit<OrderDetail, 'items'> & { items: MemoryOrderItem[] };
  * a case-insensitive substring of the title or the slug, then the exact status.
  */
 function matchesProductFilter(
-  product: { title: string; slug: string; status: ProductStatus },
+  product: { title: string; slug: string; status: ProductStatus; sellerId?: string | null },
   filter: ProductListFilter,
 ): boolean {
   const search = filter.search?.trim().toLowerCase() ?? '';
@@ -242,6 +284,9 @@ function matchesProductFilter(
     }
   }
   if (filter.status !== undefined && product.status !== filter.status) {
+    return false;
+  }
+  if (filter.sellerId !== undefined && product.sellerId !== filter.sellerId) {
     return false;
   }
   return true;
@@ -261,12 +306,31 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
   const imagesTable: MemoryImageRow[] = [];
   const customersTable: MemoryCustomerRow[] = [];
 
+  /**
+   * D-205 Phase 0 — seller accounts. One row is the `users` + `sellers` pair
+   * the database keeps in two tables per login account, so the double can
+   * model the UNIQUE phone/slug refusals and the role the same way.
+   */
+  const sellersTable: MemorySellerRow[] = (seed.sellers ?? []).map((seller) => ({
+    sellerId: seller.sellerId ?? nextId(),
+    userId: seller.userId ?? nextId(),
+    phone: seller.phone,
+    passwordHash: seller.passwordHash ?? 'unverifiable',
+    shopName: seller.shopName,
+    slug: seller.slug,
+    status: seller.status ?? 'PENDING',
+    role: 'SELLER',
+    commissionPercent: seller.commissionPercent ?? 10,
+    createdAt: seller.createdAt ?? new Date('2026-07-01T00:00:00.000Z'),
+  }));
+
   function addProduct(graph: NewProductGraph): { productId: string; variantIds: string[] } {
     const productId = nextId();
     const category = categories.find((entry) => entry.id === graph.product.categoryId);
     createdAtCursor += 60_000;
     productsTable.push({
       id: productId,
+      sellerId: graph.product.sellerId ?? null,
       title: graph.product.title,
       slug: graph.product.slug,
       status: graph.product.status,
@@ -337,8 +401,14 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
     carrierName: order.carrierName ?? null,
     itemCount: order.items.reduce((total, item) => total + item.quantity, 0),
     // A seeded order carries no variant binding, so cancelling one restocks
-    // nothing — the double cannot invent which variant it was.
-    items: order.items.map((item) => ({ ...item, id: nextId(), variantId: null })),
+    // nothing — the double cannot invent which variant it was. Nor does it
+    // invent a seller: a seeded line is the store's own (`sellerId: null`).
+    items: order.items.map((item) => ({
+      ...item,
+      id: nextId(),
+      variantId: null,
+      sellerId: null,
+    })),
   }));
 
   const couponsTable: CouponRow[] = (seed.coupons ?? []).map((coupon) => ({
@@ -1340,6 +1410,205 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       );
     },
 
+    /* ------------------------------------------- D-205 Phase 0 — seller scope */
+
+    async listSellerProducts(sellerId, window = {}): Promise<ProductListItem[]> {
+      // The SAME filter as the SQL: `seller_id = sellerId`, so store-owned
+      // products (`sellerId === null`) and every other seller's are excluded.
+      return sliceWindow(
+        productsTable
+          .filter((product) => product.sellerId === sellerId)
+          .map((product) => ({
+            id: product.id,
+            title: product.title,
+            slug: product.slug,
+            status: product.status,
+            basePrice: product.basePrice,
+            discountPrice: product.discountPrice,
+            variantCount: variantsTable.filter((row) => row.productId === product.id).length,
+            imageCount: imagesTable.filter((row) => row.productId === product.id).length,
+          })),
+        window,
+      );
+    },
+
+    async createSellerAccount(input) {
+      // The UNIQUE phone and UNIQUE slug, modelled: either collision answers
+      // `null` and writes nothing, exactly like the rolled-back transaction.
+      if (
+        sellersTable.some((row) => row.phone === input.phone) ||
+        sellersTable.some((row) => row.slug === input.slug)
+      ) {
+        return null;
+      }
+      const sellerId = nextId();
+      const userId = nextId();
+      sellersTable.push({
+        sellerId,
+        userId,
+        phone: input.phone,
+        passwordHash: input.passwordHash,
+        shopName: input.shopName,
+        slug: input.slug,
+        status: 'PENDING',
+        role: 'SELLER',
+        commissionPercent: input.commissionPercent ?? 10,
+        createdAt: new Date('2026-07-01T00:00:00.000Z'),
+      });
+      return { sellerId, userId, status: 'PENDING' };
+    },
+
+    async findSellerLogin(phone) {
+      const row = sellersTable.find((seller) => seller.phone === phone);
+      if (!row) {
+        return null;
+      }
+      return {
+        sellerId: row.sellerId,
+        userId: row.userId,
+        shopName: row.shopName,
+        status: row.status,
+        role: row.role,
+        passwordHash: row.passwordHash,
+        commissionPercent: row.commissionPercent,
+      };
+    },
+
+    async getSellerSessionRecord(sellerId) {
+      const row = sellersTable.find((seller) => seller.sellerId === sellerId);
+      if (!row) {
+        return null;
+      }
+      return {
+        sellerId: row.sellerId,
+        userId: row.userId,
+        shopName: row.shopName,
+        status: row.status,
+        role: row.role,
+      };
+    },
+
+    async getSellerProductForEdit(sellerId, productId) {
+      // Ownership is part of the lookup: another seller's product (and a
+      // store-owned one) is indistinguishable from an unknown id.
+      const product = productsTable.find(
+        (row) => row.id === productId && row.sellerId === sellerId,
+      );
+      if (!product) {
+        return null;
+      }
+      return {
+        id: product.id,
+        categoryId: product.categoryId,
+        title: product.title,
+        slug: product.slug,
+        basePrice: product.basePrice,
+        discountPrice: product.discountPrice,
+        descriptionRaw: product.descriptionRaw,
+        descriptionHtml: product.descriptionHtml,
+        metaDescription: product.metaDescription,
+        fabricType: product.fabricType,
+        season: product.season,
+        careInstructions: product.careInstructions,
+        status: product.status,
+        spinFrames: product.spinFrames === null ? null : [...product.spinFrames],
+      };
+    },
+
+    async updateSellerProductDetails(sellerId, productId, input) {
+      const product = productsTable.find(
+        (row) => row.id === productId && row.sellerId === sellerId,
+      );
+      if (!product) {
+        return { ok: false, reason: 'NOT_FOUND' };
+      }
+      if (
+        productsTable.some(
+          (candidate) => candidate.id !== productId && candidate.slug === input.slug,
+        )
+      ) {
+        return { ok: false, reason: 'DUPLICATE_SLUG' };
+      }
+      if (!categories.some((category) => category.id === input.categoryId)) {
+        return { ok: false, reason: 'CATEGORY_NOT_FOUND' };
+      }
+      product.title = input.title;
+      product.slug = input.slug;
+      product.categoryId = input.categoryId;
+      product.categoryName =
+        categories.find((category) => category.id === input.categoryId)?.name ??
+        product.categoryName;
+      product.basePrice = input.basePrice;
+      product.discountPrice = input.discountPrice;
+      product.descriptionRaw = input.descriptionRaw;
+      product.descriptionHtml = input.descriptionHtml;
+      product.metaDescription = input.metaDescription;
+      product.fabricType = input.fabricType;
+      product.season = input.season;
+      product.careInstructions = input.careInstructions;
+      product.status = input.status;
+      for (const variant of variantsTable) {
+        if (variant.productId === productId) {
+          variant.productTitle = input.title;
+          variant.productSlug = input.slug;
+          variant.basePrice = input.basePrice;
+        }
+      }
+      return { ok: true };
+    },
+
+    async listSellerOrders(sellerId, window = {}): Promise<OrderListItem[]> {
+      // Orders holding at least one of the seller's lines; `itemCount` is the
+      // seller's OWN quantities only, mirroring the filtered SQL join.
+      return sliceWindow(
+        ordersTable
+          .filter((order) => order.items.some((item) => item.sellerId === sellerId))
+          .map((order) => ({
+            id: order.id,
+            customerName: order.customerName,
+            customerPhone: order.customerPhone,
+            status: order.status,
+            paymentMethod: order.paymentMethod,
+            totalAmount: order.totalAmount,
+            discountAmount: order.discountAmount,
+            shippingAmount: order.shippingAmount,
+            carrierId: order.carrierId,
+            carrierName: order.carrierName,
+            trackingCode: order.trackingCode,
+            itemCount: order.items
+              .filter((item) => item.sellerId === sellerId)
+              .reduce((total, item) => total + item.quantity, 0),
+            createdAt: order.createdAt,
+          })),
+        window,
+      );
+    },
+
+    async getSellerOrderDetail(sellerId, orderId) {
+      const order = ordersTable.find((entry) => entry.id === orderId);
+      if (!order) {
+        return null;
+      }
+      const items = order.items.filter((item) => item.sellerId === sellerId);
+      if (items.length === 0) {
+        return null;
+      }
+      return {
+        ...order,
+        itemCount: items.reduce((total, item) => total + item.quantity, 0),
+        items,
+      };
+    },
+
+    async updateSellerOrderTracking(sellerId, orderId, trackingCode) {
+      const order = ordersTable.find((entry) => entry.id === orderId);
+      if (!order || !order.items.some((item) => item.sellerId === sellerId)) {
+        return false;
+      }
+      order.trackingCode = trackingCode;
+      return true;
+    },
+
     async countProducts(filter = {}) {
       return productsTable.filter((product) => matchesProductFilter(product, filter)).length;
     },
@@ -1940,6 +2209,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
           return {
             id: nextId(),
             variantId: item.variantId,
+            sellerId: product?.sellerId ?? null,
             sku: variant?.sku ?? '',
             productTitle: product?.title ?? '',
             size: variant?.size ?? '',

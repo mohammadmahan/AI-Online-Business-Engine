@@ -16,6 +16,7 @@ import {
 
 import { productStatus } from './enums';
 import { commerce } from './schema';
+import { sellers } from './sellers';
 
 /**
  * D-172 Phase 1 — fashion catalog core (roadmap §1.1–§1.4).
@@ -58,6 +59,14 @@ export const products = commerce.table(
   'products',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    /**
+     * D-205 Phase 0 — the seller who owns this product.
+     *
+     * NULLABLE on purpose: NULL is the store's own product (the existing 7
+     * PUBLISHED products keep NULL and are untouched). Deleting a seller
+     * returns the product to the store instead of deleting catalog rows.
+     */
+    sellerId: uuid('seller_id').references(() => sellers.id, { onDelete: 'set null' }),
     categoryId: uuid('category_id')
       .notNull()
       .references(() => categories.id, { onDelete: 'restrict' }),
@@ -90,6 +99,7 @@ export const products = commerce.table(
   },
   (table) => [
     index('products_category_id_idx').on(table.categoryId),
+    index('products_seller_id_idx').on(table.sellerId),
     index('products_status_idx').on(table.status),
     check('products_base_price_non_negative', sql`${table.basePrice} >= 0`),
     check(

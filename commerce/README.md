@@ -446,6 +446,60 @@ subcategories have no panel surface yet. Rename and delete are deliberately not
 offered: a rename changes storefront copy, and `categories` is FK `RESTRICT`-protected
 by its products.
 
+## Seller panel — D-205 Phase 0 (`/seller/**`)
+
+The seller panel is a separate route group (`src/app/(seller)/layout.tsx`) and a
+separate identity from the admin panel: its own login page, cookie, expiry,
+secret and guard. It shares only the backend and the database. Plan:
+`docs/roadmap/SELLER_PANEL_PLAN.md` (D-205).
+
+- **Accounts:** seller accounts live in `commerce.users` (`role = SELLER`, phone,
+  scrypt hash) and `commerce.sellers` (shop name, unique slug, phone,
+  `PENDING` / `ACTIVE` / `SUSPENDED`, commission percent). One account = one
+  shop. Accounts are created by the owner with the harness-only helper (no
+  self-signup form and no admin-panel change in Phase 0):
+
+  ```bash
+  export COMMERCE_DATABASE_URL=postgresql://commerce_smoke:commerce_smoke_local_only@127.0.0.1:55431/commerce_smoke
+  npm run seller:create -- --phone 09120000001 --password 'a test password' \
+    --shop-name 'فروشگاه نمونه' --slug sample-shop --status active
+  ```
+
+  Omit `--password` to read one line from stdin. The helper refuses any target
+  but `loopback:55431`, never guesses a database, and rolls back on a
+  duplicate phone or slug. The new shop starts `PENDING` unless `--status
+  active` is given.
+- **Login:** `/seller/login` — Phase 0 signs in with mobile number + password
+  (OTP is Phase 2). `SELLER_SESSION_SECRET` (>= 32 chars) must be set in
+  `commerce/.env` (example in `.env.example`); missing or short refuses with
+  the problem stated and renders no form (fail-closed). Only an `ACTIVE`
+  seller signs in; `PENDING` and `SUSPENDED` get their own Persian message,
+  and a wrong phone and a wrong password answer one message.
+- **Session:** `commerce_seller_session` — its own name (the admin cookie is
+  `commerce_admin_session`), its own expiry (7 days; the admin session is 8
+  hours), its own secret (`SELLER_SESSION_SECRET`), HMAC-SHA256 signed over
+  the role `SELLER`, the expiry, the seller id and the user id. HttpOnly,
+  `SameSite=Lax`, `Secure` only under `NODE_ENV=production`.
+- **Guard:** `src/proxy.ts` routes `/seller/**` (and a future `/api/seller/**`)
+  to `decideSellerAccess` (`src/server/auth/seller-auth.ts`). The seller branch
+  reads ONLY the seller cookie and re-reads the seller row on every request, so
+  a `PENDING`/`SUSPENDED` seller (or a vanished row or an absent database)
+  loses access before the cookie expires. An admin session does not grant
+  `/seller/**`; a seller session never reaches `/admin/**`. Sign-out clears
+  only the seller cookie.
+- **Isolation:** `listSellerProducts`, `getSellerProductForEdit`,
+  `updateSellerProductDetails`, `listSellerOrders`, `getSellerOrderDetail` and
+  `updateSellerOrderTracking` are all scoped by `seller_id` in SQL (and in the
+  in-memory double). Products with `seller_id = NULL` are the store's own (the
+  existing 7 PUBLISHED products stay untouched); `order_items.seller_id` is
+  snapshotted from the product at checkout. Unit and live-PostgreSQL suites
+  exercise Seller A vs Seller B for both products and orders.
+- **Phase 0 is identity only:** `/seller` is a minimal signed-in landing page
+  (shop name + sign-out). No dashboard, product CRUD, orders, social or
+  finance UI yet — those are Phases 1–6. Social publishing still lives only in
+  `/admin/social` (D-197/D-203); the seller panel will submit requests into
+  that existing approval path and never publish directly.
+
 ## Verification status
 
 Phase 1: `typecheck` exit 0 · `drizzle-kit generate` produces exactly the seven

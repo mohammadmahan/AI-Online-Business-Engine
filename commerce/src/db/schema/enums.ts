@@ -207,6 +207,52 @@ export const stockMovementSource = commerce.enum('stock_movement_source', [
   ...STOCK_MOVEMENT_SOURCES,
 ] as [StockMovementSource, ...StockMovementSource[]]);
 
+/**
+ * D-205 Phase 0 — the seller panel's closed vocabularies.
+ *
+ * `user_role` — the role an account carries. Phase 0 creates `SELLER` rows
+ * only: the existing admin identity stays environment-based (single operator,
+ * `admin-auth.ts`) and is not migrated into the `users` table; `SUPPORT` is
+ * "later" in the plan and arrives by its own migration when it is built.
+ *
+ * `seller_status` — the seller account lifecycle:
+ *   - `PENDING`   — created by the owner, not approved yet (no sign-in);
+ *   - `ACTIVE`    — may sign in and use `/seller/**`;
+ *   - `SUSPENDED` — sign-in blocked and the seller's products are hidden from
+ *                   the public storefront.
+ *
+ * `seller_payout_status` — `REQUESTED → APPROVED → PAID`.
+ *
+ * `product_approval_action` / `product_approval_status` — the owner's review
+ * queue: a seller product/create, a seller price change or a stock change,
+ * each PENDING until the owner approves or rejects it.
+ */
+export const userRole = commerce.enum('user_role', ['SELLER']);
+
+export const sellerStatus = commerce.enum('seller_status', [
+  'PENDING',
+  'ACTIVE',
+  'SUSPENDED',
+]);
+
+export const sellerPayoutStatus = commerce.enum('seller_payout_status', [
+  'REQUESTED',
+  'APPROVED',
+  'PAID',
+]);
+
+export const productApprovalAction = commerce.enum('product_approval_action', [
+  'CREATE',
+  'EDIT_PRICE',
+  'EDIT_STOCK',
+]);
+
+export const productApprovalStatus = commerce.enum('product_approval_status', [
+  'PENDING',
+  'APPROVED',
+  'REJECTED',
+]);
+
 export type ProductStatus = (typeof productStatus.enumValues)[number];
 export type OrderStatus = (typeof orderStatus.enumValues)[number];
 export type OrderPaymentMethod = (typeof orderPaymentMethod.enumValues)[number];
@@ -223,3 +269,8 @@ export type {
   OperationalAlertStatus,
 };
 export type { StockMovementKind, StockMovementSource };
+export type UserRole = (typeof userRole.enumValues)[number];
+export type SellerStatus = (typeof sellerStatus.enumValues)[number];
+export type SellerPayoutStatus = (typeof sellerPayoutStatus.enumValues)[number];
+export type ProductApprovalAction = (typeof productApprovalAction.enumValues)[number];
+export type ProductApprovalStatus = (typeof productApprovalStatus.enumValues)[number];

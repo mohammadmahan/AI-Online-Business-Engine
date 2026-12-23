@@ -26,6 +26,7 @@
     "check:e2e": "node scripts/check-storefront-e2e.mjs",
     "check:e2e:fail-closed": "node scripts/check-storefront-e2e.mjs --fail-closed",
     "admin:hash": "node scripts/hash-admin-password.mjs",
+    "seller:create": "node scripts/create-seller.mjs",
     "scheduler:notifications": "node scripts/dispatch-scheduler.mjs",
     "scheduler:social-jobs": "node scripts/dispatch-social-jobs.mjs",
     "smoke:db": "npm run test:build && node --import ./test/register.mjs --test --test-concurrency=1 .test-build/__tests__/live-db",

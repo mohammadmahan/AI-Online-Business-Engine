@@ -10201,3 +10201,79 @@ otherwise opened; the existing unverified items remain owner-gated.
 
 **Source:** owner instruction 2026-12-23 (confirmed answers and the attached
 seller-panel plan, saved at `docs/roadmap/SELLER_PANEL_PLAN.md`).
+
+---
+
+## D-205 Phase 0 amendment — seller identity, schema and isolation implemented (2026-12-23)
+
+**Status:** Phase 0 IMPLEMENTED and verified locally. The plan's Phases 1–7 are
+NOT started. Documentation + code only; no deploy, no credential, no live
+provider call, both live flags remain false, no social post, no scheduler.
+
+**Migration `0021_seller_panel_phase0.sql`** (generated with `drizzle-kit
+generate --name seller_panel_phase0`; `drizzle-kit check` clean. `drizzle-kit
+migrate` supports NO dry-run flag, so the generated SQL was reviewed as the
+plan before applying): 5 enums (`user_role` = SELLER; `seller_status` =
+PENDING/ACTIVE/SUSPENDED; `seller_payout_status` = REQUESTED/APPROVED/PAID;
+`product_approval_action` = CREATE/EDIT_PRICE/EDIT_STOCK;
+`product_approval_status` = PENDING/APPROVED/REJECTED); 4 tables (`users`,
+`sellers`, `seller_payouts`, `product_approvals`); nullable `products.seller_id`
+and `order_items.seller_id` (FK → `sellers`, ON DELETE SET NULL, both
+indexed); unique `users.phone`, `sellers.user_id` and `sellers.slug`; checks
+for commission 0..100, positive payout and approval/reviewer consistency.
+Applied to the local disposable harness ONLY (`127.0.0.1:55431/commerce_smoke`;
+the demo DB 55433 was not touched). The existing 7 PUBLISHED products kept
+`seller_id = NULL` at migration time.
+
+**Seller identity:** `/seller/**` is its own route group
+(`commerce/src/app/(seller)/layout.tsx`) with its own mobile-first layout (a
+single column, no sidebar, bottom-safe main, and no admin link, name or
+branding). It has its own login `/seller/login` (Phase 0: mobile + password;
+OTP stays Phase 2), its own cookie `commerce_seller_session` (admin:
+`commerce_admin_session`), its own expiry (7 days; admin 8 hours) and its own
+secret `SELLER_SESSION_SECRET` (≥ 32 chars; fail-closed). The token is
+`expires.sellerId.userId.hmac` signed over `v1|SELLER|expires|sellerId|userId`;
+the admin verifier (3-part token) refuses it. `commerce/src/proxy.ts` now has
+two independent branches: the admin branch reads only the admin cookie; the
+seller branch reads only the seller cookie, verifies the token and re-reads
+the seller row from the database, so only an ACTIVE `SELLER` row passes
+(PENDING, SUSPENDED, mismatched or vanished → redirect with
+`reason=inactive`). An admin session does not grant `/seller/**`; a seller
+session never reaches `/admin/**`. The `SELLER` role is `users.role`; the
+existing environment-based admin identity is untouched.
+
+**Seller account creation (Phase 0 smallest safe option):** a documented
+harness-only helper script `commerce/scripts/create-seller.mjs`
+(`npm run seller:create`) — no self-signup and NO admin panel change. It
+refuses any target except `loopback:55431`, writes the `users` + `sellers`
+pair in one transaction, defaults to `PENDING` (`--status active` for an
+approved test seller), and refuses a duplicate phone or slug writing nothing.
+
+**Isolation (automated):** the seller-scoped repository methods
+(`listSellerProducts`, `getSellerProductForEdit`, `updateSellerProductDetails`,
+`listSellerOrders`, `getSellerOrderDetail`, `updateSellerOrderTracking`) put
+`seller_id` in the SQL WHERE (and the in-memory double mirrors it);
+`placeOrder` snapshots the product's seller onto `order_items.seller_id`.
+Offline tests `seller-auth.test.ts` + `services/sellers.test.ts` → 27/27 pass
+(including the admin-vs-seller session cross-checks). Live PostgreSQL suite
+`d205-seller-phase0-live.test.ts` → 5/5 pass (migration objects and
+constraints, ACTIVE-only login, Seller A vs B products, order-item seller
+snapshot and A vs B orders, `create-seller.mjs` scrypt agreement). HTTP checks
+on the local dev server (`127.0.0.1:13002`): admin cookie at `/seller` → 307 to
+seller login; seller cookie at `/admin` → 307 to admin login; active seller at
+`/seller` → 200; PENDING or SUSPENDED seller cookie → 307 with
+`reason=inactive`; browser login through `/seller/login` lands on `/seller`
+and sign-out clears the cookie.
+
+**Checks:** `npm run test:build` OK; `npm run typecheck` OK; `npm run lint`
+OK; focused seller tests 27/27; live D-205 suite 5/5; full `npm test`
+1245/1245; `drizzle-kit check` OK; `git diff --check` clean. The live suite
+resets the DISPOSABLE harness schema (drop + migrate, exactly like every
+existing live suite): the harness now holds the D-205 fixtures, and the
+pre-existing D-204 canary rows in the harness were cleared by that reset
+(their recorded evidence is in the D-204 entry and runbook). Both live flags
+stayed false; no post, no scheduler, no deploy.
+
+**Not started:** Phases 1–7 (dashboard metrics, product CRUD + approvals UI,
+seller orders UI, social requests UI, finance/payouts UI, PWA, subscription),
+OTP login, and the `/admin/sellers` admin UI.

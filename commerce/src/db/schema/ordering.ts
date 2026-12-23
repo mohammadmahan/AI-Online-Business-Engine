@@ -15,6 +15,7 @@ import {
 import { orderPaymentMethod, orderStatus, orderStatusSource } from './enums';
 import { commerce } from './schema';
 import { productVariants } from './catalog';
+import { sellers } from './sellers';
 
 /**
  * D-172 Phase 1 — customers, orders and order_items (roadmap §1.5).
@@ -175,12 +176,23 @@ export const orderItems = commerce.table(
     variantId: uuid('variant_id')
       .notNull()
       .references(() => productVariants.id, { onDelete: 'restrict' }),
+    /**
+     * D-205 Phase 0 — the seller this line belongs to, snapshotted at
+     * placement from the product's `seller_id`.
+     *
+     * NULLABLE on purpose: NULL is the store's own line (existing order rows
+     * keep NULL and are untouched; the store's own products sell through the
+     * same storefront). It exists so a seller's order list can be the orders
+     * containing THEIR items, and their detail read shows only their items.
+     */
+    sellerId: uuid('seller_id').references(() => sellers.id, { onDelete: 'set null' }),
     quantity: integer('quantity').notNull(),
     unitPrice: bigint('unit_price', { mode: 'number' }).notNull(),
   },
   (table) => [
     index('order_items_order_id_idx').on(table.orderId),
     index('order_items_variant_id_idx').on(table.variantId),
+    index('order_items_seller_id_idx').on(table.sellerId),
     check('order_items_quantity_positive', sql`${table.quantity} > 0`),
     check('order_items_unit_price_non_negative', sql`${table.unitPrice} >= 0`),
   ],

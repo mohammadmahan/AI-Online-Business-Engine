@@ -29,10 +29,13 @@ Living task list for the AI-First Online Business Engine.
 > live runs, both owner-gated.
 >
 > **Seller panel plan (added 2026-12-23, D-205):** the owner adopted
-> `docs/roadmap/SELLER_PANEL_PLAN.md` — a planned, documentation-only,
-> separate mobile-first `/seller/**` panel with phases 0–7 (not started; no
-> code, migration or schema change yet). It reuses the existing `/admin/social`
-> approval path (D-197/D-203) and does not authorize any publish or deploy.
+> `docs/roadmap/SELLER_PANEL_PLAN.md` — a separate mobile-first `/seller/**`
+> panel with phases 0–7. **Phase 0 is DONE, 2026-12-23** (migration 0021,
+> `/seller/login` + minimal landing, separate seller cookie/guard, harness-only
+> `npm run seller:create`, offline + live isolation tests; details in the
+> D-205 Phase 0 amendment). Phases 1–7 are NOT started. It reuses the existing
+> `/admin/social` approval path (D-197/D-203) and does not authorize any
+> publish or deploy.
 
 - Conventions: `[ ]` open, `[x]` done. Completed items stay until the
   phase closes.
@@ -7711,10 +7714,19 @@ Decision record: `DECISIONS.md` D-205. Plan:
 `docs/roadmap/SELLER_PANEL_PLAN.md`. Status: **PLANNED — no phase is started;
 documentation only (no code, no migration, no schema change)**.
 
-- [ ] **Phase 0 — Role infrastructure** (2–3 days): `sellers` table +
+- [x] **Phase 0 — Role infrastructure** (2–3 days): `sellers` table +
       `seller_id` columns + `SELLER` role; seller login (mobile/password) +
       penetration test: Seller A must not see Seller B's products.
       Output: a test seller can log in and see only own data.
+      **DONE 2026-12-23** — migration `0021_seller_panel_phase0.sql` applied to
+      the loopback harness only (`127.0.0.1:55431`, never 55433); `/seller/login`
+      + a minimal `/seller` landing, own cookie `commerce_seller_session` /
+      7-day expiry / `SELLER_SESSION_SECRET`, separate guard re-reading the live
+      seller row (ACTIVE `SELLER` only); harness-only helper
+      `npm run seller:create`; isolation proved offline (27/27) and live
+      PostgreSQL (5/5); full suite 1245/1245. Details: `DECISIONS.md` D-205
+      Phase 0 amendment. No admin panel change; both live flags false; no post,
+      no deploy.
 - [ ] **Phase 1 — Dashboard + profile** (3–4 days): readable `/seller`
       dashboard + `/seller/onboarding` + `/seller/settings`.
       Output: seller logs in, completes shop profile, sees today's sales.

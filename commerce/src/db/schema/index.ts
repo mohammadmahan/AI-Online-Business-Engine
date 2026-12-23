@@ -20,6 +20,11 @@ export {
   operationalAlertStatus,
   stockMovementKind,
   stockMovementSource,
+  userRole,
+  sellerStatus,
+  sellerPayoutStatus,
+  productApprovalAction,
+  productApprovalStatus,
 } from './enums';
 export type {
   ProductStatus,
@@ -37,8 +42,15 @@ export type {
   OperationalAlertStatus,
   StockMovementKind,
   StockMovementSource,
+  UserRole,
+  SellerStatus,
+  SellerPayoutStatus,
+  ProductApprovalAction,
+  ProductApprovalStatus,
 } from './enums';
 export { categories, products, productVariants, productImages } from './catalog';
+export { users, sellers, sellerPayouts } from './sellers';
+export { productApprovals } from './product-approvals';
 export { customers, orders, orderItems, orderStatusHistory } from './ordering';
 export { notificationOutbox } from './notifications';
 export { socialPostOutbox } from './social';
