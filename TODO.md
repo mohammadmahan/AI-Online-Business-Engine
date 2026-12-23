@@ -27,6 +27,12 @@ Living task list for the AI-First Online Business Engine.
 > no credential, no live payment/SMS/provider call, no production migration, no
 > deploy. No new track is open; the unverified items are browser reviews and
 > live runs, both owner-gated.
+>
+> **Seller panel plan (added 2026-12-23, D-205):** the owner adopted
+> `docs/roadmap/SELLER_PANEL_PLAN.md` — a planned, documentation-only,
+> separate mobile-first `/seller/**` panel with phases 0–7 (not started; no
+> code, migration or schema change yet). It reuses the existing `/admin/social`
+> approval path (D-197/D-203) and does not authorize any publish or deploy.
 
 - Conventions: `[ ]` open, `[x]` done. Completed items stay until the
   phase closes.
@@ -7698,3 +7704,55 @@ post, no deploy, Instagram disabled.
       placeholders with the real `PUBLIC_SITE_URL` and real admin username,
       re-stage/re-approve affected drafts (buttons are in the bundle key),
       then run a new approved real-button canary.
+
+### D-205 — Seller panel plan — phases 0–7 (planned, documentation only), 2026-12-23
+
+Decision record: `DECISIONS.md` D-205. Plan:
+`docs/roadmap/SELLER_PANEL_PLAN.md`. Status: **PLANNED — no phase is started;
+documentation only (no code, no migration, no schema change)**.
+
+- [ ] **Phase 0 — Role infrastructure** (2–3 days): `sellers` table +
+      `seller_id` columns + `SELLER` role; seller login (mobile/password) +
+      penetration test: Seller A must not see Seller B's products.
+      Output: a test seller can log in and see only own data.
+- [ ] **Phase 1 — Dashboard + profile** (3–4 days): readable `/seller`
+      dashboard + `/seller/onboarding` + `/seller/settings`.
+      Output: seller logs in, completes shop profile, sees today's sales.
+- [ ] **Phase 2 — Products with admin approval** (1 week): seller product
+      CRUD + photo upload from phone; `/admin/approvals` queue + rule:
+      Draft → owner approval → published.
+      Output: seller adds a product, owner approves it, it appears in the
+      public storefront.
+- [ ] **Phase 3 — Seller orders** (3–4 days): order list and details (own
+      items only) + shipping status change; SMS notification to seller for
+      new orders.
+      Output: seller sees own order and prepares it for shipping.
+- [ ] **Phase 4 — Social publishing from seller panel** (3 days):
+      `/seller/social`: post request → owner's approval queue in
+      `/admin/social` (existing system).
+      Output: seller submits request, post is published with owner's
+      approval and buy buttons.
+- [ ] **Phase 5 — Finance and settlement** (1 week): `/seller/finance` +
+      `/admin/payouts` + automatic commission calculation.
+      Output: seller sees net share and requests payout; owner approves it.
+- [ ] **Phase 6 — PWA and notifications** (3–4 days): make panel installable
+      + Web Push + mobile optimization.
+      Output: seller installs the panel on phone like a real app.
+- [ ] **Phase 7 — Prepare monthly subscription (after 10 active sellers):**
+      plans (Basic / Pro / Pro + AI), feature limits per plan; subscription
+      payment via payment gateway.
+      Output: panel converted into a SaaS product.
+
+Parallel prerequisite (already known): real public domain + real
+`PUBLIC_SITE_URL` and `TELEGRAM_ADMIN_USERNAME`, so Telegram buttons become
+real; to be done whenever deploying, unrelated to panel phases.
+
+Test checklist for every phase:
+
+- [ ] Seller A does not see Seller B's products/orders (automated test)
+- [ ] Product does not appear in public storefront without admin approval
+- [ ] Seller price change is not applied without approval
+- [ ] Seller publishing request appears in `/admin/social` queue
+- [ ] Commission and payout balance calculation is correct
+- [ ] Login and photo upload work on a real phone (Android + iPhone)
+- [ ] `typecheck`, `lint`, and existing project tests remain green

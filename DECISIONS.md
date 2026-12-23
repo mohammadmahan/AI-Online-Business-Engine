@@ -10104,3 +10104,100 @@ the storefront is publicly deployed) and the real admin Telegram username,
 re-stage/re-approve affected drafts (the buttons are part of the bundle key),
 then run a new owner-approved real-button canary. Do not reuse these
 placeholder values as production configuration.
+
+---
+
+## D-205 — Seller panel plan: a separate, mobile-first `/seller/**` web app (2026-12-23)
+
+**Status:** APPROVED by the owner — plan recorded; Phases 0–7 are PLANNED and
+NOT started. Documentation only: no code, migration, schema change, deploy or
+provider credential in this record.
+
+**Decision.** Adopt `docs/roadmap/SELLER_PANEL_PLAN.md` as the plan for a
+multi-seller panel inside the same `commerce` project, the same database and
+the same deployment. The seller panel is a completely separate route set
+`/seller/**` with its own layout, its own login, its own session cookie and
+its own access guard, sharing only the backend and database with the existing
+admin panel (`/admin/**`), which stays the owner's panel. The public
+storefront stays one storefront (the owner's brand); sellers supply products
+into it.
+
+**Owner-confirmed requirements (2026-12-23):**
+
+- **Route set:** new, completely separate `/seller/**` route group (e.g.
+  `(seller)`) with its own layout, separate from `/admin/**` in code and UI.
+  Same repo, same database, same deployment; shared backend/DB only.
+- **Login and identity:** `/seller/login` with mobile number + SMS OTP;
+  Phase 1 may start with a password if OTP needs a provider (to be reported
+  if so). Separate seller session/cookie (a different name from the admin
+  cookie) and separate expiry. An admin session must NOT grant access to
+  `/seller/**`; a seller session must NEVER access `/admin/**`. The seller
+  panel contains no admin links, names or branding.
+- **Who logs in — multiple sellers:** each shop owner gets a seller account,
+  created/approved by the owner (`SUPER_ADMIN`) in `/admin/sellers`; no open
+  self-signup in Phase 1. One seller account = one shop (staff sub-accounts
+  later). Every product, order and payout belongs to exactly one seller via
+  `seller_id`; products with `seller_id = NULL` are the store's own products
+  and the current 7 PUBLISHED products stay untouched.
+- **Sections (mobile-first, ~360px):** `/seller/login`,
+  `/seller/onboarding`, `/seller` (dashboard), `/seller/products` (+ new /
+  edit), `/seller/orders`, `/seller/social`, `/seller/finance`,
+  `/seller/notifications`, `/seller/settings`. Bottom navigation
+  (داشبورد | محصولات | سفارش‌ها | مالی | بیشتر), touch targets ≥48px,
+  single-column forms, full-width primary buttons, tables as card lists,
+  floating «+ محصول جدید» button on mobile.
+- **Social publishing reuses the existing approval path:** sellers create
+  publishing REQUESTS only; they enter the existing `/admin/social` approval
+  queue (the D-197/D-203 path). The seller panel must never send to
+  Telegram/Instagram directly and builds no parallel publishing code.
+- **Role model:** `SUPER_ADMIN` (owner), `SELLER` (own products/orders/
+  finance only), later `SUPPORT`. A seller never publishes directly: every
+  product follows `Draft → Pending Approval → Published (with admin
+  approval)`.
+- **Planned database changes (Phase 0, NOT applied by this record):**
+  `sellers`, `products.seller_id` (nullable at first), `order_items.seller_id`,
+  `seller_payouts` and `product_approvals`; `orders` has no structural
+  change. Current admin users are untouched; a `SELLER` role is added to the
+  roles table; default commission per seller is configurable in the admin.
+- **New admin pages planned:** `/admin/sellers`, `/admin/approvals`,
+  `/admin/payouts`; `/admin/social` is reused as-is (no separate page).
+- **PWA (Phase 6):** `manifest.webmanifest`, minimal service worker,
+  "Install App" guidance; no native app until at least 10 active sellers
+  with recurring sales.
+- **Security rules:** every seller query filtered by `seller_id = me`, an
+  automated cross-seller leak test, sensitive seller actions recorded in
+  `product_approvals` and owner-approved, suspension hides products and
+  blocks login, and publishing only through the existing `/admin/social`
+  path.
+
+**Phases 0–7 (planned, NOT started).** Each phase is independent and
+releasable; the phase checklists and per-phase test checklist are recorded in
+`TODO.md` and the plan document:
+
+0. Role infrastructure — `sellers` table + `seller_id` columns + `SELLER`
+   role; seller login; cross-seller penetration test.
+1. Dashboard + profile — `/seller`, `/seller/onboarding`, `/seller/settings`.
+2. Products with admin approval — seller product CRUD + phone photo upload;
+   `/admin/approvals` queue; Draft → owner approval → published.
+3. Seller orders — own items only; own-item status changes; new-order SMS.
+4. Social publishing from the seller panel — `/seller/social` requests into
+   the existing `/admin/social` approval queue.
+5. Finance and settlement — `/seller/finance`, `/admin/payouts`, automatic
+   commission calculation.
+6. PWA and notifications — installable panel, Web Push, mobile optimization.
+7. Monthly subscription (after 10 active sellers) — plans (Basic / Pro /
+   Pro + AI), feature limits, subscription payment via payment gateway.
+
+**Parallel prerequisite (already known):** the real public domain plus the
+real `PUBLIC_SITE_URL` and `TELEGRAM_ADMIN_USERNAME`, so Telegram buttons
+become real — to be done at deployment; unrelated to the panel phases.
+
+**Boundaries unchanged.** Documentation only: no code, migration, schema
+change, deploy or provider credential (D-045/D-139). Both live flags stay
+false (`TELEGRAM_LIVE_ENABLED=false`, `INSTAGRAM_LIVE_ENABLED=false`), no
+scheduler, no social post. Social publishing lives only in `/admin/social`
+(D-197/D-203) and the seller panel reuses that approval path. No new track is
+otherwise opened; the existing unverified items remain owner-gated.
+
+**Source:** owner instruction 2026-12-23 (confirmed answers and the attached
+seller-panel plan, saved at `docs/roadmap/SELLER_PANEL_PLAN.md`).

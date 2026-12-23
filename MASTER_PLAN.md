@@ -2095,3 +2095,24 @@ the guarded cancel service (`CANCELLED`, attempts 0, delivery_mode null, no
 ledger message); the three canary jobs remain `COMPLETED` live with message_ids
 8, 9, 10. Both live flags stayed false, no scheduler ran, tokenless dispatch
 returned 503. Details: `DECISIONS.md` D-201, runbook §G–H.
+
+**D-205 — seller panel plan: separate mobile-first `/seller/**` web app
+(2026-12-23, documentation only).** The owner adopted
+`docs/roadmap/SELLER_PANEL_PLAN.md` as the plan for a multi-seller panel
+inside the same commerce project, database (`commerce_smoke`) and deployment.
+The seller panel is a completely separate route set `/seller/**` (route group
+e.g. `(seller)`) with its own layout, login (`/seller/login`, mobile number +
+SMS OTP, or password in Phase 1 if OTP needs a provider), session cookie
+(different name and expiry from the admin cookie) and `SELLER` role guard;
+admin sessions must not enter `/seller/**` and seller sessions must never
+access `/admin/**`. The owner (`SUPER_ADMIN`) creates/approves seller accounts
+in `/admin/sellers` (no self-signup in Phase 1); one seller = one shop; every
+product/order/payout belongs to exactly one seller via `seller_id`, and
+`seller_id = NULL` keeps the store's own products (the 7 PUBLISHED products
+untouched). Phases 0–7 are planned in `TODO.md` and the plan document:
+role infrastructure, dashboard/profile, products with admin approval, seller
+orders, social publishing from the seller panel (requests into the existing
+`/admin/social` approval queue, D-197/D-203 — no parallel publishing path),
+finance/settlement, PWA/notifications, monthly subscription. Documentation
+only: no code, migration, schema change, deploy or credential; both live flags
+remain false, no scheduler is running, and no post is authorized.
