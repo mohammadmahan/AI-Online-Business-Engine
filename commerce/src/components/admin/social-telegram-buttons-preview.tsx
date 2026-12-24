@@ -35,7 +35,7 @@ export function TelegramButtonsConfigWarnings({ warnings }: { warnings: string[]
   }
   return (
     <ul
-      className="grid gap-1 rounded-cp-sm border border-warning-ink/30 bg-warning-soft p-3 text-warning-ink"
+      className="mb-cp-md grid gap-cp-xs rounded-cp-sm border border-warning-ink/30 bg-warning-soft p-cp-sm text-warning-ink"
       data-telegram-buttons-warning
     >
       {warnings.map((warning) => (

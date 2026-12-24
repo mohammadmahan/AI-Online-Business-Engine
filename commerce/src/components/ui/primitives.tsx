@@ -56,7 +56,7 @@ export function Card({ children, className }: { children: ReactNode; className?:
         // `min-w-0` lets a card be a grid/flex child narrower than its table:
         // without it the table's 48rem min-width stretched the whole admin page
         // to 818px at 390 (measured) instead of scrolling inside its own box.
-        'min-w-0 rounded-cp border border-edge bg-surface p-4 shadow-cp sm:p-6',
+        'min-w-0 rounded-cp border border-edge bg-surface p-cp-md shadow-cp sm:p-cp-lg',
         className,
       )}
     >
@@ -75,7 +75,7 @@ export function CardHeader({
   action?: ReactNode;
 }) {
   return (
-    <header className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-edge pb-4">
+    <header className="mb-cp-md flex flex-wrap items-start justify-between gap-cp-sm border-b border-edge pb-cp-md">
       <div className="min-w-0">
         <h2 className="text-cp-title font-bold leading-snug text-ink">{title}</h2>
         {description ? (
@@ -105,7 +105,7 @@ export function PageHeader({
   icon?: ReactNode;
 }) {
   return (
-    <header className="mb-6 flex flex-col gap-4 border-b border-edge pb-5 sm:flex-row sm:items-end sm:justify-between">
+    <header className="mb-cp-lg flex flex-col gap-cp-md border-b border-edge pb-cp-md sm:flex-row sm:items-end sm:justify-between">
       <div className="flex min-w-0 items-start gap-3">
         {icon ? (
           <span
@@ -117,7 +117,7 @@ export function PageHeader({
         ) : null}
         <div className="min-w-0">
           {eyebrow ? <p className="cp-eyebrow mb-1">{eyebrow}</p> : null}
-          <h1 className="text-cp-display font-bold leading-[1.25] tracking-[-0.01em] text-ink">
+          <h1 className="text-cp-display font-bold leading-[1.4] tracking-[-0.01em] text-ink">
             {title}
           </h1>
           {description ? (
@@ -153,7 +153,7 @@ export function Banner({
   return (
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
-      className={cn('rounded-cp border px-4 py-3.5', TONE_SURFACE[tone])}
+      className={cn('rounded-cp border px-cp-md py-cp-md', TONE_SURFACE[tone])}
     >
       <p className="text-cp-label font-semibold leading-snug">{title}</p>
       {children ? <div className="mt-1 text-cp-label leading-relaxed">{children}</div> : null}
@@ -163,7 +163,7 @@ export function Banner({
 
 export function Placeholder({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-cp border border-dashed border-edge-strong/50 bg-surface-muted/60 px-4 py-3.5 text-cp-label leading-relaxed text-ink-muted">
+    <div className="rounded-cp border border-dashed border-edge-strong/50 bg-surface-muted/60 px-cp-md py-cp-md text-cp-label leading-relaxed text-ink-muted">
       {children}
     </div>
   );
@@ -193,7 +193,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center gap-1.5 rounded-cp bg-surface-muted/60 px-4 py-8 text-center',
+        'flex flex-col items-center justify-center gap-cp-xs rounded-cp bg-surface-muted/60 px-cp-md py-cp-xl text-center',
         bordered && 'border border-dashed border-edge-strong/50',
         className,
       )}
@@ -270,7 +270,7 @@ export function Field({
  * clear hover/focus/invalid progression, and logical padding for RTL.
  */
 const inputBase =
-  'cp-target min-w-0 rounded-cp-sm border border-edge-strong bg-surface px-3.5 py-2 text-start text-cp-body leading-6 text-ink shadow-xs caret-primary transition-[background-color,border-color,color,box-shadow] duration-150 ease-out placeholder:font-normal placeholder:text-ink-muted placeholder:opacity-100 hover:border-ink focus-visible:border-primary focus-visible:shadow-sm focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:border-edge disabled:bg-surface-muted disabled:text-ink-muted disabled:opacity-70 disabled:shadow-none aria-[invalid=true]:border-danger aria-[invalid=true]:bg-danger-soft/40 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-danger/15 aria-[invalid=true]:focus-visible:border-danger aria-[invalid=true]:focus-visible:ring-danger/20';
+  'cp-target min-w-0 rounded-cp-sm border border-edge-strong bg-surface px-cp-sm py-cp-xs text-start text-cp-body leading-6 text-ink shadow-xs caret-primary transition-[background-color,border-color,color,box-shadow] duration-150 ease-out placeholder:font-normal placeholder:text-ink-muted placeholder:opacity-100 hover:border-ink focus-visible:border-primary focus-visible:shadow-sm focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:border-edge disabled:bg-surface-muted disabled:text-ink-muted disabled:opacity-70 disabled:shadow-none aria-[invalid=true]:border-danger aria-[invalid=true]:bg-danger-soft/40 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-danger/15 aria-[invalid=true]:focus-visible:border-danger aria-[invalid=true]:focus-visible:ring-danger/20';
 
 export const inputClass = `${inputBase} w-full`;
 export const compactInputClass = inputBase;
@@ -343,7 +343,7 @@ export function Th({ children, scope = 'col' }: { children: ReactNode; scope?: '
   return (
     <th
       scope={scope}
-      className="whitespace-nowrap border-b border-edge px-3.5 py-3 text-start text-cp-caption font-semibold"
+      className="whitespace-nowrap border-b border-edge px-cp-sm py-cp-xs text-start text-cp-caption font-semibold"
     >
       {children}
     </th>
@@ -352,7 +352,7 @@ export function Th({ children, scope = 'col' }: { children: ReactNode; scope?: '
 
 export function Td({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <td className={cn('border-b border-edge px-3.5 py-3.5 align-middle text-ink', className)}>
+    <td className={cn('border-b border-edge px-cp-sm py-cp-sm align-middle text-ink', className)}>
       {children}
     </td>
   );

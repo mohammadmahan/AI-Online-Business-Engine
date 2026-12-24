@@ -65,10 +65,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
 
       <form
         method="get"
-        className="mb-4 grid gap-3 rounded-cp border border-edge bg-surface p-4 shadow-cp sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,0.5fr)_auto] lg:items-end"
+        className="mb-4 grid grid-cols-2 gap-3 rounded-cp border border-edge bg-surface p-cp-md shadow-cp sm:p-cp-lg sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,0.5fr)_auto] lg:items-end"
         aria-label="پالایش فهرست محصولات"
       >
-        <label className="grid min-w-0 gap-1.5 text-cp-label font-semibold text-ink sm:col-span-2 lg:col-span-1">
+        <label className="grid min-w-0 gap-1.5 text-cp-label font-semibold text-ink col-span-2 lg:col-span-1">
           جست‌وجو
           <input
             type="search"
@@ -98,7 +98,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
             <option value="50">۵۰</option>
           </select>
         </label>
-        <div className="flex flex-wrap items-center gap-2 max-sm:col-span-2 max-sm:[&>a]:flex-1 max-sm:[&>button]:flex-1">
+        <div className="flex flex-wrap items-center gap-2 max-lg:col-span-2 max-lg:[&>a]:flex-1 max-lg:[&>button]:flex-1">
           <button type="submit" className={buttonClass.primary}>
             اعمال
           </button>

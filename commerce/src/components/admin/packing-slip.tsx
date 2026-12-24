@@ -49,7 +49,7 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
               <ReceiptText aria-hidden="true" size={16} strokeWidth={1.6} />
               سند بسته‌بندی
             </span>
-            <h1 className="mt-1 text-cp-heading font-bold leading-tight text-ink">
+            <h1 className="mt-1 text-cp-display font-bold leading-tight text-ink">
               فاکتور بسته‌بندی
             </h1>
             <dl className="mt-3 grid gap-1 text-cp-label">
@@ -101,7 +101,7 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
           <div className="rounded-cp-sm bg-surface-muted/50 p-4">
             <div className="mb-3 flex items-center gap-2 border-b border-edge pb-2">
               <MapPin aria-hidden="true" size={15} strokeWidth={1.6} className="text-primary" />
-              <h2 className="text-cp-label font-semibold text-ink">گیرنده</h2>
+              <h2 className="text-cp-title font-bold text-ink">گیرنده</h2>
             </div>
             <div className="grid gap-2.5">
               <InfoLine icon={<PackageCheck size={15} strokeWidth={1.6} />} label="نام گیرنده">
@@ -128,7 +128,7 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
           <div className="rounded-cp-sm bg-surface-muted/50 p-4">
             <div className="mb-3 flex items-center gap-2 border-b border-edge pb-2">
               <CreditCard aria-hidden="true" size={15} strokeWidth={1.6} className="text-primary" />
-              <h2 className="text-cp-label font-semibold text-ink">پرداخت</h2>
+              <h2 className="text-cp-title font-bold text-ink">پرداخت</h2>
             </div>
             <div className="grid gap-2.5">
               <InfoLine icon={<CreditCard size={15} strokeWidth={1.6} />} label="مرجع پرداخت">

@@ -37,7 +37,7 @@ export default async function AdminLoginPage({
   const { next } = await searchParams;
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-2 py-4 sm:py-10">
+    <div className="mx-auto flex w-full max-w-md flex-col py-cp-md sm:py-10">
       <PageHeader
         eyebrow="پنل فروشگاه"
         title="ورود به پنل مدیریت"

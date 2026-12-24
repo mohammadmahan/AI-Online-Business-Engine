@@ -85,7 +85,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
       />
 
       <section
-        className="mb-4 rounded-cp border border-edge bg-surface p-4 shadow-cp"
+        className="mb-4 rounded-cp border border-edge bg-surface p-cp-md shadow-cp sm:p-cp-lg"
         aria-label="پالایش سفارش‌ها"
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-edge pb-3">

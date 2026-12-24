@@ -95,7 +95,7 @@ export function SocialPublishQueue({
   const ordered = sortQueueJobs(jobs);
   return (
     <section
-      className="grid gap-2 rounded-cp border border-edge bg-surface p-4 shadow-cp"
+      className="grid gap-2 rounded-cp border border-edge bg-surface p-cp-md shadow-cp sm:p-cp-lg"
       data-testid="social-publish-queue"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">

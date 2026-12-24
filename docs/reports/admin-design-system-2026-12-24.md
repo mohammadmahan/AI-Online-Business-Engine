@@ -73,9 +73,19 @@ Dark theme mirrors the same roles (`[data-theme='dark']`) so a future theme swit
 
 **Geometry:** `--radius-cp: 12px` (cards, sections), `--radius-cp-sm: 10px` (controls, chips), `--radius-cp-lg: 16px` (hero panels). Layered `--shadow-cp` / `--shadow-cp-lg` for surface and overlay elevation.
 
-**Typography scale:** `cp-display` clamp(1.75rem → 2.25rem) · `cp-heading` 1.5rem · `cp-title` 1.125rem · `cp-body` 1rem · `cp-label` 0.875rem · `cp-caption` 0.75rem. Persian line heights: body 1.7, headings 1.35, labels 1.5. All figures use tabular numerals and Persian digits at the presentation layer.
+**Typography scale (final, 2026-12-24 second pass):** admin panel only, set by `.admin-panel` overrides in `globals.css` (applied on the admin shell root):
 
-**Spacing rhythm:** 4 / 8 / 12 / 16 / 20 / 24 / 32 px; page sections separated by 16–24 px; card padding 16 px on phone / 24 px from `sm`; form field gaps 16 px; page gutters 16 px phone / 32 px desktop.
+| Role | Size (phone / from 640 px) | Weight | Line height |
+| --- | --- | --- | --- |
+| Page title (h1) | 24 px / 28 px | 700 | 1.4 |
+| Section and card title (h2) | 18 px | 700 | 1.375 |
+| Body | 16 px | 400 | 1.7 |
+| Label and button | 14 px | 600 | 20 px (primitives) |
+| Caption and helper | 13 px | 400–600 | 1.6 (measured 19.5–22.1 px) |
+
+The seller panel keeps the shared tokens: title 28 px at 360 px and 36 px at 1440 px, card title 17 px, caption 12 px. Figures use tabular numerals and Persian digits.
+
+**Spacing scale (final, second pass):** 4 px base. Tokens in `globals.css`: `--spacing-cp-xs` 8 px, `--spacing-cp-sm` 12 px, `--spacing-cp-md` 16 px, `--spacing-cp-lg` 24 px, `--spacing-cp-xl` 32 px. Card padding 16 px on phone and 24 px from `sm`; page header bottom padding 16 px with 24 px below it; form fields 12 to 16 px apart; table cells 12 px horizontal and vertical padding (headers 12 px by 8 px); banners and empty states 16 px. The seller layout reserves 136 px of bottom padding so the floating «محصول جدید» button never covers a control.
 
 **Motion:** 150–200 ms colour/shadow transitions only; `prefers-reduced-motion` already disables animation. No scroll reveals, no parallax.
 
@@ -164,3 +174,14 @@ Drawer at 360×740: opens with `aria-expanded="true"`, focus moves into the `rol
 Repository check: `COMMERCE_BASE_URL=http://127.0.0.1:13002 npm run check:admin-mobile -- --quick` → exit 0 (320/390/1440 widths, RTL, table-wrapper scroll, nav present, no page overflow).
 
 Temporary social draft `9ee97903-7851-49f4-83d9-3a982860e5bb` deleted after the check; `commerce.social_drafts` count is 0.
+
+
+## 10. Second pass: decisions (2026-12-24)
+
+- **Rejected: UI/UX Pro Max dark glassmorphism with Fira Code and Fira Sans.** The design-system search suggested a dark, blurred, monospace-led palette. It conflicts with the approved calm light direction and with the self-hosted Vazirmatn requirement, and it would change the measured palette anchors that the theme test protects. Not applied.
+- **Seller panel:** verified, not scoped out. The shared primitives keep the new spacing and type. The one seller fix is the bottom padding of `commerce/src/app/(seller)/layout.tsx`.
+- **Skip link:** `focus:min-h-11` changed to `focus:min-h-12` in `commerce/src/app/layout.tsx`. Measured 48 px when focused on the storefront, the admin login and the seller login.
+- **Critique:** `docs/reports/admin-critique-2026-12-24.md`.
+
+
+**Second-pass checks (2026-12-24):** `tsc --noEmit` pass; ESLint pass; `git diff --check` pass; `npm test` 1418 tests, 382 suites, 1418 pass, 0 fail; `npm run build` pass; `check:admin-mobile --quick` pass (320, 390 and 1440 px). Admin audit at 360, 390, 768 and 1440 px (64 loads, 16 routes): 0 horizontal overflow, 0 visible controls under 48 px, `dir="rtl"` on all. Seller audit at 360 and 1440 px (20 loads, 10 routes): same results. Skip link: 48 px when focused. Impeccable detector on admin and shared UI: no findings.

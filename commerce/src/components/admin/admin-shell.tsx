@@ -266,7 +266,7 @@ export function AdminShell({
   }, [drawerOpen]);
 
   return (
-    <div className="flex min-h-dvh bg-canvas" dir="rtl">
+    <div className="admin-panel flex min-h-dvh bg-canvas" dir="rtl">
       {signedIn ? (
         <aside className="cp-no-print sticky top-0 hidden h-dvh w-72 shrink-0 flex-col border-e border-edge bg-surface lg:flex">
           <div className="flex h-16 shrink-0 items-center border-b border-edge px-4">

@@ -40,7 +40,7 @@ export function AdminLoading({
       ) : (
         <>
           {variant === 'list' ? (
-            <div className="flex flex-wrap gap-2 rounded-cp border border-edge bg-surface p-4 shadow-cp">
+            <div className="flex flex-wrap gap-2 rounded-cp border border-edge bg-surface p-cp-md shadow-cp sm:p-cp-lg">
               <Skeleton className="h-12 w-full max-w-xs" />
               <Skeleton className="h-12 w-36" />
               <Skeleton className="h-12 w-28" />

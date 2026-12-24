@@ -33,7 +33,7 @@ export default async function PackingSlipPage({
 
   return (
     <>
-      <div className="cp-no-print mb-4 rounded-cp border border-edge bg-surface p-4 shadow-cp">
+      <div className="cp-no-print mb-4 rounded-cp border border-edge bg-surface p-cp-md shadow-cp sm:p-cp-lg">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
             <span

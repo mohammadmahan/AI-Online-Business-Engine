@@ -29,7 +29,7 @@ export default function AdminError({
         >
           <AlertTriangle size={22} strokeWidth={1.7} />
         </span>
-        <h1 className="mt-4 text-cp-heading font-bold text-ink">مشکلی در نمایش این صفحه پیش آمد</h1>
+        <h1 className="mt-4 text-cp-display font-bold text-ink">مشکلی در نمایش این صفحه پیش آمد</h1>
         <p className="mx-auto mt-2 max-w-md text-cp-label leading-relaxed text-ink-muted">
           داده‌ای تغییر نکرده است. دوباره تلاش کنید؛ اگر خطا ادامه داشت، به نمای کلی برگردید و
           دوباره وارد شوید.

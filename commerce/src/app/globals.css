@@ -33,6 +33,13 @@
   --text-cp-body: 1rem;
   --text-cp-label: 0.875rem;
   --text-cp-caption: 0.75rem;
+
+  /* Spacing scale on a 4px base. Shared gaps and paddings use these names. */
+  --spacing-cp-xs: 0.5rem;
+  --spacing-cp-sm: 0.75rem;
+  --spacing-cp-md: 1rem;
+  --spacing-cp-lg: 1.5rem;
+  --spacing-cp-xl: 2rem;
 }
 
 /*
@@ -1480,6 +1487,22 @@
  * result banners are removed, the surface becomes white-on-black text, and the
  * table is prevented from splitting a line across pages.
  */
+@media screen {
+  /* Admin-only type scale. The tokens are overridden inside .admin-panel so the
+     storefront and the seller panel keep the shared scale. */
+  .admin-panel {
+    --text-cp-display: 1.5rem;
+    --text-cp-title: 1.125rem;
+    --text-cp-caption: 0.8125rem;
+  }
+
+  @media (min-width: 40rem) {
+    .admin-panel {
+      --text-cp-display: 1.75rem;
+    }
+  }
+}
+
 @media print {
   .cp-no-print {
     display: none !important;
