@@ -35,7 +35,7 @@ export function TelegramButtonsConfigWarnings({ warnings }: { warnings: string[]
   }
   return (
     <ul
-      className="grid gap-1 rounded-cp border border-warning bg-surface p-3"
+      className="grid gap-1 rounded-cp-sm border border-warning-ink/30 bg-warning-soft p-3 text-warning-ink"
       data-telegram-buttons-warning
     >
       {warnings.map((warning) => (
@@ -57,7 +57,7 @@ export function TelegramButtonsPreview({
   const telegramLive = delivery?.telegramLive ?? false;
   return (
     <section
-      className="grid gap-2 rounded-cp border border-edge bg-surface-muted p-3"
+      className="grid gap-2 rounded-cp-sm bg-surface-muted/70 p-3"
       data-telegram-buttons-preview
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -93,7 +93,7 @@ export function TelegramButtonsPreview({
               return (
                 <li
                   key={`${rowIndex}-${buttonIndex}`}
-                  className="grid gap-1 rounded-cp border border-edge bg-surface p-2"
+                  className="grid gap-1 rounded-cp-sm bg-surface p-2"
                   data-telegram-button={kind}
                 >
                   <span className="text-cp-caption font-semibold text-ink">

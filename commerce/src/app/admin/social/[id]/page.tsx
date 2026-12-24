@@ -1,3 +1,4 @@
+import { Share2 } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -41,8 +42,10 @@ export default async function SocialDraftPage({ params }: { params: Promise<{ id
   return (
     <>
       <PageHeader
+        eyebrow="فروش و انتشار"
         title="پیش‌نویس انتشار"
         description="ویرایش متن، پیش‌نمایش، تأیید نسخهٔ دقیق و زمان‌بندی انتشار یک‌باره."
+        icon={<Share2 aria-hidden="true" size={20} strokeWidth={1.7} />}
         action={
           <Link className={buttonClass.neutral} href="/admin/social">
             بازگشت به کارگاه
@@ -115,7 +118,7 @@ async function DraftScreen({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="flex flex-wrap items-center gap-2 rounded-cp border border-edge bg-surface-muted p-3 text-cp-label text-ink-muted">
+      <p className="flex flex-wrap items-center gap-2 rounded-cp-sm border border-edge bg-surface-muted/70 px-3.5 py-3 text-cp-label text-ink-muted">
         <span className="font-semibold text-ink">{product.title}</span>
         <span className="cp-code">{product.slug}</span>
         <Badge tone={STATUS_TONES[product.status] ?? 'neutral'}>

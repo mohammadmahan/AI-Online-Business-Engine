@@ -1,8 +1,11 @@
+import { BellRing } from 'lucide-react';
+
 import {
   Badge,
   Card,
   CardHeader,
   Code,
+  EmptyState,
   Table,
   Td,
   Th,
@@ -47,12 +50,13 @@ export function OpenAlertsCard({
         }
       />
       {rows.length === 0 ? (
-        <p
-          className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted"
-          data-open-alerts-empty
-        >
-          هیچ هشدار عملیاتی بازی ثبت نشده است.
-        </p>
+        <div data-open-alerts-empty>
+          <EmptyState
+            icon={<BellRing size={20} strokeWidth={1.7} />}
+            title="هیچ هشدار عملیاتی بازی ثبت نشده است"
+            description="هشدارهای مسیرهای انتشار، اطلاع‌رسانی و تأیید پرداخت اینجا نمایان می‌شوند."
+          />
+        </div>
       ) : (
         <Table
           compact

@@ -44,7 +44,12 @@ export default async function JobsPage({ searchParams }: { searchParams: SearchP
   if (repository === null) {
     return (
       <>
-        <PageHeader title="گزارش کارها" description="کارهای انتشار شبکه‌های اجتماعی." />
+        <PageHeader
+          eyebrow="فروش و انتشار"
+          title="گزارش کارها"
+          description="کارهای انتشار شبکه‌های اجتماعی."
+          icon={<ListChecks aria-hidden="true" size={20} strokeWidth={1.7} />}
+        />
         <ConnectionMissing what="گزارش کارها" />
       </>
     );
@@ -59,8 +64,10 @@ export default async function JobsPage({ searchParams }: { searchParams: SearchP
   return (
     <>
       <PageHeader
+        eyebrow="فروش و انتشار"
         title="گزارش کارها"
         description="همهٔ کارهای انتشار، تازه‌ترین اول. این صفحه فقط می‌خواند؛ اجرای دوباره و کنار گذاشتن از صفحهٔ محصول انجام می‌شود."
+        icon={<ListChecks aria-hidden="true" size={20} strokeWidth={1.7} />}
       />
 
       <Card className="mb-4">
@@ -79,7 +86,7 @@ export default async function JobsPage({ searchParams }: { searchParams: SearchP
           className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.7fr)_auto] lg:items-end"
           aria-label="پالایش گزارش کارها"
         >
-          <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+          <label className="grid gap-1.5 text-cp-label font-semibold text-ink">
             وضعیت
             <select name="status" defaultValue={filter.status ?? ''} className={inputClass}>
               <option value="">همهٔ وضعیت‌ها</option>
@@ -90,7 +97,7 @@ export default async function JobsPage({ searchParams }: { searchParams: SearchP
               ))}
             </select>
           </label>
-          <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+          <label className="grid gap-1.5 text-cp-label font-semibold text-ink">
             کانال
             <select name="channel" defaultValue={filter.channel ?? ''} className={inputClass}>
               <option value="">همهٔ کانال‌ها</option>
@@ -101,7 +108,7 @@ export default async function JobsPage({ searchParams }: { searchParams: SearchP
               ))}
             </select>
           </label>
-          <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+          <label className="grid gap-1.5 text-cp-label font-semibold text-ink">
             اندازهٔ صفحه
             <select name="pageSize" defaultValue={String(request.pageSize)} className={inputClass}>
               <option value="10">۱۰</option>
@@ -124,7 +131,7 @@ export default async function JobsPage({ searchParams }: { searchParams: SearchP
         </form>
       </Card>
 
-      <p className="mb-2 flex flex-wrap items-center gap-2 text-cp-caption text-ink-muted">
+      <p className="mb-3 flex flex-wrap items-center gap-2 text-cp-caption text-ink-muted">
         <span data-job-log-total>{formatCountFa(page.total)} کار با این فیلتر</span>
         {filter.status !== undefined ? (
           <span className={`font-semibold ${JOB_STATUS_TONES[filter.status]}`}>

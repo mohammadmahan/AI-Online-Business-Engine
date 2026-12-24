@@ -1,3 +1,4 @@
+import { Package, Plus } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
@@ -50,10 +51,13 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
   return (
     <>
       <PageHeader
+        eyebrow="کاتالوگ"
         title="محصول‌ها"
         description="جست‌وجو بر پایهٔ عنوان یا نشانی، پالایش بر پایهٔ وضعیت، و موجودی هر محصول."
+        icon={<Package aria-hidden="true" size={20} strokeWidth={1.7} />}
         action={
           <Link className={buttonClass.primary} href="/admin/products/new">
+            <Plus aria-hidden="true" size={16} strokeWidth={1.8} />
             افزودن محصول
           </Link>
         }
@@ -61,10 +65,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
 
       <form
         method="get"
-        className="mb-3 flex flex-wrap items-end gap-2 rounded-cp border border-edge bg-surface p-3"
+        className="mb-4 grid gap-3 rounded-cp border border-edge bg-surface p-4 shadow-cp sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,0.5fr)_auto] lg:items-end"
         aria-label="پالایش فهرست محصولات"
       >
-        <label className="grid min-w-48 flex-1 gap-1.5 text-cp-caption font-medium text-ink">
+        <label className="grid min-w-0 gap-1.5 text-cp-label font-semibold text-ink sm:col-span-2 lg:col-span-1">
           جست‌وجو
           <input
             type="search"
@@ -75,7 +79,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
             data-product-search
           />
         </label>
-        <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+        <label className="grid min-w-0 gap-1.5 text-cp-label font-semibold text-ink">
           وضعیت
           <select name="status" defaultValue={filter.status ?? ''} className={inputClass}>
             <option value="">همهٔ وضعیت‌ها</option>
@@ -86,7 +90,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
             ))}
           </select>
         </label>
-        <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+        <label className="grid min-w-0 gap-1.5 text-cp-label font-semibold text-ink">
           اندازهٔ صفحه
           <select name="pageSize" defaultValue={String(request.pageSize)} className={inputClass}>
             <option value="10">۱۰</option>
@@ -94,17 +98,19 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
             <option value="50">۵۰</option>
           </select>
         </label>
-        <button type="submit" className={buttonClass.primary}>
-          اعمال
-        </button>
-        {filter.search !== undefined || filter.status !== undefined ? (
-          <Link className={buttonClass.neutral} href="/admin/products">
-            پاک کردن
-          </Link>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2 max-sm:col-span-2 max-sm:[&>a]:flex-1 max-sm:[&>button]:flex-1">
+          <button type="submit" className={buttonClass.primary}>
+            اعمال
+          </button>
+          {filter.search !== undefined || filter.status !== undefined ? (
+            <Link className={buttonClass.neutral} href="/admin/products">
+              پاک کردن
+            </Link>
+          ) : null}
+        </div>
       </form>
 
-      <p className="mb-2 flex flex-wrap items-center gap-2 text-cp-caption text-ink-muted">
+      <p className="mb-3 flex flex-wrap items-center gap-2 text-cp-caption text-ink-muted">
         <span data-product-total>{formatCountFa(page.total)} محصول</span>
         {filter.search !== undefined ? (
           <span className="font-semibold text-ink" data-product-filter-search>

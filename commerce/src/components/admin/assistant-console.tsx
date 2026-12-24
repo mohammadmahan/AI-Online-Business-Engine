@@ -8,6 +8,7 @@ import {
   Banner,
   Card,
   CardHeader,
+  EmptyState,
   Field,
   buttonClass,
   inputClass,
@@ -199,7 +200,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
             void generateThree();
           }}
         >
-          <div className="rounded-cp border border-edge bg-canvas p-3">
+          <div className="rounded-cp-sm bg-surface-muted/70 p-3.5">
             <Field label="انتخاب از محصولات (اختیاری)" htmlFor="assistant-product">
               <select
                 id="assistant-product"
@@ -279,7 +280,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
             </select>
           </Field>
 
-          <div className="grid gap-3 rounded-cp border border-edge bg-canvas p-3">
+          <div className="grid gap-3 rounded-cp-sm bg-surface-muted/70 p-3.5">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="success">
                 <Sparkles aria-hidden="true" size={12} strokeWidth={1.6} />
@@ -342,7 +343,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
         <div className="grid gap-4">
           {notice !== null ? (
             <p
-              className="rounded-cp border border-edge bg-canvas p-3 text-cp-caption leading-relaxed text-ink-muted"
+              className="rounded-cp-sm bg-surface-muted/70 p-3.5 text-cp-caption leading-relaxed text-ink-muted"
               data-notice
               role="status"
             >
@@ -351,9 +352,11 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
           ) : null}
 
           {copy === null ? (
-            <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-4 text-cp-label text-ink-muted">
-              هنوز متن سه‌کاناله‌ای ساخته نشده است.
-            </p>
+            <EmptyState
+              icon={<Sparkles size={20} strokeWidth={1.7} />}
+              title="هنوز متن سه‌کاناله‌ای ساخته نشده است"
+              description="مشخصات محصول را کامل کنید و «ساخت کپی سه‌کاناله» را بزنید."
+            />
           ) : !copy.ok ? (
             <Banner tone="warning" title="متنی ساخته نشد">
               <span className="cp-code" data-error-code={copy.code}>
@@ -363,7 +366,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
             </Banner>
           ) : (
             <div className="grid gap-3" data-deterministic-result>
-              <div className="flex flex-wrap items-center gap-2 rounded-cp border border-edge bg-canvas p-3 text-cp-caption text-ink-muted">
+              <div className="flex flex-wrap items-center gap-2 rounded-cp-sm bg-surface-muted/70 p-3.5 text-cp-caption text-ink-muted">
                 <Badge tone="success">B7 قطعی</Badge>
                 <span>
                   مدل: <span className="cp-code">{copy.verification.model}</span>
@@ -378,13 +381,13 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
               {sections.map((section) => (
                 <section
                   key={section.id}
-                  className="overflow-hidden rounded-cp border border-edge"
+                  className="grid gap-3 rounded-cp-sm bg-surface-muted/60 p-3.5"
                   data-channel={section.id}
                 >
-                  <header className="border-b border-edge bg-canvas px-3 py-2">
-                    <h4 className="text-cp-label font-semibold text-ink">{section.title}</h4>
+                  <header>
+                    <h4 className="text-cp-title font-bold text-ink">{section.title}</h4>
                   </header>
-                  <div className="grid gap-3 p-3">
+                  <div className="grid gap-3">
                     {section.fields.map((field) => (
                       <div key={field.id} className="grid gap-1.5" data-field={field.id}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -393,7 +396,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
                           </span>
                           <CopyButton fieldId={field.id} value={field.value} />
                         </div>
-                        <p className="whitespace-pre-wrap rounded-cp border border-edge bg-surface p-2.5 text-cp-body leading-relaxed text-ink">
+                        <p className="whitespace-pre-wrap rounded-cp-sm bg-surface p-3 text-cp-body leading-relaxed text-ink">
                           {field.value}
                         </p>
                       </div>
@@ -402,7 +405,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
                 </section>
               ))}
               {productId !== '' ? (
-                <div className="grid gap-2 rounded-cp border border-edge bg-surface-muted p-3">
+                <div className="grid gap-2 rounded-cp-sm bg-surface-muted/70 p-3.5">
                   <button
                     type="button"
                     className={buttonClass.primary}
@@ -431,7 +434,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
                   ) : null}
                 </div>
               ) : (
-                <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-caption text-ink-muted">
+                <p className="rounded-cp-sm bg-surface-muted/70 p-3.5 text-cp-caption text-ink-muted">
                   برای «اعمال روی محصول»، اول یک محصول را از فهرست انتخاب کنید.
                 </p>
               )}
@@ -465,11 +468,11 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
               {proposal.channel === 'seo_copy' ? (
                 <>
                   <h3 className="text-cp-label font-semibold text-ink">توضیح متا</h3>
-                  <p className="rounded-cp border border-edge bg-canvas p-3 text-cp-body leading-relaxed text-ink">
+                  <p className="rounded-cp-sm bg-surface-muted/70 p-3.5 text-cp-body leading-relaxed text-ink">
                     {text(single?.meta_description_fa)}
                   </p>
                   <h3 className="text-cp-label font-semibold text-ink">متن صفحه</h3>
-                  <p className="whitespace-pre-wrap rounded-cp border border-edge bg-canvas p-3 text-cp-body leading-relaxed text-ink">
+                  <p className="whitespace-pre-wrap rounded-cp-sm bg-surface-muted/70 p-3.5 text-cp-body leading-relaxed text-ink">
                     {text(single?.web_copy_fa)}
                   </p>
                   <h3 className="text-cp-label font-semibold text-ink">کلیدواژه‌ها</h3>
@@ -478,7 +481,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
               ) : proposal.channel === 'instagram_caption' ? (
                 <>
                   <h3 className="text-cp-label font-semibold text-ink">کپشن</h3>
-                  <p className="whitespace-pre-wrap rounded-cp border border-edge bg-canvas p-3 text-cp-body leading-relaxed text-ink">
+                  <p className="whitespace-pre-wrap rounded-cp-sm bg-surface-muted/70 p-3.5 text-cp-body leading-relaxed text-ink">
                     {text(single?.caption_fa)}
                   </p>
                   <h3 className="text-cp-label font-semibold text-ink">هشتگ‌ها</h3>
@@ -487,7 +490,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
               ) : (
                 <>
                   <h3 className="text-cp-label font-semibold text-ink">اطلاعیه</h3>
-                  <p className="whitespace-pre-wrap rounded-cp border border-edge bg-canvas p-3 text-cp-body leading-relaxed text-ink">
+                  <p className="whitespace-pre-wrap rounded-cp-sm bg-surface-muted/70 p-3.5 text-cp-body leading-relaxed text-ink">
                     {text(single?.announcement_fa)}
                   </p>
                   <h3 className="text-cp-label font-semibold text-ink">هشتگ‌ها</h3>

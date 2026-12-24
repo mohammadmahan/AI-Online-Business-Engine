@@ -1,7 +1,7 @@
-import { Image as ImageIcon, Layers, Pencil, Images, Boxes, Plus } from 'lucide-react';
+import { Image as ImageIcon, Layers, Pencil, Images, Boxes, PackageSearch, Plus } from 'lucide-react';
 import Link from 'next/link';
 
-import { Badge, Table, Td, Th, buttonClass } from '@/components/ui/primitives';
+import { Badge, EmptyState, Table, Td, Th, buttonClass } from '@/components/ui/primitives';
 import { formatCountFa, formatToman } from '@/lib/format';
 import { LOW_STOCK_THRESHOLD } from '@/lib/inventory-rules';
 import { stockBucket } from '@/lib/product-catalog';
@@ -38,18 +38,22 @@ export function ProductCatalogTable({
 }) {
   if (rows.length === 0) {
     return (
-      <div
-        className="flex flex-col items-start gap-3 rounded-cp border border-dashed border-edge-strong bg-surface-muted p-6"
-        data-products-empty
-      >
-        <p className="text-cp-label text-ink">
-          {filtered
-            ? 'با این فیلتر محصولی پیدا نشد.'
-            : 'هنوز محصولی ثبت نشده است؛ با «افزودن محصول» شروع کنید.'}
-        </p>
-        <Link className={buttonClass.primary} href="/admin/products/new">
-          <Plus aria-hidden="true" size={16} strokeWidth={1.6} /> افزودن محصول
-        </Link>
+      <div data-products-empty>
+        <EmptyState
+          bordered
+          icon={<PackageSearch aria-hidden="true" size={20} strokeWidth={1.7} />}
+          title={filtered ? 'با این فیلتر محصولی پیدا نشد' : 'هنوز محصولی ثبت نشده است'}
+          description={
+            filtered
+              ? 'عبارت جست‌وجو یا وضعیت را تغییر دهید.'
+              : 'با «افزودن محصول» نخستین محصول کاتالوگ را بسازید.'
+          }
+          action={
+            <Link className={buttonClass.primary} href="/admin/products/new">
+              <Plus aria-hidden="true" size={16} strokeWidth={1.8} /> افزودن محصول
+            </Link>
+          }
+        />
       </div>
     );
   }
@@ -76,7 +80,7 @@ export function ProductCatalogTable({
             <Td>
               <span className="flex min-w-0 flex-col gap-0.5">
                 <Link
-                  className="font-medium text-ink underline-offset-4 hover:underline"
+                  className="inline-flex min-h-12 items-center font-semibold text-ink underline-offset-4 hover:underline"
                   href={`/admin/products/${row.id}/edit`}
                 >
                   {row.title}
@@ -101,7 +105,7 @@ export function ProductCatalogTable({
                   {formatToman(row.basePrice)}
                 </span>
                 {row.discountPrice === null ? null : (
-                  <span className="font-medium tabular-nums text-success" data-product-discount>
+                  <span className="font-medium tabular-nums text-success-ink" data-product-discount>
                     {formatToman(row.discountPrice)}
                   </span>
                 )}

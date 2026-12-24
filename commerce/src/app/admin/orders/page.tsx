@@ -1,3 +1,4 @@
+import { ClipboardList } from 'lucide-react';
 import type { Metadata } from 'next';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -77,17 +78,19 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
   return (
     <>
       <PageHeader
+        eyebrow="فروش و انتشار"
         title="سفارش‌ها"
         description="تغییر وضعیت فقط در مسیرهای مجاز، ثبت کد رهگیری و چاپ فاکتور بسته‌بندی."
+        icon={<ClipboardList aria-hidden="true" size={20} strokeWidth={1.7} />}
       />
 
       <section
-        className="mb-4 rounded-cp border border-edge bg-surface p-4 shadow-sm"
+        className="mb-4 rounded-cp border border-edge bg-surface p-4 shadow-cp"
         aria-label="پالایش سفارش‌ها"
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-edge pb-3">
           <div className="min-w-0">
-            <p className="text-cp-label font-semibold text-ink">وضعیت سفارش</p>
+            <p className="text-cp-title font-bold text-ink">وضعیت سفارش</p>
             <p className="mt-0.5 text-cp-caption text-ink-muted">
               {formatCountFa(page.total)} سفارش
               {status === undefined ? ' در همهٔ وضعیت‌ها' : ` با وضعیت «${ORDER_STATUS_LABELS[status]}»`}
@@ -99,7 +102,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
             </Link>
           )}
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <Link
             href={statusHref(undefined, pageSizeParam)}
             aria-current={status === undefined ? 'page' : undefined}
@@ -112,7 +115,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
               key={row.status}
               href={statusHref(row.status, pageSizeParam)}
               aria-current={status === row.status ? 'page' : undefined}
-              className={status === row.status ? buttonClass.primary : buttonClass.neutral}
+              className={
+                status === row.status
+                  ? `${buttonClass.primary} max-sm:px-2`
+                  : `${buttonClass.neutral} max-sm:px-2`
+              }
             >
               {row.label}
               <span className="cp-code hidden text-cp-caption opacity-80 sm:inline">

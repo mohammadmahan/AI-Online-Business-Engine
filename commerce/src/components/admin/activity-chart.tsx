@@ -1,3 +1,6 @@
+import { BarChart3 } from 'lucide-react';
+
+import { EmptyState } from '@/components/ui/primitives';
 import { formatCountFa, formatDateFa, formatToman } from '@/lib/format';
 
 /**
@@ -57,13 +60,13 @@ export function ActivityChart({ window }: { window: ActivityWindow }) {
                   {day.orders === 0 ? '' : formatCountFa(day.orders)}
                 </span>
                 <div
-                  className="flex h-24 w-full flex-col justify-end rounded-cp bg-canvas"
+                  className="flex h-28 w-full flex-col justify-end overflow-hidden rounded-cp-sm bg-surface-muted"
                   title={`${formatDateFa(day.start)} · ${formatCountFa(day.orders)} سفارش · ${formatToman(
                     day.revenue,
                   )}`}
                 >
                   <div
-                    className="w-full rounded-cp bg-primary/20 ring-1 ring-inset ring-primary/30"
+                    className="w-full rounded-t-cp-sm bg-primary/80 transition-[height] duration-300"
                     style={{ height: height(day.orders) }}
                     data-activity-bar={day.start.toISOString()}
                     data-activity-orders={day.orders}
@@ -96,12 +99,13 @@ export function ActivityChart({ window }: { window: ActivityWindow }) {
           })}
         </div>
       ) : (
-        <p
-          className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted"
-          data-activity-empty
-        >
-          در این بازه سفارشی ثبت نشده است؛ نمودار با نخستین سفارش پر می‌شود.
-        </p>
+        <div data-activity-empty>
+          <EmptyState
+            icon={<BarChart3 size={20} strokeWidth={1.7} />}
+            title="در این بازه سفارشی ثبت نشده است"
+            description="نمودار با نخستین سفارش پر می‌شود."
+          />
+        </div>
       )}
 
       <ul className="sr-only">

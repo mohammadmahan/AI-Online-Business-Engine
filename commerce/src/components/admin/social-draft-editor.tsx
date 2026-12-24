@@ -472,7 +472,7 @@ export function SocialDraftEditor({
           متن دقیقی که تأیید می‌شود (فقط کانال{' '}
           {SOCIAL_DRAFT_CHANNEL_LABELS[draft.channel]}):
         </p>
-        <div className="grid gap-1 rounded-cp border border-edge bg-surface-muted p-3">
+        <div className="grid gap-1 rounded-cp-sm bg-surface-muted/70 p-3">
           <span className="text-cp-caption font-semibold text-ink">
             {SOCIAL_DRAFT_CHANNEL_LABELS[draft.channel]}
           </span>
@@ -577,22 +577,22 @@ export function SocialDraftEditor({
         </ol>
 
         {stage.kind === 'error' ? (
-          <p className="text-cp-caption text-danger" role="status" data-draft-stage-error>
+          <p className="text-cp-caption text-danger-ink" role="status" data-draft-stage-error>
             {stage.message}
           </p>
         ) : null}
         {approve.kind === 'error' ? (
-          <p className="text-cp-caption text-danger" role="status" data-draft-approve-error>
+          <p className="text-cp-caption text-danger-ink" role="status" data-draft-approve-error>
             {approve.message}
           </p>
         ) : null}
         {schedule.kind === 'error' ? (
-          <p className="text-cp-caption text-danger" role="status" data-draft-schedule-error>
+          <p className="text-cp-caption text-danger-ink" role="status" data-draft-schedule-error>
             {schedule.message}
           </p>
         ) : null}
         {scheduledFor !== null ? (
-          <p className="text-cp-caption text-success" role="status" data-draft-scheduled>
+          <p className="text-cp-caption text-success-ink" role="status" data-draft-scheduled>
             زمان‌بندی ثبت شد: {formatTehranInstant(scheduledFor)} ·{' '}
             {SOCIAL_DRAFT_CHANNEL_LABELS[draft.channel]}
           </p>
@@ -662,7 +662,7 @@ export function SocialDraftEditor({
         {/* D-197 Phase 3 — the SEO block and the Instagram ratio do not change a
             Telegram message, so they no longer sit between the merchant and the
             actions: they are available, collapsed, under their own heading. */}
-        <details className="grid gap-2 rounded-cp border border-edge bg-surface-muted p-3">
+        <details className="grid gap-2 rounded-cp-sm bg-surface-muted/70 p-3">
           <summary className="cp-target w-fit cursor-pointer text-cp-caption font-semibold text-ink">
             تنظیمات تکمیلی (سئو و نسبت تصویر)
           </summary>
@@ -686,7 +686,7 @@ export function SocialDraftEditor({
             <ul className="flex flex-wrap gap-2">
               {images.map((image, index) => (
                 <li key={image.id}>
-                  <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-edge-strong bg-canvas p-2 text-cp-caption font-medium hover:bg-surface-muted">
+                  <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-cp-sm border border-edge bg-surface p-2.5 text-cp-caption font-medium hover:bg-surface-muted">
                     <input
                       type="checkbox"
                       className="size-4 shrink-0 cursor-pointer accent-primary"
@@ -736,7 +736,7 @@ export function SocialDraftEditor({
             {save.kind === 'busy' ? 'در حال ذخیره…' : 'ذخیرهٔ تغییرها'}
           </button>
           {dirty ? (
-            <span className="text-cp-caption text-warning" data-draft-dirty>
+            <span className="text-cp-caption text-warning-ink" data-draft-dirty>
               تغییرهای ذخیره‌نشده: تأیید و زمان‌بندی تا ذخیره‌شدن به این نسخه تعلق ندارد.
             </span>
           ) : null}
@@ -751,16 +751,16 @@ export function SocialDraftEditor({
         </div>
 
         {deleteError !== null ? (
-          <p className="text-cp-caption text-danger" role="status" data-draft-delete-error>
+          <p className="text-cp-caption text-danger-ink" role="status" data-draft-delete-error>
             {deleteError}
           </p>
         ) : null}
 
         {save.kind === 'error' ? (
           <div className="grid gap-1" role="status" data-draft-save-error>
-            <p className="text-cp-caption text-danger">{save.message}</p>
+            <p className="text-cp-caption text-danger-ink">{save.message}</p>
             {(save.issues ?? []).map((issue) => (
-              <p key={issue.field} className="text-cp-caption text-danger">
+              <p key={issue.field} className="text-cp-caption text-danger-ink">
                 {issue.message}
               </p>
             ))}
@@ -786,8 +786,8 @@ export function SocialDraftEditor({
         <p
           className={
             queueNotice.kind === 'ok'
-              ? 'text-cp-caption text-success'
-              : 'text-cp-caption text-danger'
+              ? 'text-cp-caption text-success-ink'
+              : 'text-cp-caption text-danger-ink'
           }
           role="status"
           data-queue-notice={queueNotice.kind}

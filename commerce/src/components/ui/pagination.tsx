@@ -51,7 +51,7 @@ export function PaginationBar({
   }
 
   return (
-    <nav aria-label={label} className="cp-no-print mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-edge pt-3">
+    <nav aria-label={label} className="cp-no-print mt-4 flex flex-col gap-3 border-t border-edge pt-4 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-cp-caption text-ink-muted" data-page-range>
         {page.from === 0
           ? 'موردی در این صفحه نیست'
@@ -59,7 +59,7 @@ export function PaginationBar({
         {' · صفحهٔ '}
         {formatCountFa(page.page)} از {formatCountFa(page.pageCount)}
       </p>
-      <div className="flex flex-wrap items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1.5">
         {page.hasPrevious ? (
           <Link className={linkClass(false)} href={href(page.page - 1)} rel="prev" data-page-prev>
             صفحهٔ قبل
@@ -73,12 +73,12 @@ export function PaginationBar({
           const previous = numbers[index - 1];
           const gap = previous !== undefined && target - previous > 1;
           return (
-            <span key={`${target}-${index}`} className="flex items-center gap-1">
+            <span key={`${target}-${index}`} className="flex items-center gap-1.5">
               {gap ? <span className="px-1 text-cp-caption text-ink-muted">…</span> : null}
               {target === page.page ? (
                 <span
                   aria-current="page"
-                  className="rounded-cp border border-ink bg-ink px-2 py-1 text-cp-caption font-semibold text-surface"
+                  className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-cp-sm border border-ink bg-ink px-3 text-cp-label font-semibold text-surface"
                   data-page-current
                 >
                   {formatCountFa(target)}

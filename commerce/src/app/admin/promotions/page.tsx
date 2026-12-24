@@ -1,3 +1,4 @@
+import { Percent } from 'lucide-react';
 import type { Metadata } from 'next';
 
 import { ConnectionMissing } from '@/components/admin/connection-notice';
@@ -23,8 +24,10 @@ export default async function PromotionsPage() {
     return (
       <>
         <PageHeader
+          eyebrow="فروش و انتشار"
           title="کدهای تخفیف"
           description="کدهای درصدی و مبلغ ثابت با تاریخ انقضا و حداقل خرید."
+          icon={<Percent aria-hidden="true" size={20} strokeWidth={1.7} />}
         />
         <ConnectionMissing what="فهرست کدهای تخفیف" />
       </>
@@ -36,8 +39,10 @@ export default async function PromotionsPage() {
   return (
     <>
       <PageHeader
+        eyebrow="فروش و انتشار"
         title="کدهای تخفیف"
         description="کدهای درصدی و مبلغ ثابت با تاریخ انقضا، حداقل خرید و سقف استفاده."
+        icon={<Percent aria-hidden="true" size={20} strokeWidth={1.7} />}
       />
       <CouponManager coupons={coupons} />
     </>

@@ -42,6 +42,10 @@ import { cn } from '@/lib/utils';
  * user who taps a link must never land on the new page with a panel still open
  * over it. Focus moves into the drawer when it opens and returns to the toggle
  * when it closes.
+ *
+ * Redesign 2026-12-24: 64px top bar, 272px sidebar with grouped navigation and a
+ * quiet footer (connection + operator), 48px rows and controls, and a drawer that
+ * traps Tab while open. All routes, labels and state contracts stay identical.
  */
 
 /** The icon per navigation entry, keyed by the data list's own vocabulary. */
@@ -83,22 +87,33 @@ function NavLink({
       aria-current={active ? 'page' : undefined}
       onClick={onNavigate}
       className={cn(
-        // Selection is a soft tinted fill with a faint ring, not a heavy marker
-        // (the skill's selected-state rule); the icon carries the entity hue.
-        'group flex min-h-11 items-center gap-2.5 rounded-cp px-3 text-cp-label transition-colors duration-150',
+        // Selection is a soft tinted fill with a start rail, not a heavy marker
+        // (the skill's selected-state rule); 48px keeps the phone drawer comfortable.
+        'group relative flex min-h-12 items-center gap-3 rounded-cp-sm px-3 text-cp-label transition-colors duration-150',
         active
-          ? 'bg-primary/10 font-semibold text-ink ring-1 ring-inset ring-primary/20'
-          : 'text-ink-muted hover:bg-canvas hover:text-ink',
+          ? 'bg-primary-soft font-semibold text-primary-ink'
+          : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
       )}
       data-nav-item={item.href}
     >
-      <Icon
+      <span
         aria-hidden="true"
-        size={17}
-        strokeWidth={1.6}
-        className={active ? 'text-primary' : 'text-ink-muted group-hover:text-ink'}
-      />
+        className={cn(
+          'flex size-7 shrink-0 items-center justify-center rounded-cp-sm transition-colors duration-150',
+          active
+            ? 'bg-surface text-primary-ink shadow-xs'
+            : 'text-ink-muted group-hover:text-ink',
+        )}
+      >
+        <Icon size={17} strokeWidth={1.7} />
+      </span>
       <span className="truncate">{item.label}</span>
+      {active ? (
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-2 end-0 w-1 rounded-s-full bg-primary"
+        />
+      ) : null}
     </Link>
   );
 }
@@ -111,11 +126,11 @@ function NavTree({
   onNavigate?: () => void;
 }) {
   return (
-    <nav aria-label="بخش‌های پنل" className="flex flex-col gap-4">
+    <nav aria-label="بخش‌های پنل" className="flex flex-col gap-5">
       {PANEL_SECTIONS.map((section, index) => (
         <div key={section.title ?? `section-${index}`} className="flex flex-col gap-1">
           {section.title === null ? null : (
-            <p className="px-3 pb-1 text-cp-caption font-medium text-ink-muted">{section.title}</p>
+            <p className="cp-eyebrow px-3 pb-1.5">{section.title}</p>
           )}
           <ul className="flex flex-col gap-0.5">
             {section.items.map((item) => (
@@ -127,6 +142,54 @@ function NavTree({
         </div>
       ))}
     </nav>
+  );
+}
+
+function Brand({ compact = false }: { compact?: boolean }) {
+  return (
+    <Link
+      href="/admin"
+      className="flex min-h-12 min-w-0 items-center gap-2.5 rounded-cp-sm"
+      aria-label="پنل مدیریت فروشگاه"
+    >
+      <span
+        aria-hidden="true"
+        className="flex size-9 shrink-0 items-center justify-center rounded-cp-sm bg-primary text-cp-label font-bold text-on-primary shadow-xs"
+      >
+        پ
+      </span>
+      <span className="min-w-0 leading-tight">
+        <span
+          className={cn(
+            'block truncate font-bold text-ink',
+            compact ? 'text-cp-label' : 'text-cp-label sm:text-[0.9375rem]',
+          )}
+        >
+          پنل مدیریت فروشگاه
+        </span>
+        <span className="hidden text-cp-caption text-ink-muted sm:block">فروشگاه پوشاک</span>
+      </span>
+    </Link>
+  );
+}
+
+function ConnectionBadge({ connected, dotOnly = false }: { connected: boolean; dotOnly?: boolean }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-cp-caption font-semibold leading-none',
+        connected
+          ? 'border-success-ink/20 bg-success-soft text-success-ink'
+          : 'border-warning-ink/25 bg-warning-soft text-warning-ink',
+      )}
+      data-connection-badge
+      title={connected ? 'پایگاهِ داده متصل' : 'پایگاهِ داده تنظیم‌نشده'}
+    >
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+      <span className={dotOnly ? 'sr-only' : undefined}>
+        {connected ? 'پایگاهِ داده متصل' : 'پایگاهِ داده تنظیم‌نشده'}
+      </span>
+    </span>
   );
 }
 
@@ -158,118 +221,153 @@ export function AdminShell({
   const drawerOpen = openedOn === pathname;
   const closeDrawer = () => setOpenedOn(null);
 
+  const signedIn = username !== null;
+  const currentSection = PANEL_SECTIONS.flatMap((section) => section.items).find((item) =>
+    isActive(pathname, item.href),
+  );
+
   useEffect(() => {
     if (!drawerOpen) {
       return undefined;
     }
     drawerRef.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setOpenedOn(null);
         toggleRef.current?.focus();
+        return;
+      }
+      if (event.key !== 'Tab' || drawerRef.current === null) {
+        return;
+      }
+      const focusable = drawerRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      const first = focusable.item(0);
+      const last = focusable.item(focusable.length - 1);
+      if (first === last) {
+        return;
+      }
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
     document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, [drawerOpen]);
 
-  const signedIn = username !== null;
-
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas" dir="rtl">
-      <header className="cp-no-print sticky top-0 z-30 border-b border-edge bg-surface/95 backdrop-blur-sm">
-        <div className="flex h-14 items-center gap-2 px-3 sm:px-5">
-          {signedIn ? (
-            <button
-              ref={toggleRef}
-              type="button"
-              className={cn(buttonClass.ghost, 'lg:hidden')}
-              aria-expanded={drawerOpen}
-              aria-controls={drawerId}
-              onClick={() => setOpenedOn(drawerOpen ? null : pathname)}
-              data-drawer-toggle
-            >
-              <Menu aria-hidden="true" size={18} />
-              <span className="sr-only">منوی پنل</span>
-            </button>
-          ) : null}
-
-          <Link href={signedIn ? '/admin' : '/admin/login'} className="flex items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className="flex size-8 items-center justify-center rounded-cp bg-ink text-cp-caption font-bold text-surface"
-            >
-              پ
-            </span>
-            <span className="text-cp-label font-semibold text-ink">پنل مدیریت فروشگاه</span>
-          </Link>
-
-          <span className="mx-auto" />
-
-          {signedIn ? (
-            <div className="hidden items-center gap-1 md:flex" aria-label="دسترسی سریع">
-              {QUICK_ACTIONS.map((action) => {
-                const Icon = action.icon;
-                return (
-                  <Link
-                    key={action.href}
-                    href={action.href}
-                    className="cp-target inline-flex items-center gap-1.5 rounded-cp px-2.5 text-cp-caption text-ink-muted transition-colors duration-150 hover:bg-canvas hover:text-ink"
-                  >
-                    <Icon aria-hidden="true" size={15} strokeWidth={1.6} />
-                    {action.label}
-                  </Link>
-                );
-              })}
-            </div>
-          ) : null}
-
-          <span
-            className={cn(
-              'hidden items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-cp-caption font-medium leading-none sm:inline-flex',
-              connected
-                ? 'border-success/40 bg-success/10 text-success'
-                : 'border-warning/40 bg-warning/10 text-warning',
-            )}
-            data-connection-badge
-          >
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-            {connected ? 'پایگاهِ داده متصل' : 'پایگاهِ داده تنظیم‌نشده'}
-          </span>
-
-          {signedIn ? (
-            <div className="flex items-center gap-2 border-s border-edge ps-2">
+    <div className="flex min-h-dvh bg-canvas" dir="rtl">
+      {signedIn ? (
+        <aside className="cp-no-print sticky top-0 hidden h-dvh w-72 shrink-0 flex-col border-e border-edge bg-surface lg:flex">
+          <div className="flex h-16 shrink-0 items-center border-b border-edge px-4">
+            <Brand />
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
+            <NavTree pathname={pathname} />
+          </div>
+          <div className="shrink-0 border-t border-edge p-3">
+            <div className="flex items-center gap-2 rounded-cp-sm bg-surface-muted px-3 py-2.5">
               <span
-                className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-cp-caption font-semibold text-primary"
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-cp-caption font-bold text-primary-ink"
                 aria-hidden="true"
               >
                 {username.slice(0, 1).toUpperCase()}
               </span>
-              <span className="hidden text-cp-caption text-ink-muted sm:inline">
+              <span className="min-w-0 flex-1 truncate text-cp-caption text-ink-muted">
                 کاربر: <span className="cp-code text-ink">{username}</span>
               </span>
-              <form action={logout}>
-                <button
-                  type="submit"
-                  className={buttonClass.ghostDanger}
-                >
-                  <LogOut aria-hidden="true" size={15} strokeWidth={1.6} />
-                  <span>خروج</span>
-                </button>
-              </form>
             </div>
-          ) : null}
-        </div>
-      </header>
+          </div>
+        </aside>
+      ) : null}
 
-      <div className="flex flex-1">
-        {signedIn ? (
-          <aside className="cp-no-print hidden w-64 shrink-0 border-e border-edge bg-surface lg:block">
-            <div className="sticky top-14 max-h-[calc(100dvh-3.5rem)] overflow-y-auto p-3">
-              <NavTree pathname={pathname} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="cp-no-print sticky top-0 z-30 border-b border-edge bg-surface/95 backdrop-blur-sm">
+          <div className="flex h-16 items-center gap-2 px-3 sm:px-5 lg:px-8">
+            {signedIn ? (
+              <button
+                ref={toggleRef}
+                type="button"
+                className={cn(buttonClass.ghost, 'px-3 lg:hidden')}
+                aria-expanded={drawerOpen}
+                aria-controls={drawerId}
+                onClick={() => setOpenedOn(drawerOpen ? null : pathname)}
+                data-drawer-toggle
+              >
+                <Menu aria-hidden="true" size={20} />
+                <span className="sr-only">منوی پنل</span>
+              </button>
+            ) : null}
+
+            <div className={signedIn ? 'min-w-0 lg:hidden' : 'min-w-0'}>
+              <Brand compact />
             </div>
-          </aside>
-        ) : null}
+
+            {signedIn ? (
+              <p className="hidden min-w-0 items-center gap-2 text-cp-label text-ink-muted lg:flex">
+                <span className="cp-eyebrow">پنل</span>
+                <span aria-hidden="true" className="text-ink-muted/50">
+                  /
+                </span>
+                <span className="truncate font-semibold text-ink">
+                  {currentSection?.label ?? 'پنل مدیریت'}
+                </span>
+              </p>
+            ) : null}
+
+            <span className="mx-auto" />
+
+            {signedIn ? (
+              <div className="hidden items-center gap-1 md:flex" aria-label="دسترسی سریع">
+                {QUICK_ACTIONS.map((action) => {
+                  const Icon = action.icon;
+                  return (
+                    <Link
+                      key={action.href}
+                      href={action.href}
+                      className="cp-target inline-flex items-center gap-1.5 rounded-cp-sm px-3 text-cp-label text-ink-muted transition-colors duration-150 hover:bg-surface-muted hover:text-ink"
+                    >
+                      <Icon aria-hidden="true" size={16} strokeWidth={1.7} />
+                      {action.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            <span className="sm:hidden">
+              <ConnectionBadge connected={connected} dotOnly />
+            </span>
+            <span className="hidden sm:inline-flex">
+              <ConnectionBadge connected={connected} />
+            </span>
+
+            {signedIn ? (
+              <div className="flex items-center gap-1 border-s border-edge ps-2">
+                <form action={logout}>
+                  <button
+                    type="submit"
+                    className={cn(buttonClass.ghostDanger, 'px-3')}
+                    aria-label="خروج"
+                  >
+                    <LogOut aria-hidden="true" size={17} strokeWidth={1.7} />
+                    <span className="hidden sm:inline">خروج</span>
+                  </button>
+                </form>
+              </div>
+            ) : null}
+          </div>
+        </header>
 
         {signedIn && drawerOpen ? (
           <div className="fixed inset-0 z-40 lg:hidden">
@@ -291,23 +389,39 @@ export function AdminShell({
               // `start-0` is the RIGHT edge in RTL, matching the sidebar and the
               // toggle that opens it; `end-0` slid the panel in from the far
               // left, a cross-screen jump away from the button (measured at 390).
-              className="absolute inset-y-0 start-0 flex w-[min(20rem,calc(100dvw-3rem))] flex-col overflow-y-auto border-e border-edge bg-surface p-3 shadow-lg"
+              className="absolute inset-y-0 start-0 flex w-[min(20rem,calc(100dvw-3rem))] flex-col overflow-y-auto border-e border-edge bg-surface shadow-cp-lg"
             >
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-cp-caption font-medium text-ink-muted">منوی پنل</p>
+              <div className="flex h-16 shrink-0 items-center justify-between border-b border-edge px-4">
+                <Brand compact />
                 <button
                   type="button"
-                  className={buttonClass.ghost}
+                  className={cn(buttonClass.ghost, 'px-3')}
                   onClick={() => {
                     closeDrawer();
                     toggleRef.current?.focus();
                   }}
                 >
-                  <X aria-hidden="true" size={18} />
+                  <X aria-hidden="true" size={20} />
                   <span className="sr-only">بستن منو</span>
                 </button>
               </div>
-              <NavTree pathname={pathname} onNavigate={closeDrawer} />
+              <div className="flex-1 px-3 py-4">
+                <NavTree pathname={pathname} onNavigate={closeDrawer} />
+              </div>
+              <div className="border-t border-edge p-3">
+                <div className="mb-2 flex items-center justify-between gap-2 rounded-cp-sm bg-surface-muted px-3 py-2.5">
+                  <span className="min-w-0 truncate text-cp-caption text-ink-muted">
+                    کاربر: <span className="cp-code text-ink">{username}</span>
+                  </span>
+                  <ConnectionBadge connected={connected} dotOnly />
+                </div>
+                <form action={logout}>
+                  <button type="submit" className={cn(buttonClass.neutral, 'w-full')}>
+                    <LogOut aria-hidden="true" size={17} strokeWidth={1.7} />
+                    خروج از حساب
+                  </button>
+                </form>
+              </div>
             </div>
           </div>
         ) : null}
@@ -315,7 +429,7 @@ export function AdminShell({
         <main
           id="main-content"
           tabIndex={-1}
-          className="min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:px-8"
+          className="min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8"
         >
           <div className="mx-auto w-full max-w-6xl">{children}</div>
         </main>

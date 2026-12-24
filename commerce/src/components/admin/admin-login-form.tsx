@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import { buttonClass, inputClass, Field, Banner } from '@/components/ui/primitives';
+import { cn } from '@/lib/utils';
 import { loginAction, quickLoginAction } from '@/server/actions/admin-auth';
 
 /**
@@ -104,11 +105,11 @@ export function AdminLoginForm({
         />
       </Field>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" className={buttonClass.primary} disabled={busy}>
+      <div className="flex flex-col gap-2 border-t border-edge pt-4 sm:flex-row sm:items-center sm:gap-3">
+        <button type="submit" className={cn(buttonClass.primary, 'max-sm:w-full')} disabled={busy}>
           {busy ? 'در حال بررسی…' : 'ورود'}
         </button>
-        <span className="text-cp-caption text-ink-muted">
+        <span className="text-cp-caption leading-relaxed text-ink-muted">
           نشست پس از ۸ ساعت منقضی می‌شود.
         </span>
       </div>

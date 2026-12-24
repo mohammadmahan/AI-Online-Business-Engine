@@ -95,7 +95,7 @@ export function SocialPublishQueue({
   const ordered = sortQueueJobs(jobs);
   return (
     <section
-      className="grid gap-2 rounded-cp border border-edge bg-surface p-4"
+      className="grid gap-2 rounded-cp border border-edge bg-surface p-4 shadow-cp"
       data-testid="social-publish-queue"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -118,7 +118,7 @@ export function SocialPublishQueue({
             return (
             <li
               key={job.id}
-              className="grid gap-1 rounded-cp border border-edge bg-surface-muted p-2"
+              className="grid gap-1 rounded-cp-sm bg-surface-muted/70 p-2"
               data-job={job.id}
               data-job-status={job.status}
             >
@@ -141,7 +141,7 @@ export function SocialPublishQueue({
               </span>
               {failure !== null ? (
                 <span className="grid gap-0.5" data-job-error>
-                  <span className="text-cp-caption text-danger">{failure.message}</span>
+                  <span className="text-cp-caption text-danger-ink">{failure.message}</span>
                   {failure.detail !== null ? (
                     <span className="cp-code break-all text-cp-caption text-ink-muted" data-job-error-detail>
                       {failure.detail}

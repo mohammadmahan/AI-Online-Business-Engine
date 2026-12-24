@@ -61,8 +61,8 @@ export function DeliveryBanner({
     <p
       className={
         live
-          ? 'mb-4 flex flex-wrap items-center gap-2 rounded-cp border border-warning bg-surface-muted p-3 text-cp-label text-ink'
-          : 'mb-4 flex flex-wrap items-center gap-2 rounded-cp border border-edge bg-surface-muted p-3 text-cp-label text-ink'
+          ? 'mb-4 flex flex-wrap items-center gap-2.5 rounded-cp border border-warning-ink/30 bg-warning-soft px-4 py-3 text-cp-label leading-relaxed text-warning-ink'
+          : 'mb-4 flex flex-wrap items-center gap-2.5 rounded-cp border border-edge bg-surface-muted/70 px-4 py-3 text-cp-label leading-relaxed text-ink'
       }
       role="status"
       data-delivery-banner={live ? 'live' : 'mock'}
@@ -71,13 +71,13 @@ export function DeliveryBanner({
       <span
         className={
           live
-            ? 'rounded-full bg-warning px-2 py-0.5 text-cp-caption font-semibold text-on-warning'
-            : 'rounded-full border border-edge-strong px-2 py-0.5 text-cp-caption font-semibold text-ink'
+            ? 'rounded-full border border-warning-ink/30 bg-surface px-2.5 py-1 text-cp-caption font-semibold leading-none text-warning-ink'
+            : 'rounded-full border border-edge-strong/50 bg-surface px-2.5 py-1 text-cp-caption font-semibold leading-none text-ink-muted'
         }
       >
         {live ? 'ارسال واقعی' : 'ارسال آزمایشی'}
       </span>
-      <span>{deliveryBannerText(summary)}</span>
+      <span className="min-w-0 flex-1">{deliveryBannerText(summary)}</span>
     </p>
   );
 }

@@ -33,12 +33,12 @@ export default async function PackingSlipPage({
 
   return (
     <>
-      <div className="cp-no-print mb-4 rounded-cp border border-edge bg-surface p-4 shadow-sm">
+      <div className="cp-no-print mb-4 rounded-cp border border-edge bg-surface p-4 shadow-cp">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
             <span
               aria-hidden="true"
-              className="flex size-9 shrink-0 items-center justify-center rounded-cp border border-edge bg-canvas text-primary"
+              className="flex size-9 shrink-0 items-center justify-center rounded-cp-sm bg-surface-muted text-primary"
             >
               <Printer size={17} strokeWidth={1.6} />
             </span>
@@ -52,7 +52,7 @@ export default async function PackingSlipPage({
           </div>
           <span className="flex flex-wrap gap-2">
             <Link className={buttonClass.neutral} href="/admin/orders">
-              <ArrowRight aria-hidden="true" size={15} strokeWidth={1.6} />
+              <ArrowRight aria-hidden="true" size={16} strokeWidth={1.7} />
               بازگشت به سفارش‌ها
             </Link>
             <PrintButton />

@@ -105,7 +105,7 @@ export function SocialDraftCreateForm({
 
   if (products.length === 0) {
     return (
-      <p className="text-cp-caption text-ink-muted" data-draft-create-empty>
+      <p className="text-cp-caption leading-relaxed text-ink-muted" data-draft-create-empty>
         هنوز محصولی برای ساخت پیش‌نویس نیست؛ ابتدا یک محصول بسازید.
       </p>
     );
@@ -114,7 +114,7 @@ export function SocialDraftCreateForm({
   return (
     <div className="grid gap-3" data-testid="social-draft-create">
       <div className="flex flex-wrap items-end gap-2">
-        <label className="grid min-w-56 gap-1.5 text-cp-caption font-medium text-ink">
+        <label className="grid min-w-0 flex-1 gap-1.5 text-cp-label font-semibold text-ink sm:min-w-56 sm:flex-none">
           محصول
           <select
             className={cn(compactInputClass, 'cp-code max-sm:h-12')}
@@ -140,7 +140,7 @@ export function SocialDraftCreateForm({
             })}
           </select>
         </label>
-        <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+        <label className="grid min-w-0 flex-1 gap-1.5 text-cp-label font-semibold text-ink sm:flex-none">
           کانال
           <select
             className={cn(compactInputClass, 'cp-code max-sm:h-12')}
@@ -166,7 +166,7 @@ export function SocialDraftCreateForm({
         </label>
         <button
           type="button"
-          className={cn(buttonClass.primary, 'max-sm:h-12')}
+          className={cn(buttonClass.primary, 'max-sm:w-full')}
           onClick={() => void submit()}
           disabled={state.kind === 'busy' || productId === '' || current.taken}
           data-draft-create-submit
@@ -175,10 +175,10 @@ export function SocialDraftCreateForm({
         </button>
       </div>
       {createdId !== null ? (
-        <p className="text-cp-caption text-success" role="status" data-draft-create-created>
+        <p className="flex flex-wrap items-center gap-1 text-cp-caption text-success-ink" role="status" data-draft-create-created>
           پیش‌نویس ساخته شد.{' '}
           <Link
-            className="text-ink underline underline-offset-2"
+            className="inline-flex min-h-12 items-center px-1 font-semibold text-ink underline underline-offset-4"
             href={`/admin/social/${createdId}`}
           >
             بازکردن پیش‌نویس
@@ -186,13 +186,13 @@ export function SocialDraftCreateForm({
         </p>
       ) : null}
       {current.taken ? (
-        <p className="text-cp-caption text-warning" data-draft-create-taken>
+        <p className="text-cp-caption text-warning-ink" data-draft-create-taken>
           برای این محصول در {SOCIAL_DRAFT_CHANNEL_LABELS[channel]} از قبل پیش‌نویس دارید؛
           همان را از فهرست پایین باز کنید یا کانال دیگری انتخاب کنید.
         </p>
       ) : null}
       {state.kind === 'error' ? (
-        <p className="text-cp-caption text-danger" role="status" data-draft-create-error>
+        <p className="text-cp-caption text-danger-ink" role="status" data-draft-create-error>
           {state.message}
         </p>
       ) : null}

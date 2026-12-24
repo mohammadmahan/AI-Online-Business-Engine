@@ -1,9 +1,10 @@
 'use client';
 
+import { ClipboardCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { Banner, Badge, Card, Field, buttonClass, inputClass } from '@/components/ui/primitives';
+import { Banner, Badge, Card, EmptyState, Field, buttonClass, inputClass } from '@/components/ui/primitives';
 import { formatCountFa, formatDateTimeFa, formatToman } from '@/lib/format';
 import { PRODUCT_STATUS_LABELS } from '@/lib/product-status';
 import {
@@ -121,11 +122,11 @@ export function SellerApprovalQueue({ items }: { items: ProductApprovalQueueItem
   if (items.length === 0) {
     return (
       <Card>
-        <p className="text-cp-label font-semibold text-ink">درخواستی در صف نیست</p>
-        <p className="mt-1 text-cp-caption leading-5 text-ink-muted">
-          درخواست‌های تازهٔ فروشندگان (ثبت محصول، تغییر قیمت، تغییر موجودی یا حذف) اینجا
-          نمایش داده می‌شوند.
-        </p>
+        <EmptyState
+          icon={<ClipboardCheck size={20} strokeWidth={1.7} />}
+          title="درخواستی در صف نیست"
+          description="درخواست‌های تازهٔ فروشندگان (ثبت محصول، تغییر قیمت، تغییر موجودی یا حذف) اینجا نمایش داده می‌شوند."
+        />
       </Card>
     );
   }
@@ -205,7 +206,7 @@ export function SellerApprovalQueue({ items }: { items: ProductApprovalQueueItem
                         {variants.map((variant) => (
                           <li
                             key={variant.id}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-cp border border-edge bg-canvas px-3 py-2 text-cp-label text-ink"
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-cp-sm bg-surface-muted/70 px-3 py-2.5 text-cp-label text-ink"
                           >
                             <span>
                               {variant.colorName} — {variant.size}
@@ -221,7 +222,7 @@ export function SellerApprovalQueue({ items }: { items: ProductApprovalQueueItem
                 ) : null}
 
                 {approval.action === 'EDIT_PRICE' ? (
-                  <div className="flex flex-col gap-2 rounded-cp border border-warning/40 bg-warning/5 p-3">
+                  <div className="flex flex-col gap-2 rounded-cp-sm bg-warning-soft/60 p-3">
                     <p className="text-cp-label text-ink">
                       قیمت فعلی: <span className="font-semibold">{formatToman(product.basePrice)}</span>
                     </p>
@@ -235,7 +236,7 @@ export function SellerApprovalQueue({ items }: { items: ProductApprovalQueueItem
                 ) : null}
 
                 {approval.action === 'EDIT_STOCK' ? (
-                  <div className="flex flex-col gap-2 rounded-cp border border-warning/40 bg-warning/5 p-3">
+                  <div className="flex flex-col gap-2 rounded-cp-sm bg-warning-soft/60 p-3">
                     {stockPayload === null ? (
                       <p className="text-cp-label text-ink">دادهٔ درخواست نامعتبر است.</p>
                     ) : (
@@ -245,7 +246,7 @@ export function SellerApprovalQueue({ items }: { items: ProductApprovalQueueItem
                           return (
                             <li
                               key={entry.variantId}
-                              className="flex flex-wrap items-center justify-between gap-2 rounded-cp border border-edge bg-surface px-3 py-2 text-cp-label text-ink"
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-cp-sm bg-surface px-3 py-2.5 text-cp-label text-ink"
                             >
                               <span>
                                 {variant === undefined
@@ -270,7 +271,7 @@ export function SellerApprovalQueue({ items }: { items: ProductApprovalQueueItem
                 ) : null}
 
                 {approval.action === 'DELETE' ? (
-                  <div className="flex flex-col gap-1 rounded-cp border border-danger/40 bg-danger/5 p-3">
+                  <div className="flex flex-col gap-1 rounded-cp-sm bg-danger-soft/60 p-3">
                     <p className="text-cp-label text-ink">
                       با تأیید، محصول از فروشگاه عمومی برداشته می‌شود (بایگانی)؛ تاریخچهٔ
                       سفارش‌ها حفظ می‌شود.

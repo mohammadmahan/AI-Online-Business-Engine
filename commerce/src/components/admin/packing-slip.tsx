@@ -41,8 +41,8 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
   const totals = computeTotals(order);
 
   return (
-    <article className="cp-slip overflow-hidden rounded-cp border border-edge bg-surface shadow-sm">
-      <header className="border-b border-edge bg-canvas p-6">
+    <article className="cp-slip overflow-hidden rounded-cp border border-edge bg-surface shadow-cp">
+      <header className="border-b border-edge bg-surface-muted/60 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <span className="inline-flex items-center gap-2 text-cp-caption font-semibold text-primary">
@@ -63,7 +63,7 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
               </div>
             </dl>
           </div>
-          <div className="w-full max-w-64 rounded-cp border border-edge bg-surface p-4 text-cp-label sm:w-auto sm:min-w-56">
+          <div className="w-full max-w-64 rounded-cp-sm bg-surface p-4 text-cp-label shadow-xs sm:w-auto sm:min-w-56">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-cp-caption text-ink-muted">وضعیت سفارش</span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-edge bg-surface-muted px-2.5 py-1 text-cp-caption font-semibold text-ink">
@@ -87,7 +87,7 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
         </div>
       </header>
 
-      <div className="p-6">
+      <div className="p-5 sm:p-6">
         {!totals.consistent ? (
           <div className="mb-4">
             <Banner tone="danger" title="مبلغ ثبت‌شدهٔ سفارش با جمع اقلام هم‌خوان نیست">
@@ -98,7 +98,7 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
         ) : null}
 
         <section className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-cp border border-edge p-4">
+          <div className="rounded-cp-sm bg-surface-muted/50 p-4">
             <div className="mb-3 flex items-center gap-2 border-b border-edge pb-2">
               <MapPin aria-hidden="true" size={15} strokeWidth={1.6} className="text-primary" />
               <h2 className="text-cp-label font-semibold text-ink">گیرنده</h2>
@@ -125,7 +125,7 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
             </div>
           </div>
 
-          <div className="rounded-cp border border-edge p-4">
+          <div className="rounded-cp-sm bg-surface-muted/50 p-4">
             <div className="mb-3 flex items-center gap-2 border-b border-edge pb-2">
               <CreditCard aria-hidden="true" size={15} strokeWidth={1.6} className="text-primary" />
               <h2 className="text-cp-label font-semibold text-ink">پرداخت</h2>
@@ -204,7 +204,7 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
         </div>
 
         <section className="mt-5 flex justify-end">
-          <dl className="w-full max-w-sm rounded-cp border border-edge bg-canvas p-4 text-cp-label">
+          <dl className="w-full max-w-sm rounded-cp-sm bg-surface-muted/60 p-4 text-cp-label">
             <div className="flex items-center justify-between gap-4 border-b border-edge py-2">
               <dt className="text-ink-muted">جمع اقلام</dt>
               <dd className="tabular-nums text-ink">{formatToman(totals.itemsTotal)}</dd>

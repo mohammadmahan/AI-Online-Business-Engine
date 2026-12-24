@@ -1,3 +1,4 @@
+import { LockKeyhole } from 'lucide-react';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
@@ -36,10 +37,12 @@ export default async function AdminLoginPage({
   const { next } = await searchParams;
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-md flex-col gap-2 py-4 sm:py-10">
       <PageHeader
+        eyebrow="پنل فروشگاه"
         title="ورود به پنل مدیریت"
         description="این پنل تک‌کاربره است؛ نام کاربری و گذرواژهٔ مدیر فروشگاه را وارد کنید."
+        icon={<LockKeyhole aria-hidden="true" size={20} strokeWidth={1.7} />}
       />
 
       {state.configured ? (

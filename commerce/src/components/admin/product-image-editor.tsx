@@ -9,7 +9,7 @@ import { compressImage } from '@/lib/image';
 import { galleryPreviewUrl } from '@/lib/product-images';
 import { updateProductImagesAction } from '@/server/actions/products';
 import { cn } from '@/lib/utils';
-import { Banner, Badge, buttonClass } from '@/components/ui/primitives';
+import { Banner, Badge, EmptyState, buttonClass } from '@/components/ui/primitives';
 
 /**
  * D-172 §2.1 — gallery editor for an existing product (client half).
@@ -292,7 +292,7 @@ export function ProductImageEditor({
       {/* The gallery's ONE toolbar: add, count, and the compression rule. The
           per-image controls live on each card, so the merchant never scans a
           row of buttons above a list to find the one for photo 4. */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-cp border border-edge bg-canvas p-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-cp-sm border border-edge bg-surface-muted/60 p-3">
         <div className="flex flex-wrap items-center gap-2">
           <label className={cn(buttonClass.neutral, uploadBlocked && 'opacity-50')}>
             <Upload aria-hidden="true" size={16} /> افزودن تصویر
@@ -328,9 +328,11 @@ export function ProductImageEditor({
           گالری فعلی ({formatCountFa(images.length)} تصویر)
         </h3>
         {images.length === 0 ? (
-          <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted">
-            این محصول تصویری ندارد؛ صرفه‌جویی با گالری خالی مجاز است (D-172 §1.4).
-          </p>
+          <EmptyState
+            icon={<ImageIcon size={20} strokeWidth={1.7} />}
+            title="این محصول تصویری ندارد"
+            description="افزودن تصویر اختیاری است؛ گالری خالی مجاز است (D-172 §1.4)."
+          />
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-gallery-grid>
             {images.map((image, index) => (

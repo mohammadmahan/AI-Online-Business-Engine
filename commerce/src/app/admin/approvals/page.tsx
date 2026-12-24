@@ -1,3 +1,4 @@
+import { ClipboardCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 
 import { ConnectionMissing } from '@/components/admin/connection-notice';
@@ -30,8 +31,10 @@ export default async function AdminApprovalsPage() {
     return (
       <>
         <PageHeader
+          eyebrow="فروشندگان"
           title="صف تأیید فروشندگان"
           description="درخواست‌های محصول فروشندگان: ثبت محصول تازه، تغییر قیمت، تغییر موجودی و حذف."
+          icon={<ClipboardCheck aria-hidden="true" size={20} strokeWidth={1.7} />}
         />
         <ConnectionMissing what="صف تأیید فروشندگان" />
       </>
@@ -49,8 +52,10 @@ export default async function AdminApprovalsPage() {
   return (
     <>
       <PageHeader
+        eyebrow="فروشندگان"
         title="صف تأیید فروشندگان"
         description="درخواست‌های محصول فروشندگان: ثبت محصول تازه، تغییر قیمت، تغییر موجودی و حذف. تأیید، تغییر را یک بار اعمال می‌کند؛ رد کردن، دادهٔ زنده را دست‌نخورده می‌گذارد."
+        icon={<ClipboardCheck aria-hidden="true" size={20} strokeWidth={1.7} />}
       />
       {failed ? (
         <Banner tone="danger" title="خواندن صف ممکن نشد">

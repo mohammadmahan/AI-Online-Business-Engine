@@ -1,3 +1,4 @@
+import { Bot } from 'lucide-react';
 import type { Metadata } from 'next';
 
 import { AssistantConsole } from '@/components/admin/assistant-console';
@@ -32,8 +33,10 @@ export default async function AssistantPage() {
   return (
     <>
       <PageHeader
+        eyebrow="فروش و انتشار"
         title="دستیار هوش مصنوعی"
         description="ساخت متن سه‌کاناله با موتور قطعی B7 یا پیشنهاد تک‌کاناله با مدل محلی؛ فقط برای بازبینی، بدون ذخیره یا انتشار خودکار."
+        icon={<Bot aria-hidden="true" size={20} strokeWidth={1.7} />}
       />
       <AssistantConsole products={products} />
     </>

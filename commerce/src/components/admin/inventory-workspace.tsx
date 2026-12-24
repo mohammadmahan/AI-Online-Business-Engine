@@ -16,7 +16,7 @@ import {
 import { cn } from '@/lib/utils';
 import type { InventoryRow } from '@/server/repository';
 import { updatePriceAction, updateStockAction } from '@/server/actions/inventory';
-import { Badge, Card, CardHeader, Td, Th, Table, buttonClass, inputClass } from '@/components/ui/primitives';
+import { Badge, Card, CardHeader, EmptyState, Td, Th, Table, buttonClass, inputClass } from '@/components/ui/primitives';
 
 /**
  * D-172 §2.2 — inventory & inline management.
@@ -113,7 +113,7 @@ export function InventoryWorkspace({
   return (
     <Card>
       <CardHeader
-        title="موجودی و قیمت"
+        title="فهرست گونه‌ها"
         description={`آستانهٔ «موجودی کم»: ${formatCountFa(threshold)} عدد. ویرایش درجا بدون بازخوانی صفحه ذخیره می‌شود.`}
       />
 
@@ -125,16 +125,28 @@ export function InventoryWorkspace({
               type="button"
               aria-pressed={filter === chip.key}
               className={cn(
-                'cp-target flex min-h-16 flex-col items-start justify-between gap-1 rounded-lg border px-3 py-2.5 text-start shadow-xs transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.98] focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20',
+                'cp-target flex min-h-16 flex-col items-start justify-between gap-1 rounded-cp-sm border px-3 py-2.5 text-start transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.98] focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20',
                 filter === chip.key
-                  ? 'border-primary bg-primary text-on-primary shadow-sm'
-                  : 'border-edge-strong bg-surface text-ink hover:border-ink/50 hover:bg-surface-muted hover:shadow-sm',
+                  ? 'border-primary-ink/30 bg-primary-soft text-primary-ink shadow-xs'
+                  : 'border-edge bg-surface text-ink hover:border-edge-strong/70 hover:bg-surface-muted',
               )}
               onClick={() => setFilter(chip.key)}
             >
-              <span className="text-cp-caption font-medium opacity-80">{chip.label}</span>
+              <span
+                className={cn(
+                  'text-cp-caption font-medium',
+                  filter === chip.key ? 'text-primary-ink' : 'text-ink-muted',
+                )}
+              >
+                {chip.label}
+              </span>
               <span className="flex items-center gap-1.5">
-                <span className="cp-code text-lg font-bold tabular-nums">
+                <span
+                  className={cn(
+                    'cp-code text-lg font-bold tabular-nums',
+                    filter === chip.key ? 'text-primary-ink' : 'text-ink',
+                  )}
+                >
                   {formatCountFa(chip.count)}
                 </span>
                 {chip.emphasis !== undefined &&
@@ -153,7 +165,7 @@ export function InventoryWorkspace({
           ))}
         </div>
 
-        <div className="flex flex-wrap items-end justify-between gap-2 rounded-lg border border-edge bg-canvas p-3 shadow-xs">
+        <div className="flex flex-wrap items-end justify-between gap-2 rounded-cp-sm border border-edge bg-surface-muted/60 p-3">
           <label className="grid min-w-56 flex-1 gap-1.5 text-cp-caption font-medium text-ink">
             جست‌وجو در صفحه
             <span className="relative block">
@@ -180,9 +192,11 @@ export function InventoryWorkspace({
       </section>
 
       {visible.length === 0 ? (
-        <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-4 text-cp-label text-ink-muted">
-          در این فیلتر سطری وجود ندارد.
-        </p>
+        <EmptyState
+          icon={<Search size={20} strokeWidth={1.7} />}
+          title="در این فیلتر سطری وجود ندارد"
+          description="فیلتر یا عبارت جست‌وجو را تغییر دهید."
+        />
       ) : (
         <Table
           caption="فهرست موجودی گونه‌ها"
@@ -325,7 +339,7 @@ export function InventoryWorkspace({
                       role="status"
                       className={cn(
                         'mt-1 flex items-center gap-1 text-cp-caption font-medium',
-                        message.tone === 'ok' ? 'text-success' : 'text-danger',
+                        message.tone === 'ok' ? 'text-success-ink' : 'text-danger-ink',
                       )}
                     >
                       {message.tone === 'ok' ? (

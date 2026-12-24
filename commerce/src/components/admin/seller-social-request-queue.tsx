@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { Banner, Badge, Card, Field, buttonClass, inputClass } from '@/components/ui/primitives';
+import { Banner, Badge, EmptyState, Field, buttonClass, inputClass } from '@/components/ui/primitives';
 import type { AdminSellerSocialRequestRow } from '@/lib/admin-seller-requests';
 import { formatDateTimeFa } from '@/lib/format';
 import { PRODUCT_STATUS_LABELS } from '@/lib/product-status';
@@ -141,16 +141,16 @@ export function SellerSocialRequestQueue({ items }: { items: AdminSellerSocialRe
   if (items.length === 0) {
     return (
       <div data-seller-requests-empty>
-        <p className="text-cp-label font-semibold text-ink">درخواستی در صف نیست</p>
-        <p className="mt-1 text-cp-caption leading-5 text-ink-muted">
-          درخواست‌های انتشار تلگرام فروشندگان پس از ثبت اینجا نمایش داده می‌شوند.
-        </p>
+        <EmptyState
+          title="درخواستی در صف نیست"
+          description="درخواست‌های انتشار تلگرام فروشندگان پس از ثبت اینجا نمایش داده می‌شوند."
+        />
       </div>
     );
   }
 
   return (
-    <ul className="flex flex-col gap-4" data-seller-requests-queue>
+    <ul className="divide-y divide-edge overflow-hidden rounded-cp border border-edge" data-seller-requests-queue>
       {items.map((row) => {
         const busy = busyId === row.id;
         const outcome = outcomes[row.id];
@@ -163,7 +163,7 @@ export function SellerSocialRequestQueue({ items }: { items: AdminSellerSocialRe
             data-seller-request-channel={row.channel}
             data-seller-request-existing-draft={hasExistingDraft ? row.existingDraftId : 'none'}
           >
-            <Card className="p-3 sm:p-4">
+            <div className="flex flex-col gap-4 px-3.5 py-4">
               <div className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Badge tone="warning">در انتظار بررسی</Badge>
@@ -194,7 +194,7 @@ export function SellerSocialRequestQueue({ items }: { items: AdminSellerSocialRe
                     />
                   )}
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <h3 className="break-words text-cp-heading font-bold leading-snug text-ink">
+                    <h3 className="break-words text-cp-title font-bold leading-snug text-ink">
                       {row.productTitle}
                     </h3>
                     <p className="break-all text-cp-caption text-ink-muted">
@@ -223,8 +223,8 @@ export function SellerSocialRequestQueue({ items }: { items: AdminSellerSocialRe
                 <p
                   className={
                     hasExistingDraft
-                      ? 'rounded-cp border border-warning/40 bg-warning/5 p-3 text-cp-caption leading-5 text-ink'
-                      : 'rounded-cp border border-edge bg-surface-muted p-3 text-cp-caption leading-5 text-ink-muted'
+                      ? 'rounded-cp-sm bg-warning-soft px-3 py-2.5 text-cp-caption leading-5 text-warning-ink'
+                      : 'rounded-cp-sm bg-surface-muted/70 px-3 py-2.5 text-cp-caption leading-5 text-ink-muted'
                   }
                   data-seller-request-draft-info={hasExistingDraft ? 'existing' : 'missing'}
                 >
@@ -281,7 +281,7 @@ export function SellerSocialRequestQueue({ items }: { items: AdminSellerSocialRe
                   </button>
                 </div>
               </div>
-            </Card>
+            </div>
           </li>
         );
       })}

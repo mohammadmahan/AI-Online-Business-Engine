@@ -11,36 +11,59 @@
  * gate in eslint.config.mjs blocks them anywhere else.
  */
 @theme {
-  --radius-cp: 8px;
+  --radius-cp: 12px;
+  --radius-cp-sm: 10px;
+  --radius-cp-lg: 16px;
+
+  /* Layered, quiet elevation for the panel's surfaces and overlays. */
+  --shadow-cp: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 10px 24px -18px rgb(15 23 42 / 0.22);
+  --shadow-cp-lg: 0 2px 4px 0 rgb(15 23 42 / 0.05), 0 28px 56px -28px rgb(15 23 42 / 0.32);
 
   --spacing-target-web: 24px;
-  --spacing-target-touch: 44px;
+  --spacing-target-touch: 48px;
 
   --font-sans:
     var(--font-vazirmatn), Vazirmatn, system-ui, -apple-system, 'Segoe UI',
     Tahoma, sans-serif;
 
-  --text-cp-display: 2.25rem;
-  --text-cp-heading: 1.5rem;
+  /* Persian type scale: fluid page title, calm section heading, clear labels. */
+  --text-cp-display: clamp(1.75rem, 1.45rem + 1vw, 2.25rem);
+  --text-cp-heading: 1.375rem;
+  --text-cp-title: 1.0625rem;
   --text-cp-body: 1rem;
   --text-cp-label: 0.875rem;
   --text-cp-caption: 0.75rem;
 }
 
+/*
+ * Palette roles. The five measured D-171 anchors (canvas, surface, text,
+ * text-muted, primary) keep their exact values — storefront-theme.test.ts
+ * asserts them — while hairlines, muted panels and status roles are tuned for
+ * the Operate surface and paired soft/ink state tokens carry chips and banners
+ * at >= 4.5:1.
+ */
 :root,
 [data-theme='light'] {
   color-scheme: light;
   --cp-canvas: #f8fafc;
   --cp-surface: #ffffff;
-  --cp-surface-muted: #e9eef6;
+  --cp-surface-muted: #f1f5f9;
   --cp-text: #0f172a;
   --cp-text-muted: #475569;
-  --cp-border: #dbeafe;
+  --cp-border: #e2e8f0;
   --cp-border-strong: #64748b;
   --cp-primary: #1e40af;
+  --cp-primary-soft: #e0e7ff;
+  --cp-primary-ink: #1e3a8a;
   --cp-success: #15803d;
+  --cp-success-soft: #dcfce7;
+  --cp-success-ink: #166534;
   --cp-danger: #dc2626;
+  --cp-danger-soft: #fee2e2;
+  --cp-danger-ink: #b91c1c;
   --cp-warning: #b45309;
+  --cp-warning-soft: #fef3c7;
+  --cp-warning-ink: #92400e;
   --cp-focus: #1e40af;
   --cp-on-primary: #ffffff;
   --cp-on-success: #ffffff;
@@ -50,18 +73,26 @@
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --cp-canvas: #0f172a;
-  --cp-surface: #1e293b;
-  --cp-surface-muted: #111827;
+  --cp-canvas: #0b1220;
+  --cp-surface: #131c2e;
+  --cp-surface-muted: #1b263b;
   --cp-text: #f8fafc;
   --cp-text-muted: #94a3b8;
-  --cp-border: #334155;
-  --cp-border-strong: #64748b;
-  --cp-primary: #60a5fa;
+  --cp-border: #2b3a52;
+  --cp-border-strong: #7c8ba1;
+  --cp-primary: #93c5fd;
+  --cp-primary-soft: #1e3a8a;
+  --cp-primary-ink: #dbeafe;
   --cp-success: #4ade80;
+  --cp-success-soft: #14532d;
+  --cp-success-ink: #bbf7d0;
   --cp-danger: #f87171;
-  --cp-warning: #f59e0b;
-  --cp-focus: #60a5fa;
+  --cp-danger-soft: #7f1d1d;
+  --cp-danger-ink: #fecaca;
+  --cp-warning: #fbbf24;
+  --cp-warning-soft: #78350f;
+  --cp-warning-ink: #fde68a;
+  --cp-focus: #93c5fd;
   --cp-on-primary: #0f172a;
   --cp-on-success: #0f172a;
   --cp-on-danger: #0f172a;
@@ -77,9 +108,17 @@
   --color-edge: var(--cp-border);
   --color-edge-strong: var(--cp-border-strong);
   --color-primary: var(--cp-primary);
+  --color-primary-soft: var(--cp-primary-soft);
+  --color-primary-ink: var(--cp-primary-ink);
   --color-success: var(--cp-success);
+  --color-success-soft: var(--cp-success-soft);
+  --color-success-ink: var(--cp-success-ink);
   --color-danger: var(--cp-danger);
+  --color-danger-soft: var(--cp-danger-soft);
+  --color-danger-ink: var(--cp-danger-ink);
   --color-warning: var(--cp-warning);
+  --color-warning-soft: var(--cp-warning-soft);
+  --color-warning-ink: var(--cp-warning-ink);
   --color-focus: var(--cp-focus);
   --color-on-primary: var(--cp-on-primary);
   --color-on-success: var(--cp-on-success);
@@ -98,7 +137,7 @@
     color: var(--cp-text);
     font-family: var(--font-sans);
     font-size: var(--text-cp-body);
-    line-height: 1.5;
+    line-height: 1.7;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -113,13 +152,13 @@
   h6 {
     font-family: var(--font-sans);
     font-weight: 700;
-    line-height: 1.4;
+    line-height: 1.35;
   }
 
   :focus-visible {
     outline: 2px solid var(--cp-focus);
     outline-offset: 2px;
-    border-radius: 4px;
+    border-radius: 6px;
   }
 
   /* Form controls inherit the token palette instead of the UA default. */
@@ -133,11 +172,19 @@
 }
 
 @layer utilities {
-  /* D-177 Step 4: the merchant panel keeps the 44px target at every pointer.
-     On a desktop it was 24px, which measured 32–42px on real controls. */
+  /* The merchant panel keeps a 48px touch floor at every pointer (D-198 /
+     redesign 2026-12-24): buttons, inputs and selects never measure below it. */
   .cp-target {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  /* Native <select> and datetime controls on macOS ignore min-height and size
+     themselves from the font box (measured 44–47px), so single-line controls
+     carry an explicit height while textareas keep their row height. */
+  select.cp-target,
+  input.cp-target:not([type='checkbox']):not([type='radio']) {
+    height: 48px;
   }
 
   /* D-205 Phase 1 — the seller panel's 48px touch floor. `cp-target` is
@@ -168,12 +215,20 @@
   /* Headline metric in a stat card: one line, tabular, tighter than display. */
   .cp-stat {
     color: var(--cp-text);
-    font-size: clamp(1.5rem, 1.2rem + 0.8vw, 1.875rem);
+    font-size: clamp(1.625rem, 1.35rem + 0.9vw, 2rem);
     font-weight: 700;
     line-height: 1.15;
     letter-spacing: -0.01em;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Quiet uppercase-free eyebrow for section labels in Persian. */
+  .cp-eyebrow {
+    font-size: var(--text-cp-caption);
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--cp-text-muted);
   }
 
   /* Latin machine values (SKU, coupon code, tracking code) inside RTL text. */

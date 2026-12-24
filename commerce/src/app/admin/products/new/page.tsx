@@ -1,3 +1,4 @@
+import { PackagePlus } from 'lucide-react';
 import type { Metadata } from 'next';
 
 import { ConnectionMissing } from '@/components/admin/connection-notice';
@@ -27,8 +28,10 @@ export default async function NewProductPage() {
   return (
     <>
       <PageHeader
+        eyebrow="کاتالوگ"
         title="افزودن محصول"
         description="«ورودی محصول هوشمند» (D-172 §2.1): مشخصات، ماتریس رنگ و سایز، و تصویرها."
+        icon={<PackagePlus aria-hidden="true" size={20} strokeWidth={1.7} />}
       />
 
       {repository === null ? (

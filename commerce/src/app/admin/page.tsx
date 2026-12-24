@@ -1,4 +1,4 @@
-import { Boxes, ClipboardList, ListChecks, Wallet } from 'lucide-react';
+import { Boxes, ClipboardList, LayoutDashboard, ListChecks, Plus, Wallet } from 'lucide-react';
 import type { Route } from 'next';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -11,6 +11,7 @@ import {
   Badge,
   Card,
   CardHeader,
+  EmptyState,
   PageHeader,
   Table,
   Td,
@@ -174,10 +175,13 @@ export default async function AdminOverviewPage() {
   return (
     <>
       <PageHeader
+        eyebrow="پنل فروشگاه"
         title="نمای کلی"
         description="فروش، سفارش‌ها، موجودی و وضعیت محصولات فروشگاه."
+        icon={<LayoutDashboard aria-hidden="true" size={20} strokeWidth={1.7} />}
         action={
-          <Link className={buttonClass.neutral} href="/admin/products/new">
+          <Link className={buttonClass.primary} href="/admin/products/new">
+            <Plus aria-hidden="true" size={16} strokeWidth={1.8} />
             افزودن محصول
           </Link>
         }
@@ -206,17 +210,20 @@ export default async function AdminOverviewPage() {
             title="نیازمند رسیدگی"
             description="همین حالا، با شمار واقعی از همان دادهٔ صفحه."
           />
-          <ul className="flex flex-col gap-2">
+          <ul className="divide-y divide-edge overflow-hidden rounded-cp border border-edge">
             {attentionRows.map((row) => (
               <li
                 key={row.label}
-                className="flex items-center justify-between gap-2 rounded-cp border border-edge px-3 py-2"
+                className="flex min-h-12 items-center justify-between gap-2 ps-3 pe-1"
                 data-attention-row={row.label}
               >
-                <span className="text-cp-label text-ink">{row.label}</span>
-                <span className="flex items-center gap-2">
+                <span className="min-w-0 truncate text-cp-label text-ink">{row.label}</span>
+                <span className="flex shrink-0 items-center gap-1">
                   <span className="cp-code tabular-nums">{formatCountFa(row.count)}</span>
-                  <Link className="text-cp-caption text-primary underline" href={row.href}>
+                  <Link
+                    className="inline-flex min-h-12 items-center rounded-cp-sm px-2 text-cp-caption font-semibold text-primary-ink underline-offset-4 hover:underline"
+                    href={row.href}
+                  >
                     {row.action}
                   </Link>
                 </span>
@@ -237,12 +244,12 @@ export default async function AdminOverviewPage() {
           }
         />
         {recentOrders.length === 0 ? (
-          <p
-            className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted"
-            data-recent-orders-empty
-          >
-            هنوز سفارشی ثبت نشده است؛ با نخستین سفارش این فهرست پر می‌شود.
-          </p>
+          <div data-recent-orders-empty>
+            <EmptyState
+              title="هنوز سفارشی ثبت نشده است"
+              description="با نخستین سفارش، این فهرست پر می‌شود."
+            />
+          </div>
         ) : (
           <Table
             caption="آخرین سفارش‌ها"
@@ -315,12 +322,12 @@ export default async function AdminOverviewPage() {
             description="گونه‌هایی با موجودی ۱ تا ۳ عدد، کم‌ترین موجودی اول."
           />
           {overview.lowStock.items.length === 0 ? (
-            <p
-              className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted"
-              data-low-stock-empty
-            >
-              هیچ گونه‌ای زیر آستانهٔ موجودی کم نیست.
-            </p>
+            <div data-low-stock-empty>
+              <EmptyState
+                title="هیچ گونه‌ای زیر آستانهٔ موجودی کم نیست"
+                description="موجودی همهٔ گونه‌ها بالاتر از حد هشدار است."
+              />
+            </div>
           ) : (
             <Table
               compact
@@ -362,12 +369,12 @@ export default async function AdminOverviewPage() {
             description="تعداد فروش‌رفته از سفارش‌های پرداخت‌شده تا تحویل‌شده."
           />
           {overview.topSellers.length === 0 ? (
-            <p
-              className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted"
-              data-top-sellers-empty
-            >
-              هنوز سفارش پرداخت‌شده‌ای ثبت نشده است.
-            </p>
+            <div data-top-sellers-empty>
+              <EmptyState
+                title="هنوز سفارش پرداخت‌شده‌ای ثبت نشده است"
+                description="پس از نخستین پرداخت، پرفروش‌ترین محصول‌ها اینجا می‌آیند."
+              />
+            </div>
           ) : (
             <Table
               compact
@@ -396,14 +403,14 @@ export default async function AdminOverviewPage() {
             title="تفکیک روش پرداخت"
             description="پرداخت آنلاین در برابر پرداخت در محل؛ مبلغ در محل پس از تحویل نقد می‌شود."
           />
-          <dl className="grid gap-2">
-            <div className="flex items-center justify-between gap-2 rounded-cp border border-edge px-3 py-2">
+          <dl className="divide-y divide-edge overflow-hidden rounded-cp border border-edge">
+            <div className="flex min-h-12 items-center justify-between gap-2 px-3 py-2">
               <dt className="text-cp-label text-ink">آنلاین</dt>
               <dd className="cp-code tabular-nums" data-revenue-online>
                 {formatToman(overview.revenue.online)}
               </dd>
             </div>
-            <div className="flex items-center justify-between gap-2 rounded-cp border border-edge px-3 py-2">
+            <div className="flex min-h-12 items-center justify-between gap-2 px-3 py-2">
               <dt className="text-cp-label text-ink">در محل</dt>
               <dd className="cp-code tabular-nums" data-revenue-cod>
                 {formatToman(overview.revenue.cashOnDelivery)}
@@ -427,14 +434,15 @@ export default async function AdminOverviewPage() {
           }
         />
         {products.length === 0 ? (
-          <div className="flex flex-col items-start gap-3 rounded-cp border border-dashed border-edge-strong bg-surface-muted p-4">
-            <p className="text-cp-label text-ink-muted">
-              هنوز محصولی ثبت نشده است؛ از «افزودن محصول» شروع کنید.
-            </p>
-            <Link className={buttonClass.primary} href="/admin/products/new">
-              افزودن محصول
-            </Link>
-          </div>
+          <EmptyState
+            title="هنوز محصولی ثبت نشده است"
+            description="از «افزودن محصول» شروع کنید تا کاتالوگ فروشگاه ساخته شود."
+            action={
+              <Link className={buttonClass.primary} href="/admin/products/new">
+                افزودن محصول
+              </Link>
+            }
+          />
         ) : (
           <Table
             caption="تازه‌ترین محصول‌ها"
@@ -452,7 +460,7 @@ export default async function AdminOverviewPage() {
                 <Td>
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <Link
-                      className="font-medium text-ink underline-offset-4 hover:underline"
+                      className="inline-flex min-h-12 items-center font-semibold text-ink underline-offset-4 hover:underline"
                       href={`/admin/products/${product.id}/edit`}
                     >
                       {product.title}

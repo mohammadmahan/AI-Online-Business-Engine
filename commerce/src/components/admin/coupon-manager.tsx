@@ -17,6 +17,7 @@ import {
   Banner,
   Card,
   CardHeader,
+  EmptyState,
   Field,
   Table,
   Td,
@@ -157,20 +158,20 @@ export function CouponManager({ coupons }: { coupons: CouponView[] }) {
 
       <section
         aria-label="خلاصهٔ کدهای تخفیف"
-        className="grid grid-cols-2 gap-px overflow-hidden rounded-cp border border-edge bg-edge shadow-sm sm:grid-cols-4"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-cp border border-edge bg-edge shadow-cp sm:grid-cols-4"
       >
         {tiles.map((tile) => (
-          <div key={tile.key} className="flex flex-col gap-1 bg-surface p-4">
-            <span className="flex items-center gap-1.5 text-cp-caption font-medium text-ink-muted">
+          <div key={tile.key} className="flex min-w-0 flex-col gap-1 bg-surface p-3.5 sm:p-4">
+            <span className="flex items-center gap-2 text-cp-caption font-medium leading-5 text-ink-muted">
               <span
                 aria-hidden="true"
-                className="flex size-6 items-center justify-center rounded-cp border border-edge bg-canvas text-ink-muted"
+                className="flex size-8 shrink-0 items-center justify-center rounded-cp-sm border border-edge bg-surface-muted text-ink-muted"
               >
                 {tile.icon}
               </span>
               {tile.label}
             </span>
-            <span className="cp-stat mt-1">{formatCountFa(stateCounts[tile.key])}</span>
+            <span className="cp-stat mt-1.5">{formatCountFa(stateCounts[tile.key])}</span>
           </div>
         ))}
       </section>
@@ -278,12 +279,12 @@ export function CouponManager({ coupons }: { coupons: CouponView[] }) {
               </Field>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-4">
+          <div className="flex flex-col gap-2 border-t border-edge pt-4 sm:flex-row sm:items-center">
             <button type="submit" className={buttonClass.primary} disabled={creating}>
-              <Plus aria-hidden="true" size={15} strokeWidth={1.6} />
+              <Plus aria-hidden="true" size={16} strokeWidth={1.8} />
               {creating ? 'در حال ثبت…' : 'ثبت کد تخفیف'}
             </button>
-            <p className="text-cp-caption text-ink-muted">
+            <p className="text-cp-caption leading-relaxed text-ink-muted">
               وضعیت هر کد از تاریخ انقضا و سقف استفاده محاسبه می‌شود.
             </p>
           </div>
@@ -296,9 +297,11 @@ export function CouponManager({ coupons }: { coupons: CouponView[] }) {
           description="وضعیت هر کد از تاریخ انقضا و سقف استفاده محاسبه می‌شود."
         />
         {coupons.length === 0 ? (
-          <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-4 text-cp-label text-ink-muted">
-            هنوز کد تخفیفی ثبت نشده است.
-          </p>
+          <EmptyState
+            icon={<Percent size={20} strokeWidth={1.7} />}
+            title="هنوز کد تخفیفی ثبت نشده است"
+            description="از فرم بالا نخستین کد درصدی یا مبلغ ثابت را بسازید."
+          />
         ) : (
           <Table
             caption="فهرست کدهای تخفیف"

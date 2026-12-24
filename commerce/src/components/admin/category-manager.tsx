@@ -9,6 +9,7 @@ import {
   Banner,
   Card,
   CardHeader,
+  EmptyState,
   Field,
   buttonClass,
   inputClass,
@@ -83,16 +84,16 @@ function CategoryCard({ node, path }: { node: CategoryNode; path: ReadonlySet<st
   return (
     <li className="min-w-0">
       <article
-        className="rounded-cp border border-edge bg-canvas p-3 transition-colors duration-150 hover:border-edge-strong"
+        className="rounded-cp-sm border border-edge bg-surface p-3.5 transition-colors duration-150 hover:border-edge-strong/70"
         data-category-card={row.id}
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex min-w-0 items-start gap-2.5">
             <span
               aria-hidden="true"
-              className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-cp border border-edge bg-surface text-primary"
+              className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-cp-sm bg-primary-soft text-primary-ink"
             >
-              <FolderTree size={15} strokeWidth={1.6} />
+              <FolderTree size={16} strokeWidth={1.7} />
             </span>
             <div className="min-w-0">
               <p className="break-words font-semibold leading-snug text-ink">{row.name}</p>
@@ -101,7 +102,7 @@ function CategoryCard({ node, path }: { node: CategoryNode; path: ReadonlySet<st
               </p>
             </div>
           </div>
-          <Badge tone="neutral">
+          <Badge tone={row.productCount > 0 ? 'primary' : 'neutral'}>
             <Package aria-hidden="true" size={12} strokeWidth={1.6} />
             {row.productCount > 0
               ? `${formatCountFa(row.productCount)} محصول`
@@ -113,13 +114,13 @@ function CategoryCard({ node, path }: { node: CategoryNode; path: ReadonlySet<st
           <p className="mt-2 text-cp-caption leading-relaxed text-ink-muted">{row.description}</p>
         )}
 
-        <p className="mt-2 border-t border-edge pt-2 text-cp-caption text-ink-muted">
+        <p className="mt-2.5 border-t border-edge pt-2 text-cp-caption text-ink-muted">
           ساخته‌شده: {formatDateFa(row.createdAt)}
         </p>
       </article>
 
       {node.children.length > 0 ? (
-        <ul className="mt-2 flex flex-col gap-2 border-s-2 border-edge ps-3">
+        <ul className="mt-2 flex flex-col gap-2 border-s-2 border-primary/25 ps-3">
           {node.children.map((child) => (
             <CategoryCard key={child.row.id} node={child} path={nextPath} />
           ))}
@@ -219,12 +220,12 @@ export function CategoryManager({ categories }: { categories: CategoryAdminRow[]
                 onChange={(event) => setDescription(event.target.value)}
               />
             </Field>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col gap-2 border-t border-edge pt-4 sm:flex-row sm:items-center">
               <button type="submit" className={buttonClass.primary} disabled={busy}>
-                <Plus aria-hidden="true" size={15} strokeWidth={1.6} />
+                <Plus aria-hidden="true" size={16} strokeWidth={1.8} />
                 {busy ? 'در حال ثبت…' : 'ثبت دسته'}
               </button>
-              <p className="text-cp-caption text-ink-muted">
+              <p className="text-cp-caption leading-relaxed text-ink-muted">
                 زیرشاخه‌های موجود در درخت کنار دستهٔ والد نمایش داده می‌شوند.
               </p>
             </div>
@@ -243,11 +244,13 @@ export function CategoryManager({ categories }: { categories: CategoryAdminRow[]
             }
           />
           {categories.length === 0 ? (
-            <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-4 text-cp-label text-ink-muted">
-              هنوز دسته‌ای ثبت نشده است. فرم را پر کنید تا فرم افزودن محصول فعال شود.
-            </p>
+            <EmptyState
+              icon={<FolderTree size={20} strokeWidth={1.7} />}
+              title="هنوز دسته‌ای ثبت نشده است"
+              description="فرم را پر کنید تا فرم افزودن محصول فعال شود."
+            />
           ) : (
-            <ul className="flex flex-col gap-3" aria-label="درخت دسته‌بندی‌ها">
+            <ul className="flex flex-col gap-3 rounded-cp border border-edge bg-surface-muted/50 p-3" aria-label="درخت دسته‌بندی‌ها">
               {tree.map((node) => (
                 <CategoryCard key={node.row.id} node={node} path={new Set()} />
               ))}

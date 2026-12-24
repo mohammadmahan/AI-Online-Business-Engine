@@ -559,7 +559,7 @@ export function ProductIngestionForm({
         so Enter still submits.
       */}
       <div
-        className="sticky bottom-0 z-20 -mx-1 flex flex-wrap items-center justify-between gap-3 rounded-cp border border-edge bg-surface/95 px-3 py-2 shadow-sm backdrop-blur-sm"
+        className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-cp border border-edge bg-surface/95 px-4 py-3 shadow-cp-lg backdrop-blur-sm"
         data-form-actions
       >
         <button type="submit" className={buttonClass.primary} disabled={result.kind === 'busy'}>

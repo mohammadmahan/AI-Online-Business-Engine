@@ -19,7 +19,7 @@ import type { OrderListItem } from '@/server/repository';
 import { setTrackingCodeAction, transitionOrderAction } from '@/server/actions/orders';
 import { Modal } from '@/components/ui/dialog';
 import { useOpenerFocusReturn } from '@/components/ui/use-opener-focus';
-import { Badge, Card, CardHeader, Table, Td, Th, buttonClass, inputClass } from '@/components/ui/primitives';
+import { Badge, Card, CardHeader, EmptyState, Table, Td, Th, buttonClass, inputClass } from '@/components/ui/primitives';
 
 /**
  * D-172 §2.3 — order list, status transitions and the tracking code.
@@ -171,9 +171,11 @@ export function OrderWorkspace({
       />
 
       {orders.length === 0 ? (
-        <p className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-4 text-cp-label text-ink-muted">
-          {emptyMessage}
-        </p>
+        <EmptyState
+          icon={<ClipboardList size={20} strokeWidth={1.7} />}
+          title={emptyMessage}
+          description="سفارش‌های تازه پس از ثبت در فروشگاه اینجا فهرست می‌شوند."
+        />
       ) : (
         <Table
           caption="فهرست سفارش‌ها"
@@ -315,7 +317,7 @@ export function OrderWorkspace({
                         role="status"
                         className={cn(
                           'text-cp-caption font-medium',
-                          message.tone === 'ok' ? 'text-success' : 'text-danger',
+                          message.tone === 'ok' ? 'text-success-ink' : 'text-danger-ink',
                         )}
                       >
                         {message.text}
@@ -415,7 +417,7 @@ export function OrderWorkspace({
           <p
             id={TRACKING_ERROR_ID}
             role="alert"
-            className="mt-2 text-cp-caption font-medium text-danger"
+            className="mt-2 text-cp-caption font-medium text-danger-ink"
           >
             {trackingError}
           </p>

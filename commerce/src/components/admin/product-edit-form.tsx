@@ -497,7 +497,7 @@ export function ProductEditForm({
             controls are never covered by a sticky overlay while scrolling.
           */}
           <div
-            className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-cp border border-edge bg-surface px-3 py-2 shadow-sm"
+            className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-cp-sm border border-edge bg-surface-muted/60 p-3"
             data-form-actions
           >
             <div className="flex flex-wrap items-center gap-2">

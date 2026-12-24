@@ -158,7 +158,7 @@ function PostRow({
 
   return (
     <div
-      className="grid gap-2 rounded-cp border border-edge bg-surface-muted p-3"
+      className="grid gap-2 rounded-cp-sm bg-surface-muted/70 p-3"
       data-post-field={post.id}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -177,12 +177,12 @@ function PostRow({
         {post.value}
       </p>
       {copied ? (
-        <p className="text-cp-caption text-success" role="status" data-post-copy-status={post.id}>
+        <p className="text-cp-caption text-success-ink" role="status" data-post-copy-status={post.id}>
           {post.successMessage}
         </p>
       ) : null}
       {copyFailed ? (
-        <p className="text-cp-caption text-danger" role="status" data-post-copy-status={post.id}>
+        <p className="text-cp-caption text-danger-ink" role="status" data-post-copy-status={post.id}>
           {post.failureMessage}
         </p>
       ) : null}
@@ -244,7 +244,7 @@ function ApplyConfirm({
       aria-modal="false"
       aria-labelledby="apply-confirm-title"
       aria-describedby="apply-confirm-body"
-      className="grid gap-2 rounded-cp border border-danger/40 bg-surface p-3"
+      className="grid gap-2 rounded-cp-sm border border-danger-ink/25 bg-danger-soft/50 p-3"
       data-apply-confirm
     >
       <p id="apply-confirm-title" className="text-cp-label font-semibold text-ink">
@@ -419,7 +419,7 @@ export function CopyPreviewView({
             {sections.map((section) => (
               <section
                 key={section.id}
-                className="grid gap-2 rounded-cp border border-edge p-3"
+                className="grid gap-2 rounded-cp-sm bg-surface-muted/50 p-3"
                 data-channel={section.id}
               >
                 <header className="flex flex-wrap items-baseline gap-2">
@@ -443,7 +443,7 @@ export function CopyPreviewView({
             ))}
 
             {applyToProduct !== undefined ? (
-              <div className="grid gap-2 rounded-cp border border-edge bg-surface-muted p-3">
+              <div className="grid gap-2 rounded-cp-sm bg-surface-muted/70 p-3">
                 <button
                   ref={applyButtonRef}
                   type="button"

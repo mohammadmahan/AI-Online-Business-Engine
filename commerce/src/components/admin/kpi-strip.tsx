@@ -49,9 +49,16 @@ export interface KpiTile {
 
 const TONE_TEXT: Record<KpiTone, string> = {
   neutral: 'text-ink',
-  money: 'text-success',
-  warning: 'text-warning',
-  danger: 'text-danger',
+  money: 'text-success-ink',
+  warning: 'text-warning-ink',
+  danger: 'text-danger-ink',
+};
+
+const TONE_ICON: Record<KpiTone, string> = {
+  neutral: 'border-edge bg-surface-muted text-ink-muted',
+  money: 'border-success-ink/20 bg-success-soft text-success-ink',
+  warning: 'border-warning-ink/20 bg-warning-soft text-warning-ink',
+  danger: 'border-danger-ink/20 bg-danger-soft text-danger-ink',
 };
 
 function TrendBadge({ trend }: { trend: Trend }) {
@@ -86,10 +93,13 @@ function Tile({ tile }: { tile: KpiTile }) {
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-cp-caption font-medium text-ink-muted">
+        <span className="flex min-w-0 items-center gap-2 text-cp-caption font-medium leading-5 text-ink-muted">
           <span
             aria-hidden="true"
-            className="flex size-7 items-center justify-center rounded-cp border border-edge bg-canvas text-ink-muted"
+            className={cn(
+              'flex size-8 shrink-0 items-center justify-center rounded-cp-sm border',
+              TONE_ICON[tile.tone ?? 'neutral'],
+            )}
           >
             {tile.icon}
           </span>
@@ -128,11 +138,11 @@ function Tile({ tile }: { tile: KpiTile }) {
   );
 
   return tile.href === undefined ? (
-    <div className="bg-surface p-4">{body}</div>
+    <div className="min-w-0 bg-surface p-3.5 sm:p-4">{body}</div>
   ) : (
     <Link
       href={tile.href}
-      className="group block bg-surface p-4 transition-colors duration-150 hover:bg-canvas"
+      className="group block min-w-0 bg-surface p-3.5 transition-colors duration-150 hover:bg-surface-muted/60 sm:p-4"
       data-kpi-tile={tile.id}
     >
       {body}
@@ -148,7 +158,7 @@ export function KpiStrip({ tiles }: { tiles: readonly KpiTile[] }) {
       // not from per-child border rules: those produced a double line between
       // neighbouring tiles and a stray full box around the first one (measured
       // at 1280). One mechanism, every breakpoint.
-      className="mb-4 grid grid-cols-1 gap-px overflow-hidden rounded-cp border border-edge bg-edge shadow-sm sm:grid-cols-2 lg:grid-cols-4"
+      className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-cp border border-edge bg-edge shadow-cp lg:grid-cols-4"
     >
       {tiles.map((tile) => (
         <Tile key={tile.id} tile={tile} />

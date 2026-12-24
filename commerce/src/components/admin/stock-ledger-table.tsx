@@ -5,6 +5,7 @@ import {
   Card,
   CardHeader,
   Code,
+  EmptyState,
   Table,
   Td,
   Th,
@@ -64,12 +65,9 @@ export function StockLedgerTable({
         }
       />
       {rows.length === 0 ? (
-        <p
-          className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-3 text-cp-label text-ink-muted"
-          data-stock-ledger-empty
-        >
-          {emptyMessage}
-        </p>
+        <div data-stock-ledger-empty>
+          <EmptyState title={emptyMessage} />
+        </div>
       ) : (
         <Table
           caption={caption}
@@ -120,7 +118,7 @@ export function StockLedgerTable({
                 <span
                   className={cn(
                     'cp-code font-semibold tabular-nums',
-                    row.quantityDelta > 0 ? 'text-success' : 'text-danger',
+                    row.quantityDelta > 0 ? 'text-success-ink' : 'text-danger-ink',
                   )}
                   data-stock-movement-delta={row.quantityDelta}
                 >
@@ -150,7 +148,7 @@ export function StockLedgerTable({
                     <span className="text-cp-caption text-ink-muted">—</span>
                   ) : (
                     <Link
-                      className="cp-code text-primary underline underline-offset-4"
+                      className="cp-code inline-flex min-h-12 items-center text-primary-ink underline underline-offset-4"
                       href={`/admin/orders/${row.orderId}/slip`}
                     >
                       {orderReference(row.orderId)}

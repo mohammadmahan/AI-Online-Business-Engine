@@ -1,3 +1,4 @@
+import { Share2 } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
@@ -7,7 +8,7 @@ import { SellerSocialRequestQueue } from '@/components/admin/seller-social-reque
 import { SocialDraftCreateForm } from '@/components/admin/social-draft-create-form';
 import { SocialDraftHistoryLine } from '@/components/admin/social-draft-history';
 import { TelegramButtonsConfigWarnings } from '@/components/admin/social-telegram-buttons-preview';
-import { Badge, Banner, Card, CardHeader, PageHeader, buttonClass } from '@/components/ui/primitives';
+import { Badge, Banner, Card, CardHeader, EmptyState, PageHeader, buttonClass } from '@/components/ui/primitives';
 import { buildAdminSellerSocialRequestRows } from '@/lib/admin-seller-requests';
 import { formatCountFa } from '@/lib/format';
 import { telegramButtonsConfig } from '@/lib/social-publish-buttons';
@@ -73,8 +74,10 @@ export default async function SocialWorkspacePage() {
     return (
       <>
         <PageHeader
+          eyebrow="فروش و انتشار"
           title="انتشار شبکه‌های اجتماعی"
           description="پیش‌نویس، تأیید و صف انتشار شبکه‌های اجتماعی."
+          icon={<Share2 aria-hidden="true" size={20} strokeWidth={1.7} />}
         />
         <ConnectionMissing what="کارگاه انتشار" />
       </>
@@ -145,10 +148,12 @@ export default async function SocialWorkspacePage() {
   return (
     <>
       <PageHeader
+        eyebrow="فروش و انتشار"
         title="انتشار شبکه‌های اجتماعی"
         description="پیش‌نویس قابل ویرایش، پیش‌نمایش، تأیید نسخهٔ دقیق و صف انتشار تلگرام و اینستاگرام."
+        icon={<Share2 aria-hidden="true" size={20} strokeWidth={1.7} />}
         action={
-          <Link className={`${buttonClass.neutral} max-sm:h-12`} href="/admin/jobs">
+          <Link className={buttonClass.neutral} href="/admin/jobs">
             گزارش همهٔ کارها
           </Link>
         }
@@ -198,11 +203,14 @@ export default async function SocialWorkspacePage() {
           action={<Badge tone="neutral">{formatCountFa(items.length)} پیش‌نویس</Badge>}
         />
         {items.length === 0 ? (
-          <p className="text-cp-body text-ink-muted" data-draft-list-empty>
-            هنوز پیش‌نویسی نساخته‌اید. از فرم بالا یکی بسازید.
-          </p>
+          <div data-draft-list-empty>
+            <EmptyState
+              title="هنوز پیش‌نویسی نساخته‌اید"
+              description="از فرم «پیش‌نویس تازه» یکی بسازید تا اینجا برای ویرایش و تأیید بیاید."
+            />
+          </div>
         ) : (
-          <ul className="grid gap-2">
+          <ul className="divide-y divide-edge overflow-hidden rounded-cp border border-edge">
             {items.map((item) => {
               const state = draftStateLabel(item);
               const problem = draftApprovalProblem(item.draft);
@@ -213,13 +221,13 @@ export default async function SocialWorkspacePage() {
               return (
                 <li
                   key={item.draft.id}
-                  className="grid gap-1 rounded-cp border border-edge bg-surface-muted p-3"
+                  className="grid gap-1.5 px-3.5 py-3.5 transition-colors duration-150 hover:bg-surface-muted/50"
                   data-draft-row={item.draft.id}
                   data-draft-revision={item.draft.revision}
                 >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <Link
-                      className="text-cp-label font-semibold text-ink underline-offset-2 hover:underline"
+                      className="inline-flex min-h-12 items-center text-cp-label font-semibold text-ink underline-offset-4 hover:underline"
                       href={`/admin/social/${item.draft.id}`}
                       data-draft-open
                     >

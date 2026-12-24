@@ -1,3 +1,4 @@
+import { Tags } from 'lucide-react';
 import type { Metadata } from 'next';
 
 import { CategoryManager } from '@/components/admin/category-manager';
@@ -24,8 +25,10 @@ export default async function CategoriesPage() {
     return (
       <>
         <PageHeader
+          eyebrow="کاتالوگ"
           title="دسته‌بندی‌ها"
           description="دسته‌های فروشگاه؛ پیش‌نیاز ثبت محصول."
+          icon={<Tags aria-hidden="true" size={20} strokeWidth={1.7} />}
         />
         <ConnectionMissing what="فهرست دسته‌بندی‌ها" />
       </>
@@ -37,8 +40,10 @@ export default async function CategoriesPage() {
   return (
     <>
       <PageHeader
+        eyebrow="کاتالوگ"
         title="دسته‌بندی‌ها"
         description="دسته‌ای بسازید تا محصول بتواند به آن تعلق بگیرد. نشانی دسته، آدرس فیلتر فروشگاه است."
+        icon={<Tags aria-hidden="true" size={20} strokeWidth={1.7} />}
       />
       <CategoryManager categories={categories} />
     </>

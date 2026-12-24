@@ -1,10 +1,11 @@
+import { Images } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { ConnectionMissing } from '@/components/admin/connection-notice';
 import { ProductImageEditor } from '@/components/admin/product-image-editor';
-import { Badge, PageHeader, Placeholder, buttonClass } from '@/components/ui/primitives';
+import { Badge, Card, PageHeader, Placeholder, buttonClass } from '@/components/ui/primitives';
 import { PRODUCT_STATUS_LABELS } from '@/lib/product-status';
 import { isUuid } from '@/lib/validation';
 import { getRepository } from '@/server/db-context';
@@ -44,10 +45,12 @@ export default async function ProductImagesPage({
   return (
     <>
       <PageHeader
+        eyebrow="کاتالوگ"
         title="تصویرهای محصول"
         description="افزودن، جابه‌جایی، انتخاب تصویر اصلی و حذف پیوست تصویرها (D-172 §2.1)."
+        icon={<Images aria-hidden="true" size={20} strokeWidth={1.7} />}
         action={
-          <Link className={buttonClass.neutral} href="/admin">
+          <Link className={buttonClass.neutral} href="/admin/products">
             بازگشت به فهرست محصولات
           </Link>
         }
@@ -90,7 +93,7 @@ async function ProductEditor({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="flex flex-wrap items-center gap-2 rounded-cp border border-edge bg-surface-muted p-3 text-cp-label text-ink-muted">
+      <p className="flex flex-wrap items-center gap-2 rounded-cp-sm border border-edge bg-surface-muted/70 px-3.5 py-3 text-cp-label text-ink-muted">
         <span className="font-semibold text-ink">{product.title}</span>
         <span className="cp-code">{product.slug}</span>
         <Badge
@@ -107,11 +110,13 @@ async function ProductEditor({
         </Badge>
       </p>
 
-      <ProductImageEditor
-        productId={product.productId}
-        initialImages={product.images}
-        uploadBlocked={mediaUploadBlocked}
-      />
+      <Card>
+        <ProductImageEditor
+          productId={product.productId}
+          initialImages={product.images}
+          uploadBlocked={mediaUploadBlocked}
+        />
+      </Card>
     </div>
   );
 }

@@ -62,12 +62,12 @@ export const INTERVAL_UNIT_LABELS: Record<IntervalUnit, string> = {
 /** One status, one colour. A badge never says "possibly sent" as success. */
 export const JOB_STATUS_TONES: Record<SocialPublishJobStatus, string> = {
   PENDING: 'text-ink',
-  RUNNING: 'text-warning',
-  COMPLETED: 'text-success',
-  FAILED: 'text-danger',
+  RUNNING: 'text-warning-ink',
+  COMPLETED: 'text-success-ink',
+  FAILED: 'text-danger-ink',
   CANCELLED: 'text-ink-muted',
-  SKIPPED_OUT_OF_STOCK: 'text-warning',
-  DEAD_LETTER: 'text-danger',
+  SKIPPED_OUT_OF_STOCK: 'text-warning-ink',
+  DEAD_LETTER: 'text-danger-ink',
 };
 
 /**
@@ -353,7 +353,7 @@ export function SocialScheduleFields({
         {modes.map((mode) => (
           <label
             key={mode}
-            className="flex min-h-11 cursor-pointer items-center gap-2 text-cp-caption font-medium text-ink"
+            className="flex min-h-12 cursor-pointer items-center gap-2 text-cp-caption font-medium text-ink"
           >
             <input
               type="radio"

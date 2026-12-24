@@ -1,3 +1,4 @@
+import { Package } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -39,10 +40,12 @@ export default async function ProductEditPage({ params }: { params: Promise<{ id
   return (
     <>
       <PageHeader
+        eyebrow="کاتالوگ"
         title="ویرایش محصول"
         description="اصلاح عنوان، نشانی، توضیح، قیمت، دسته و وضعیت محصول (D-172 §2.1)."
+        icon={<Package aria-hidden="true" size={20} strokeWidth={1.7} />}
         action={
-          <Link className={buttonClass.neutral} href="/admin">
+          <Link className={buttonClass.neutral} href="/admin/products">
             بازگشت به فهرست محصولات
           </Link>
         }
@@ -99,7 +102,7 @@ async function ProductEditor({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="flex flex-wrap items-center gap-2 rounded-cp border border-edge bg-surface-muted p-3 text-cp-label text-ink-muted">
+      <p className="flex flex-wrap items-center gap-2 rounded-cp-sm border border-edge bg-surface-muted/70 px-3.5 py-3 text-cp-label text-ink-muted">
         <span className="font-semibold text-ink">{product.title}</span>
         <span className="cp-code">{product.slug}</span>
         <Badge tone={STATUS_TONES[product.status] ?? 'neutral'}>

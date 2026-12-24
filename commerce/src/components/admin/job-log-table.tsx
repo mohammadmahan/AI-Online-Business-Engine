@@ -1,4 +1,6 @@
-import { Code, Badge, Table, Td, Th } from '@/components/ui/primitives';
+import { ListChecks } from 'lucide-react';
+
+import { Code, Badge, EmptyState, Table, Td, Th } from '@/components/ui/primitives';
 import {
   SCHEDULE_CHANNEL_LABELS,
   formatTehranInstant,
@@ -79,12 +81,14 @@ function DiagnosticDetails({ stack, error }: { stack: StackView; error: string |
 export function JobLogTable({ rows }: { rows: readonly SocialJobLogRow[] }) {
   if (rows.length === 0) {
     return (
-      <p
-        className="rounded-cp border border-dashed border-edge-strong bg-surface-muted p-4 text-cp-label text-ink-muted"
-        data-job-log-empty
-      >
-        با این فیلتر کاری ثبت نشده است.
-      </p>
+      <div data-job-log-empty>
+        <EmptyState
+          bordered
+          icon={<ListChecks size={20} strokeWidth={1.7} />}
+          title="با این فیلتر کاری ثبت نشده است"
+          description="وضعیت یا کانال را تغییر دهید یا فیلتر را پاک کنید."
+        />
+      </div>
     );
   }
 
