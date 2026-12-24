@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 
 import { SellerActiveProductForm } from '@/components/seller/seller-active-product-form';
 import { SellerProductForm } from '@/components/seller/seller-product-form';
+import { SellerProductSocialEntry } from '@/components/seller/seller-social-entry';
 import { Banner, Badge, Card, PageHeader, buttonClass } from '@/components/ui/primitives';
 import { GARMENT_COLOR_PRESETS } from '@/lib/color-palette';
 import { APPROVED_SIZES } from '@/lib/fashion-registry';
@@ -135,6 +136,13 @@ export default async function SellerProductEditPage({
           </span>
         ) : null}
       </div>
+
+      <SellerProductSocialEntry
+        sellerId={session.sellerId}
+        productSellerId={editor.sellerId}
+        productStatus={editor.status}
+        imageCount={editor.images.length}
+      />
 
       {state === 'PENDING_APPROVAL' ? (
         <>

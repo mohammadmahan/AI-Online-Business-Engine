@@ -171,7 +171,36 @@ Rule: **Do not build a native app** until you have at least 10 active sellers wi
 
 ### Phase 4 — Social Publishing from Seller Panel (3 days)
 - `/seller/social`: post request → owner's approval queue in `/admin/social` (existing system)
-- ✅ Output: seller submits request, post is published with owner's approval and buy buttons
+- ✅ Output: seller submits request; the owner approves/rejects it in `/admin/social`; the approved draft continues through the existing publisher flow (Phase 4 itself does not publish, schedule or dispatch; buy buttons unchanged)
+- **Implemented (Phase 4) — 2026-12-24 (Telegram-only request + approval
+  hand-off scope):** migration `0025_seller_social_requests.sql` (the closed
+  `seller_social_request_status` enum, the review-item table
+  `seller_social_requests` with Telegram channel check, review/reason
+  consistency checks and the one-PENDING partial unique index, additive);
+  `/seller/social` shows only the seller's own PUBLISHED products with
+  images as eligible, lets the seller submit one Telegram request per
+  product, blocks duplicates while a request is PENDING or an APPROVED one
+  is PREPARING/READY/SCHEDULED (OD-P4-3), shows derived read-only states
+  with the OD-P4-1 labels (mock completion «ثبت آزمایشی», never «منتشر شد»)
+  and the stored rejection reason under «دلیل رد شدن»; no seller withdrawal
+  or cancellation (OD-P4-4); dashboard and eligible product-detail entry
+  points to `/seller/social` (OD-P4-5; the five bottom-nav slots are
+  unchanged). `/admin/social` shows a distinct top section of PENDING seller
+  requests (seller/shop, product title + slug, «تلگرام», submission time,
+  current product status, safe preview, existing-draft indication) with
+  approve/reject and a 1–1000 character rejection reason. Approval
+  (OD-P4-2) re-checks seller ACTIVE/ownership/PUBLISHED/image and creates or
+  reuses ONLY the TELEGRAM `social_drafts` row, marks the request APPROVED
+  and creates NO `social_publish_jobs` row — no staging, ledger approval,
+  scheduling, dispatch or provider call; rejection stores reviewer,
+  reviewed_at and reason, leaves drafts untouched and creates no job;
+  repeated/conflicting decisions keep the first outcome/reason. The existing
+  `/admin/social` edit → stage → approve → schedule flow remains the sole
+  publisher path, and Phase 4 itself does not publish, schedule, dispatch,
+  deploy or enable live flags (both remain `false`); there is no Instagram
+  seller path. Verified: focused Phase 4 146/146, full `npm test` 1418/1418,
+  live isolated PostgreSQL Phase 4 7/7, E2E isolated-fixture submit/reject/
+  approve and 360px checks; details: `DECISIONS.md` D-205 Phase 4 amendment.
 
 ### Phase 5 — Finance and Settlement (1 week)
 - `/seller/finance` + `/admin/payouts` + automatic commission calculation

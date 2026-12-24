@@ -3,10 +3,12 @@ import Link from 'next/link';
 
 import { ConnectionMissing } from '@/components/admin/connection-notice';
 import { DeliveryBanner, deliveryModeSummary } from '@/components/admin/social-delivery-banner';
+import { SellerSocialRequestQueue } from '@/components/admin/seller-social-request-queue';
 import { SocialDraftCreateForm } from '@/components/admin/social-draft-create-form';
 import { SocialDraftHistoryLine } from '@/components/admin/social-draft-history';
 import { TelegramButtonsConfigWarnings } from '@/components/admin/social-telegram-buttons-preview';
-import { Badge, Card, CardHeader, PageHeader, buttonClass } from '@/components/ui/primitives';
+import { Badge, Banner, Card, CardHeader, PageHeader, buttonClass } from '@/components/ui/primitives';
+import { buildAdminSellerSocialRequestRows } from '@/lib/admin-seller-requests';
 import { formatCountFa } from '@/lib/format';
 import { telegramButtonsConfig } from '@/lib/social-publish-buttons';
 import {
@@ -20,6 +22,7 @@ import { summariseJobHistory } from '@/lib/social-job-log';
 import { PRODUCT_STATUS_LABELS } from '@/lib/product-status';
 import { getRepository } from '@/server/db-context';
 import { listSocialDrafts } from '@/server/services/social-drafts';
+import { listPendingSellerSocialRequests } from '@/server/services/social-requests';
 import type { SocialDraftListItem } from '@/server/repository';
 
 /**
@@ -78,9 +81,10 @@ export default async function SocialWorkspacePage() {
     );
   }
 
-  const [drafts, products] = await Promise.all([
+  const [drafts, products, sellerRequests] = await Promise.all([
     listSocialDrafts(repository),
     repository.listProducts({ limit: 200 }),
+    listPendingSellerSocialRequests(repository),
   ]);
 
   const items = drafts.ok ? drafts.items : [];
@@ -103,11 +107,40 @@ export default async function SocialWorkspacePage() {
   // so the one-per-product-per-channel rule is visible before submitting rather
   // than only as a refusal afterwards.
   const takenChannels: Record<string, string[]> = {};
+  const telegramDraftByProduct = new Map<string, string>();
   for (const item of items) {
     const list = takenChannels[item.draft.productId] ?? [];
     list.push(item.draft.channel);
     takenChannels[item.draft.productId] = list;
+    if (item.draft.channel === 'TELEGRAM') {
+      telegramDraftByProduct.set(item.draft.productId, item.draft.id);
+    }
   }
+
+  // D-205 Phase 4 — the pending seller-request decision queue. Product
+  // previews come from the same stored-media read the product approvals queue
+  // uses; a missing preview never blocks the queue.
+  const sellerRequestItems = sellerRequests.ok ? sellerRequests.items : [];
+  const imageByProduct = new Map<string, string>();
+  if (sellerRequestItems.length > 0) {
+    await Promise.all(
+      [...new Set(sellerRequestItems.map((item) => item.product.id))].map(async (productId) => {
+        try {
+          const editor = await repository.getProductImageEditor(productId);
+          const image = editor?.images.find((row) => row.isPrimary) ?? editor?.images[0];
+          if (image !== undefined) {
+            imageByProduct.set(productId, image.thumbnailUrl ?? image.publicUrl);
+          }
+        } catch {
+          // The preview is optional; a failed image read never hides the request.
+        }
+      }),
+    );
+  }
+  const sellerRequestRows = buildAdminSellerSocialRequestRows(sellerRequestItems, {
+    imageByProduct,
+    telegramDraftByProduct,
+  });
 
   return (
     <>
@@ -120,6 +153,31 @@ export default async function SocialWorkspacePage() {
           </Link>
         }
       />
+
+      <section
+        className="mb-4"
+        aria-label="درخواست‌های انتشار فروشندگان"
+        data-seller-requests-section
+      >
+        <Card>
+          <CardHeader
+            title="درخواست‌های انتشار فروشندگان"
+            description="درخواست‌های در انتظار بررسی برای انتشار محصول در کانال تلگرام. تأیید فقط پیش‌نویس تلگرام را می‌سازد یا از پیش‌نویس موجود استفاده می‌کند؛ زمان‌بندی و انتشار همچنان از بخش پیش‌نویس‌ها انجام می‌شود."
+            action={
+              <Badge tone={sellerRequestRows.length > 0 ? 'warning' : 'neutral'}>
+                {formatCountFa(sellerRequestRows.length)} در انتظار
+              </Badge>
+            }
+          />
+          {!sellerRequests.ok ? (
+            <Banner tone="danger" title="خواندن درخواست‌های فروشندگان ممکن نشد">
+              {sellerRequests.message}
+            </Banner>
+          ) : (
+            <SellerSocialRequestQueue items={sellerRequestRows} />
+          )}
+        </Card>
+      </section>
 
       <DeliveryBanner summary={deliveryModeSummary()} />
 

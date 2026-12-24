@@ -176,6 +176,13 @@
       "when": 1798031987813,
       "tag": "0024_seller_phase3_item_status",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798112302386,
+      "tag": "0025_seller_social_requests",
+      "breakpoints": true
     }
   ]
 }

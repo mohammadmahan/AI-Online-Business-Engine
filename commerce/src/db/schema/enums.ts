@@ -273,6 +273,25 @@ export const orderItemSellerStatus = commerce.enum('order_item_seller_status', [
   'SHIPPED',
 ]);
 
+/**
+ * D-205 Phase 4 — the seller's request to publish ONE of their own products on
+ * the store's Telegram channel; the owner reviews it in /admin/social.
+ *
+ *   - `PENDING`  — submitted, awaiting the owner's decision;
+ *   - `APPROVED` — the owner accepted it and the existing TELEGRAM social draft
+ *                  was created or reused; the admin workspace owns the rest;
+ *   - `REJECTED` — the owner declined with a required reason.
+ *
+ * The REQUEST status is NOT the publication state: what the seller sees about
+ * publication is DERIVED from the existing social_drafts / social_publish_jobs
+ * rows (see `@/lib/seller-social`), never stored on this row.
+ */
+export const sellerSocialRequestStatus = commerce.enum('seller_social_request_status', [
+  'PENDING',
+  'APPROVED',
+  'REJECTED',
+]);
+
 export type ProductStatus = (typeof productStatus.enumValues)[number];
 export type OrderStatus = (typeof orderStatus.enumValues)[number];
 export type OrderPaymentMethod = (typeof orderPaymentMethod.enumValues)[number];
@@ -295,3 +314,4 @@ export type SellerPayoutStatus = (typeof sellerPayoutStatus.enumValues)[number];
 export type ProductApprovalAction = (typeof productApprovalAction.enumValues)[number];
 export type ProductApprovalStatus = (typeof productApprovalStatus.enumValues)[number];
 export type OrderItemSellerStatus = (typeof orderItemSellerStatus.enumValues)[number];
+export type SellerSocialRequestStatus = (typeof sellerSocialRequestStatus.enumValues)[number];

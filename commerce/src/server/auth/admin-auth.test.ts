@@ -198,6 +198,10 @@ describe('admin auth — access decisions', () => {
       decideAdminAccess({ pathname: '/admin/orders', search: '?page=2', state: configured }),
       { action: 'login', next: '/admin/orders?page=2' },
     );
+    assert.deepEqual(
+      decideAdminAccess({ pathname: '/admin/social', state: configured }),
+      { action: 'login', next: '/admin/social' },
+    );
   });
 
   it('answers 401-shaped decisions for API routes', () => {

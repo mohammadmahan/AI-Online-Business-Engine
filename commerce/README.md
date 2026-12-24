@@ -495,10 +495,10 @@ secret and guard. It shares only the backend and the database. Plan:
   snapshotted from the product at checkout. Unit and live-PostgreSQL suites
   exercise Seller A vs Seller B for both products and orders.
 - **Phase 0 is identity only:** `/seller` was a minimal signed-in landing page;
-  product CRUD, orders, social requests and finance remain Phases 2–6. Social
-  publishing still lives only in `/admin/social` (D-197/D-203); the seller
-  panel will submit requests into that existing approval path and never publish
-  directly.
+  product CRUD, orders, social requests and finance belong to the later phases.
+  Social publishing still lives only in `/admin/social` (D-197/D-203); the
+  seller panel submits requests into that existing approval path and never
+  publishes directly.
 - **Phase 1 (D-205 Phase 1, migration `0022_seller_phase1_profile.sql`)** adds
   the seller's own profile columns (`sellers.description`, `address`,
   `image_path`, `image_url`, `updated_at`; the image pair is both-or-neither):
@@ -622,6 +622,58 @@ secret and guard. It shares only the backend and the database. Plan:
     (OD-P3-2; the shared `tracking_code` is shown read-only and
     `updateSellerOrderTracking` is unchanged and unwired); seller new-order
     SMS (OD-P3-3; MOCK-only, unbuilt); OTP (OD-P3-4; out of Phase 3).
+- **Phase 4 (seller social publishing requests) — IMPLEMENTED 2026-12-24;**
+  Telegram-only request + approval hand-off, no publishing from the seller panel:
+  - **Migration `0025_seller_social_requests.sql`** is additive: the closed
+    enum `seller_social_request_status` (`PENDING`, `APPROVED`, `REJECTED`)
+    and the review-item table `seller_social_requests` (`seller_id`,
+    `product_id`, `channel` NOT NULL DEFAULT `'TELEGRAM'` with a check,
+    `status`, `reviewed_by`, `reviewed_at`, `reason`, timestamps), the review
+    consistency and rejection-reason checks, and the partial unique index
+    `seller_social_requests_one_pending` (ONE PENDING request per
+    seller/product/channel). It applied to the local harness
+    `commerce_smoke` without a reset (migrations 26; sellers 4, products 5
+    intact).
+  - **`/seller/social`** (seller session only): shows only the seller's own
+    PUBLISHED products with at least one image as eligible; one
+    «ثبت درخواست انتشار» control per product sends only the product id to
+    `createSellerSocialRequestAction` (`withSellerRepository`;
+    `createSellerSocialRequest` fixes the channel to `TELEGRAM` and fails
+    closed for foreign, store-owned, draft/pending-approval, rejected,
+    archived, image-less and suspended-seller products). A request appears
+    immediately as «در انتظار بررسی»; while PENDING or in-progress APPROVED
+    (derived `PREPARING` / `READY` / `SCHEDULED`) the control is disabled
+    «درخواست در حال بررسی است» and the server refuses duplicates (OD-P4-3).
+    No seller withdrawal/cancel (OD-P4-4), no channel picker, no
+    publish/schedule/dispatch control. The seller's request list is read-only
+    with derived states (OD-P4-1 labels; `mock` completion reads «ثبت آزمایشی»,
+    never «منتشر شد») and shows a stored rejection reason under «دلیل رد شدن».
+  - **Entry points (OD-P4-5):** dashboard card «انتشار در تلگرام» and a
+    product-detail link only for the seller's own PUBLISHED product with an
+    image; the five bottom-nav slots are unchanged.
+  - **`/admin/social` pending seller-requests queue (Step 4):** a distinct
+    section at the top lists only PENDING seller requests with seller/shop,
+    product title + slug, «تلگرام», submission time, current product status,
+    a safe stored-media preview when available, and whether a Telegram draft
+    already exists (approval reuses it). Approve/reject use the existing
+    `approveSellerSocialRequestAction` / `rejectSellerSocialRequestAction`;
+    rejection requires a 1–1000 character reason via the same
+    `validateRejectionReason` validator as product approvals. A decided
+    request leaves the queue after the action's revalidation.
+  - **Approval hand-off (OD-P4-2, confirmed):** approval re-checks seller
+    ACTIVE, ownership, product PUBLISHED and ≥ 1 image, creates or reuses
+    ONLY the TELEGRAM `social_drafts` row (`created_by` = admin reviewer),
+    marks the request APPROVED with `reviewed_by`/`reviewed_at`, and creates
+    NO `social_publish_jobs` row — no staging, ledger approval, scheduling,
+    dispatch or provider call. A draft failure leaves the request PENDING
+    and shows the mapped error. Rejection stores reviewer, reviewed_at and
+    reason, leaves any existing draft untouched and writes no job. Repeated
+    decisions are idempotent (first outcome and first reason stand);
+    conflicting later decisions are refused.
+  - **Unchanged boundary:** the existing `/admin/social` edit → stage →
+    approve → schedule flow remains the sole publisher path; there is no
+    Instagram seller path, no seller withdrawal and no live publishing in
+    Phase 4 (`TELEGRAM_LIVE_ENABLED=false`, `INSTAGRAM_LIVE_ENABLED=false`).
 
 **Verified (D-205 Phases 0–2, 2026-12-23).** `npm run typecheck`,
 `npm run lint` (0 problems), `npm run test:build` and `npm test` (1299
@@ -673,6 +725,41 @@ state labels (the pages show the approved canonical code), seller
 tracking-code editing (deferred), seller new-order SMS (MOCK-only,
 unbuilt), OTP (out of Phase 3). Both live flags false; no deploy, no
 credential, no scheduler, no social post.
+
+**Verified (D-205 Phase 4, 2026-12-24).** `npm run typecheck`, `npm run
+lint` (0 problems), `npm run test:build`, `npm run build` (route table
+includes `/seller/social`), `npm run db:check` and `git diff --check` all
+exit 0; full `npm test` 1418 tests / 382 suites, 0 fail; focused Phase 4
+suites 146 tests / 42 suites, 0 fail; live PostgreSQL on the isolated
+disposable `commerce_seller_phase4_test` (never `commerce_smoke`) Phase 4
+7/7. End-to-end on the production build against an isolated fixture:
+separate seller/admin sessions enforced (admin cookie on `/seller/social` and
+seller cookie on `/admin/social` both 307 to their own login); seller A saw
+only its own eligible PUBLISHED products with images; submitting two
+products showed «در انتظار بررسی» immediately with the blocked control, and
+a duplicate server submission returned CONFLICT. The admin `/admin/social`
+section listed both pending requests with seller/shop, title/slug, «تلگرام»,
+time, status and draft-missing indicator; rejecting one stored REJECTED
+with `reviewed_by=admin`, `reviewed_at` and the exact reason, no draft and
+`jobs = 0`; approving the other stored APPROVED with `reviewed_by=admin`,
+`reviewed_at`, exactly ONE TELEGRAM draft (`created_by=admin`, revision 1,
+unstaged/unapproved) and `jobs = 0`; that draft appeared in the existing
+«پیش‌نویس‌ها» list as «پیش‌نویس» needing staging. The seller then saw the
+rejected request as «رد شده» with «دلیل رد شدن» and the exact reason, and
+the approved request as «در حال آماده‌سازی»; repeated decisions kept the
+first outcome/reason, conflicting decisions returned ILLEGAL_STATE, and an
+in-progress APPROVED request blocked a duplicate seller request. Negative
+guards returned the expected codes (no image VALIDATION_ERROR; draft,
+pending-approval, rejected, archived and suspended seller ILLEGAL_STATE;
+store-owned/foreign NOT_FOUND); an Instagram attempt stored channel
+`TELEGRAM`; READY/APPROVED/mock-completed derived labels were «آماده
+انتشار»/«تأیید شده»/«ثبت آزمایشی» with no false «منتشر شد». Phone-width
+checks at true 360px: both `/seller/social` and `/admin/social` have zero
+horizontal overflow (`innerWidth = documentElement.scrollWidth =
+body.scrollWidth = main.scrollWidth = 360`); seller submit buttons 48px,
+admin approve/reject buttons 48px and reason textareas 66px tall. No publish,
+schedule, dispatch, deploy, commit or push occurred; both live flags remain
+false; Phases 5–7, OTP, SMS and live publishing are NOT started.
 
 ## Verification status
 

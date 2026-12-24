@@ -245,6 +245,7 @@ describe('D-205 seller auth — access decisions', () => {
       '/seller/products',
       '/seller/orders',
       '/seller/orders/abc',
+      '/seller/social',
       '/api/seller/x',
     ]) {
       assert.equal(isSellerPath(pathname), true, pathname);
@@ -402,14 +403,15 @@ describe('D-205 seller auth — access decisions', () => {
       }),
       { action: 'login', next: '/seller', reason: 'signed_out' },
     );
-    // The Phase 2 product routes and the Phase 3 order routes are seller
-    // paths: an admin session is refused on them too.
+    // The Phase 2 product routes, the Phase 3 order routes and the Phase 4
+    // social route are seller paths: an admin session is refused on them too.
     for (const pathname of [
       '/seller/products',
       '/seller/products/new',
       '/seller/products/abc',
       '/seller/orders',
       '/seller/orders/abc',
+      '/seller/social',
     ]) {
       assert.equal(isSellerPath(pathname), true, pathname);
       assert.deepEqual(
@@ -455,17 +457,30 @@ describe('D-205 seller auth — access decisions', () => {
       }),
       { action: 'login', next: '/admin/orders' },
     );
-    // /admin/approvals is an admin path like any other: a seller session is
-    // refused there too.
-    assert.deepEqual(
-      decideAdminAccess({
-        pathname: '/admin/approvals',
-        sessionToken: sellerToken,
-        state: adminState,
-        now,
-      }),
-      { action: 'login', next: '/admin/approvals' },
-    );
+    // /admin/approvals and /admin/social are admin paths like any other: a
+    // seller session is refused there too.
+    for (const pathname of ['/admin/approvals', '/admin/social']) {
+      assert.deepEqual(
+        decideAdminAccess({
+          pathname,
+          sessionToken: sellerToken,
+          state: adminState,
+          now,
+        }),
+        { action: 'login', next: pathname },
+        pathname,
+      );
+      assert.deepEqual(
+        decideAdminAccess({
+          pathname,
+          sessionToken: undefined,
+          state: adminState,
+          now,
+        }),
+        { action: 'login', next: pathname },
+        pathname,
+      );
+    }
   });
 });
 

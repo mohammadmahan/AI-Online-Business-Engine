@@ -46,10 +46,15 @@ Living task list for the AI-First Online Business Engine.
 > labels — the pages show the approved canonical code), OD-P3-2 (seller
 > tracking model — tracking-code editing deferred), OD-P3-3 (seller-SMS kind
 > id + Persian body — SMS stays MOCK-only and unbuilt), OD-P3-4 (OTP
-> phase/provider — OTP out of Phase 3). Phases 4–7 are NOT started. Details:
-> the D-205 Phase 3 scope amendment and its implementation amendment. It
-> reuses the existing `/admin/social` approval path (D-197/D-203) and does
-> not authorize any publish or deploy.
+> phase/provider — OTP out of Phase 3). **Phase 4 is DONE, 2026-12-24**
+> (migration 0025 `seller_social_requests`; Telegram-only `/seller/social`
+> requests with derived states and dashboard/product-detail entry points;
+> `/admin/social` pending seller-requests queue; approval creates/reuses only
+> the TELEGRAM draft and writes zero publish jobs; OD-P4-1..5 implemented or
+> resolved; no seller withdrawal). It reuses the existing `/admin/social`
+> approval path and does not authorize any publish, schedule, dispatch or
+> deploy. **Phases 5–7 are NOT started.** Details: the D-205 Phase 3 scope
+> amendment and implementation amendment and the D-205 Phase 4 amendment.
 
 - Conventions: `[ ]` open, `[x]` done. Completed items stay until the
   phase closes.
@@ -7722,12 +7727,12 @@ post, no deploy, Instagram disabled.
       re-stage/re-approve affected drafts (buttons are in the bundle key),
       then run a new approved real-button canary.
 
-### D-205 — Seller panel plan — phases 0–7 (phases 0–2 done; Phase 3 unblocked scope done; 4–7 planned), 2026-12-23
+### D-205 — Seller panel plan — phases 0–7 (phases 0–3 done; Phase 4 done; 5–7 planned), 2026-12-23
 
 Decision record: `DECISIONS.md` D-205. Plan:
 `docs/roadmap/SELLER_PANEL_PLAN.md`. Status: **Phases 0–2 DONE (2026-12-23);
 Phase 3 UNBLOCKED SCOPE DONE (2026-12-23) — the OD-P3-1..4 parts remain open
-and blocked; Phases 4–7 NOT started.**
+and blocked; Phase 4 DONE (2026-12-24); Phases 5–7 NOT started.**
 
 - [x] **Phase 0 — Role infrastructure** (2–3 days): `sellers` table +
       `seller_id` columns + `SELLER` role; seller login (mobile/password) +
@@ -7806,11 +7811,31 @@ and blocked; Phases 4–7 NOT started.**
       `local/canonical/sms_adapter.py::_BODY_TEMPLATES`, which has no seller
       template), and the OTP phase/provider. Both live flags false; no live
       SMS, payment, deployment or customer-data change.
-- [ ] **Phase 4 — Social publishing from seller panel** (3 days):
+- [x] **Phase 4 — Social publishing from seller panel** (3 days):
       `/seller/social`: post request → owner's approval queue in
       `/admin/social` (existing system).
-      Output: seller submits request, post is published with owner's
-      approval and buy buttons.
+      Output: seller submits request; the owner approves/rejects it in the
+      existing queue and approval creates/reuses the Telegram draft for the
+      existing publisher path (the seller never publishes directly).
+      **DONE 2026-12-24 (Telegram-only request + approval hand-off scope)** —
+      migration `0025_seller_social_requests.sql` (closed
+      `seller_social_request_status` enum, `seller_social_requests` table,
+      Telegram channel check, review/reason consistency checks, one-PENDING
+      partial unique index); `/seller/social` (own PUBLISHED products with
+      images, one Telegram request per product, derived read-only states,
+      no withdrawal, no channel picker); dashboard + PUBLISHED-with-image
+      product-detail entry points (OD-P4-5); `/admin/social` top pending
+      seller-requests queue with approve/reject, 1–1000 character reason,
+      safe preview and existing-draft indication; approval creates/reuses
+      ONLY the TELEGRAM `social_drafts` row and writes NO
+      `social_publish_jobs` row (no staging, ledger approval, scheduling,
+      dispatch or provider call); OD-P4-1 labels implemented, OD-P4-2/3/4
+      confirmed. **Not in Phase 4:** live publishing/scheduling/dispatch
+      (existing `/admin/social` flow remains the sole publisher; both live
+      flags false) and any Instagram seller path. Verified: focused Phase 4
+      suites 146/146, full `npm test` 1418/1418, live isolated PostgreSQL
+      Phase 4 7/7, browser/E2E submit → reject → approve at 360px; details
+      `DECISIONS.md` D-205 Phase 4 amendment.
 - [ ] **Phase 5 — Finance and settlement** (1 week): `/seller/finance` +
       `/admin/payouts` + automatic commission calculation.
       Output: seller sees net share and requests payout; owner approves it.
@@ -7831,7 +7856,10 @@ Test checklist for every phase:
 - [ ] Seller A does not see Seller B's products/orders (automated test)
 - [ ] Product does not appear in public storefront without admin approval
 - [ ] Seller price change is not applied without approval
-- [ ] Seller publishing request appears in `/admin/social` queue
+- [x] Seller publishing request appears in `/admin/social` queue —
+      verified D-205 Phase 4 (2026-12-24; PENDING seller requests appear at
+      the top of `/admin/social`; approval/rejection happens there and the
+      existing draft flow remains the sole publisher)
 - [ ] Commission and payout balance calculation is correct
 - [ ] Login and photo upload work on a real phone (Android + iPhone)
 - [ ] `typecheck`, `lint`, and existing project tests remain green

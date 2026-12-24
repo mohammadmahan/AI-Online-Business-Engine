@@ -90,6 +90,7 @@ import {
   socialDrafts,
   socialPostOutbox,
   socialPublishJobs,
+  sellerSocialRequests,
   stockMovements,
 } from '@/db/schema';
 import type {
@@ -102,6 +103,7 @@ import type {
   ProductApprovalAction,
   ProductApprovalStatus,
   ProductStatus,
+  SellerSocialRequestStatus,
   SellerStatus,
   UserRole,
 } from '@/db/schema';
@@ -479,6 +481,66 @@ export interface SocialDraftListItem {
   productSlug: string;
   productStatus: ProductStatus;
 }
+
+/* ---------------------------------------- D-205 Phase 4 — seller requests */
+
+/**
+ * D-205 Phase 4 — one `seller_social_requests` row, as read back.
+ *
+ * The row is the seller's review item ONLY: its `status` is the request's
+ * review state (PENDING / APPROVED / REJECTED), never a publication state —
+ * what the seller sees about publication is derived from the existing draft
+ * and job rows (`@/lib/seller-social`).
+ */
+export interface SellerSocialRequestRecord {
+  id: string;
+  sellerId: string;
+  productId: string;
+  /** Phase 4 is Telegram-only (the column check pins it). */
+  channel: 'TELEGRAM';
+  status: SellerSocialRequestStatus;
+  /** The owner's admin username; null exactly while PENDING. */
+  reviewedBy: string | null;
+  reviewedAt: Date | null;
+  /** The owner's rejection reason; null unless REJECTED. */
+  reason: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** What the service supplies to insert one request. */
+export interface NewSellerSocialRequest {
+  id: string;
+  sellerId: string;
+  productId: string;
+  channel: 'TELEGRAM';
+  createdAt: Date;
+}
+
+/** One seller request with the product facts its own list shows. */
+export interface SellerSocialRequestListItem {
+  request: SellerSocialRequestRecord;
+  productTitle: string;
+  productSlug: string;
+  productStatus: ProductStatus;
+}
+
+/** One PENDING request with the context the owner reviews in /admin/social. */
+export interface SellerSocialRequestQueueItem {
+  request: SellerSocialRequestRecord;
+  product: { id: string; title: string; slug: string; status: ProductStatus };
+  seller: { sellerId: string; shopName: string; phone: string } | null;
+}
+
+/**
+ * The outcome of one owner decision on a request, mirroring the approval
+ * decision result: `applied` is true only for the call that decided it,
+ * `already` is true for an idempotent retry of the SAME decision (the first
+ * reviewer/reason stands), and `NOT_PENDING` is the other outcome.
+ */
+export type SellerSocialRequestDecisionResult =
+  | { ok: true; applied: boolean; already: boolean; requestId: string }
+  | { ok: false; reason: 'NOT_FOUND' | 'NOT_PENDING' };
 
 /** The already-normalised write (`@/lib/product-images`), split keep/add. */
 export interface ProductImagesWriteInput {
@@ -1674,6 +1736,60 @@ export interface CommerceRepository {
   /** Delete one draft; `false` when the id is unknown. */
   deleteSocialDraft(id: string): Promise<boolean>;
 
+  /* ---------------------------------------- D-205 Phase 4 — seller requests */
+
+  /**
+   * D-205 Phase 4 — inserts ONE seller social-publish request. `null` when the
+   * partial unique index `seller_social_requests_one_pending` refused it (a
+   * PENDING request for the same seller, product and channel already exists):
+   * nothing is written in that case.
+   */
+  createSellerSocialRequest(input: NewSellerSocialRequest): Promise<SellerSocialRequestRecord | null>;
+
+  /**
+   * The seller's OWN requests, newest first — `seller_id = sellerId` in SQL, so
+   * another seller's requests are never read. Each row carries its product's
+   * title/slug/status for the seller's own list.
+   */
+  listSellerSocialRequests(sellerId: string, limit?: number): Promise<SellerSocialRequestListItem[]>;
+
+  /** One request by id, or `null`. */
+  getSellerSocialRequest(id: string): Promise<SellerSocialRequestRecord | null>;
+
+  /**
+   * The owner's review queue: every PENDING request, oldest first, with its
+   * product and seller context. Never returns a decided request.
+   */
+  listPendingSellerSocialRequests(): Promise<SellerSocialRequestQueueItem[]>;
+
+  /**
+   * Approves ONE PENDING request atomically (`UPDATE … WHERE id AND status =
+   * 'PENDING'`): PENDING → APPROVED with `reviewed_by`/`reviewed_at`. A retry
+   * on an already-APPROVED request is idempotent (`already: true`, nothing
+   * overwritten); a REJECTED request answers `NOT_PENDING`. It NEVER creates,
+   * stages, schedules or dispatches anything — the draft/job work belongs to
+   * the service and the admin workspace.
+   */
+  approveSellerSocialRequest(
+    id: string,
+    reviewedBy: string,
+    now?: Date,
+  ): Promise<SellerSocialRequestDecisionResult>;
+
+  /**
+   * Rejects ONE PENDING request atomically with the required reason: PENDING →
+   * REJECTED with `reviewed_by`/`reviewed_at`/`reason`. A retry on an
+   * already-REJECTED request is idempotent (`already: true`; the FIRST reason
+   * stands); an APPROVED request answers `NOT_PENDING`. No draft or job is
+   * touched.
+   */
+  rejectSellerSocialRequest(
+    id: string,
+    reviewedBy: string,
+    reason: string,
+    now?: Date,
+  ): Promise<SellerSocialRequestDecisionResult>;
+
   /**
    * §2.1 — writes the product row and its gallery in ONE transaction.
    *
@@ -2301,6 +2417,45 @@ function toSocialDraftRecord(row: {
     approvedAt: row.approvedAt,
     approvedBy: row.approvedBy,
     createdBy: row.createdBy,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+const SELLER_SOCIAL_REQUEST_COLUMNS = {
+  id: sellerSocialRequests.id,
+  sellerId: sellerSocialRequests.sellerId,
+  productId: sellerSocialRequests.productId,
+  channel: sellerSocialRequests.channel,
+  status: sellerSocialRequests.status,
+  reviewedBy: sellerSocialRequests.reviewedBy,
+  reviewedAt: sellerSocialRequests.reviewedAt,
+  reason: sellerSocialRequests.reason,
+  createdAt: sellerSocialRequests.createdAt,
+  updatedAt: sellerSocialRequests.updatedAt,
+} as const;
+
+function toSellerSocialRequestRecord(row: {
+  id: string;
+  sellerId: string;
+  productId: string;
+  channel: string;
+  status: string;
+  reviewedBy: string | null;
+  reviewedAt: Date | null;
+  reason: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}): SellerSocialRequestRecord {
+  return {
+    id: row.id,
+    sellerId: row.sellerId,
+    productId: row.productId,
+    channel: row.channel as SellerSocialRequestRecord['channel'],
+    status: row.status as SellerSocialRequestStatus,
+    reviewedBy: row.reviewedBy,
+    reviewedAt: row.reviewedAt,
+    reason: row.reason,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -3156,6 +3311,144 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         .where(eq(socialDrafts.id, id))
         .returning({ id: socialDrafts.id });
       return rows.length === 1;
+    },
+
+    /* ---------------------------------------- D-205 Phase 4 — seller requests */
+
+    async createSellerSocialRequest(input) {
+      try {
+        const [row] = await db
+          .insert(sellerSocialRequests)
+          .values({
+            id: input.id,
+            sellerId: input.sellerId,
+            productId: input.productId,
+            channel: input.channel,
+            createdAt: input.createdAt,
+            updatedAt: input.createdAt,
+          })
+          .returning(SELLER_SOCIAL_REQUEST_COLUMNS);
+        return row === undefined ? null : toSellerSocialRequestRecord(row);
+      } catch (error) {
+        const { code, constraint } = driverViolation(error);
+        if (code === '23505' && constraint === 'seller_social_requests_one_pending') {
+          // The partial unique index: a PENDING request already holds the
+          // seller + product + channel slot; nothing was written.
+          return null;
+        }
+        throw error;
+      }
+    },
+
+    async listSellerSocialRequests(sellerId, limit = 100) {
+      const rows = await db
+        .select({
+          ...SELLER_SOCIAL_REQUEST_COLUMNS,
+          productTitle: products.title,
+          productSlug: products.slug,
+          productStatus: products.status,
+        })
+        .from(sellerSocialRequests)
+        .innerJoin(products, eq(sellerSocialRequests.productId, products.id))
+        .where(eq(sellerSocialRequests.sellerId, sellerId))
+        .orderBy(desc(sellerSocialRequests.createdAt))
+        .limit(limit);
+      return rows.map((row) => ({
+        request: toSellerSocialRequestRecord(row),
+        productTitle: row.productTitle,
+        productSlug: row.productSlug,
+        productStatus: row.productStatus,
+      }));
+    },
+
+    async getSellerSocialRequest(id) {
+      const [row] = await db
+        .select(SELLER_SOCIAL_REQUEST_COLUMNS)
+        .from(sellerSocialRequests)
+        .where(eq(sellerSocialRequests.id, id))
+        .limit(1);
+      return row === undefined ? null : toSellerSocialRequestRecord(row);
+    },
+
+    async listPendingSellerSocialRequests() {
+      const rows = await db
+        .select({
+          ...SELLER_SOCIAL_REQUEST_COLUMNS,
+          productTitle: products.title,
+          productSlug: products.slug,
+          productStatus: products.status,
+          sellerShopName: sellers.shopName,
+          sellerPhone: sellers.phone,
+        })
+        .from(sellerSocialRequests)
+        .innerJoin(products, eq(sellerSocialRequests.productId, products.id))
+        .innerJoin(sellers, eq(sellerSocialRequests.sellerId, sellers.id))
+        .where(eq(sellerSocialRequests.status, 'PENDING'))
+        .orderBy(asc(sellerSocialRequests.createdAt));
+      return rows.map((row) => ({
+        request: toSellerSocialRequestRecord(row),
+        product: {
+          id: row.productId,
+          title: row.productTitle,
+          slug: row.productSlug,
+          status: row.productStatus,
+        },
+        seller: {
+          sellerId: row.sellerId,
+          shopName: row.sellerShopName,
+          phone: row.sellerPhone,
+        },
+      }));
+    },
+
+    async approveSellerSocialRequest(id, reviewedBy, now = new Date()) {
+      // Conditional on PENDING: the FIRST decision wins and a retry can never
+      // overwrite it. No draft, job or schedule row is written here.
+      const rows = await db
+        .update(sellerSocialRequests)
+        .set({ status: 'APPROVED', reviewedBy, reviewedAt: now, updatedAt: now })
+        .where(and(eq(sellerSocialRequests.id, id), eq(sellerSocialRequests.status, 'PENDING')))
+        .returning({ id: sellerSocialRequests.id });
+      if (rows.length === 1) {
+        return { ok: true as const, applied: true, already: false, requestId: id };
+      }
+      const [current] = await db
+        .select({ status: sellerSocialRequests.status })
+        .from(sellerSocialRequests)
+        .where(eq(sellerSocialRequests.id, id))
+        .limit(1);
+      if (current === undefined) {
+        return { ok: false as const, reason: 'NOT_FOUND' as const };
+      }
+      if (current.status === 'APPROVED') {
+        return { ok: true as const, applied: false, already: true, requestId: id };
+      }
+      return { ok: false as const, reason: 'NOT_PENDING' as const };
+    },
+
+    async rejectSellerSocialRequest(id, reviewedBy, reason, now = new Date()) {
+      // Conditional on PENDING: the first rejection's reason stands (a retry
+      // never overwrites `reason`); an APPROVED request answers NOT_PENDING.
+      const rows = await db
+        .update(sellerSocialRequests)
+        .set({ status: 'REJECTED', reviewedBy, reviewedAt: now, reason, updatedAt: now })
+        .where(and(eq(sellerSocialRequests.id, id), eq(sellerSocialRequests.status, 'PENDING')))
+        .returning({ id: sellerSocialRequests.id });
+      if (rows.length === 1) {
+        return { ok: true as const, applied: true, already: false, requestId: id };
+      }
+      const [current] = await db
+        .select({ status: sellerSocialRequests.status })
+        .from(sellerSocialRequests)
+        .where(eq(sellerSocialRequests.id, id))
+        .limit(1);
+      if (current === undefined) {
+        return { ok: false as const, reason: 'NOT_FOUND' as const };
+      }
+      if (current.status === 'REJECTED') {
+        return { ok: true as const, applied: false, already: true, requestId: id };
+      }
+      return { ok: false as const, reason: 'NOT_PENDING' as const };
     },
 
     async updateProductDetails(productId, input) {

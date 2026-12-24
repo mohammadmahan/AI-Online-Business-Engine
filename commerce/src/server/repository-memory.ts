@@ -8,6 +8,7 @@ import type {
   OrderStatus,
   OrderStatusSource,
   ProductStatus,
+  SellerSocialRequestStatus,
   SellerStatus,
   UserRole,
 } from '@/db/schema';
@@ -78,6 +79,7 @@ import {
   type SellerLiveDetailsWriteResult,
   type SellerProductEditor,
   type SellerProductSummaryRow,
+  type SellerSocialRequestRecord,
   type StockMovementLedgerRow,
   type StockMovementRecord,
   type StorefrontHeadRow,
@@ -609,6 +611,25 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
    * gets those rules wrong fails here exactly as it would in PostgreSQL.
    */
   const socialDraftsTable: SocialDraftRecord[] = [];
+
+  /**
+   * D-205 Phase 4 — the seller's Telegram publish requests.
+   *
+   * The double models the TWO storage rules the real table adds: the partial
+   * unique index (one PENDING request per seller + product + channel) and the
+   * conditional decision (a request leaves PENDING exactly once; a retry keeps
+   * the first decision and its first reason).
+   */
+  const sellerSocialRequestsTable: SellerSocialRequestRecord[] = [];
+
+  function cloneSellerSocialRequest(row: SellerSocialRequestRecord): SellerSocialRequestRecord {
+    return {
+      ...row,
+      reviewedAt: row.reviewedAt === null ? null : new Date(row.reviewedAt.getTime()),
+      createdAt: new Date(row.createdAt.getTime()),
+      updatedAt: new Date(row.updatedAt.getTime()),
+    };
+  }
 
   /**
    * A draft read is a copy: the caller may hold it after the next write, and a
@@ -1396,6 +1417,118 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       }
       socialDraftsTable.splice(index, 1);
       return true;
+    },
+
+    /* ---------------------------------------- D-205 Phase 4 — seller requests */
+
+    async createSellerSocialRequest(input) {
+      const duplicate = sellerSocialRequestsTable.some(
+        (row) =>
+          row.sellerId === input.sellerId &&
+          row.productId === input.productId &&
+          row.channel === input.channel &&
+          row.status === 'PENDING',
+      );
+      if (duplicate) {
+        return null;
+      }
+      const row: SellerSocialRequestRecord = {
+        id: input.id,
+        sellerId: input.sellerId,
+        productId: input.productId,
+        channel: input.channel,
+        status: 'PENDING' as SellerSocialRequestStatus,
+        reviewedBy: null,
+        reviewedAt: null,
+        reason: null,
+        createdAt: new Date(input.createdAt.getTime()),
+        updatedAt: new Date(input.createdAt.getTime()),
+      };
+      sellerSocialRequestsTable.push(row);
+      return cloneSellerSocialRequest(row);
+    },
+
+    async listSellerSocialRequests(sellerId, limit = 100) {
+      return sellerSocialRequestsTable
+        .filter((row) => row.sellerId === sellerId)
+        .slice()
+        .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
+        .slice(0, limit)
+        .map((row) => {
+          const product = productsTable.find((entry) => entry.id === row.productId);
+          return {
+            request: cloneSellerSocialRequest(row),
+            productTitle: product?.title ?? '',
+            productSlug: product?.slug ?? '',
+            productStatus: product?.status ?? ('DRAFT' as ProductStatus),
+          };
+        });
+    },
+
+    async getSellerSocialRequest(id) {
+      const row = sellerSocialRequestsTable.find((entry) => entry.id === id);
+      return row === undefined ? null : cloneSellerSocialRequest(row);
+    },
+
+    async listPendingSellerSocialRequests() {
+      return sellerSocialRequestsTable
+        .filter((row) => row.status === 'PENDING')
+        .slice()
+        .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime())
+        .map((row) => {
+          const product = productsTable.find((entry) => entry.id === row.productId);
+          const seller = sellersTable.find((entry) => entry.sellerId === row.sellerId);
+          return {
+            request: cloneSellerSocialRequest(row),
+            product: {
+              id: row.productId,
+              title: product?.title ?? '',
+              slug: product?.slug ?? '',
+              status: product?.status ?? ('DRAFT' as ProductStatus),
+            },
+            seller:
+              seller === undefined
+                ? null
+                : { sellerId: row.sellerId, shopName: seller.shopName, phone: seller.phone },
+          };
+        });
+    },
+
+    async approveSellerSocialRequest(id, reviewedBy, now = new Date()) {
+      const row = sellerSocialRequestsTable.find((entry) => entry.id === id);
+      if (row === undefined) {
+        return { ok: false as const, reason: 'NOT_FOUND' as const };
+      }
+      if (row.status === 'APPROVED') {
+        return { ok: true as const, applied: false, already: true, requestId: id };
+      }
+      if (row.status !== 'PENDING') {
+        return { ok: false as const, reason: 'NOT_PENDING' as const };
+      }
+      row.status = 'APPROVED';
+      row.reviewedBy = reviewedBy;
+      row.reviewedAt = new Date(now.getTime());
+      row.updatedAt = new Date(now.getTime());
+      return { ok: true as const, applied: true, already: false, requestId: id };
+    },
+
+    async rejectSellerSocialRequest(id, reviewedBy, reason, now = new Date()) {
+      const row = sellerSocialRequestsTable.find((entry) => entry.id === id);
+      if (row === undefined) {
+        return { ok: false as const, reason: 'NOT_FOUND' as const };
+      }
+      if (row.status === 'REJECTED') {
+        return { ok: true as const, applied: false, already: true, requestId: id };
+      }
+      if (row.status !== 'PENDING') {
+        return { ok: false as const, reason: 'NOT_PENDING' as const };
+      }
+      row.status = 'REJECTED';
+      row.reviewedBy = reviewedBy;
+      row.reviewedAt = new Date(now.getTime());
+      row.reason = reason;
+      row.updatedAt = new Date(now.getTime());
+      return { ok: true as const, applied: true, already: false, requestId: id };
     },
 
     async updateProductDetailsWithImages(productId, input, images) {

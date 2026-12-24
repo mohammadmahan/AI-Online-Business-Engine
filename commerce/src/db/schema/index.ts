@@ -26,6 +26,7 @@ export {
   productApprovalAction,
   productApprovalStatus,
   orderItemSellerStatus,
+  sellerSocialRequestStatus,
 } from './enums';
 export type {
   ProductStatus,
@@ -49,6 +50,7 @@ export type {
   ProductApprovalAction,
   ProductApprovalStatus,
   OrderItemSellerStatus,
+  SellerSocialRequestStatus,
 } from './enums';
 export { categories, products, productVariants, productImages } from './catalog';
 export { users, sellers, sellerPayouts } from './sellers';
@@ -58,6 +60,7 @@ export { notificationOutbox } from './notifications';
 export { socialPostOutbox } from './social';
 export { socialPublishJobs } from './social-publish-jobs';
 export { socialDrafts } from './social-drafts';
+export { sellerSocialRequests } from './social-requests';
 export { operationalAlerts } from './operational-alerts';
 export { stockMovements } from './stock-movements';
 export { coupons } from './promotions';

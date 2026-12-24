@@ -2156,3 +2156,34 @@ seller new-order SMS (OD-P3-3, MOCK-only, unbuilt), per-item Persian labels
 no deploy, credential, live provider call, scheduler or social post; both
 live flags remain false. Details: `DECISIONS.md` D-205 Phase 3
 implementation amendment.
+
+
+
+**D-205 Phase 4 implemented and verified (2026-12-24).** This supersedes
+the "Phases 4–7 remain NOT started" sentence of the paragraph above for
+Phase 4 only; the plan, the owner-confirmed requirements and the Phase 3
+records are unchanged. Implemented: migration
+`0025_seller_social_requests.sql` (closed `seller_social_request_status`
+enum and `seller_social_requests` review-item table, Telegram channel check,
+review/rejection-reason consistency checks, one-PENDING partial unique
+index, additive); `/seller/social` (own eligible PUBLISHED products with
+images, one Telegram request per product, derived read-only states, no
+seller withdrawal, no channel picker, exact OD-P4-1 labels); dashboard and
+PUBLISHED-with-image product-detail entry points (OD-P4-5); and a top
+PENDING seller-requests queue in the existing `/admin/social` workspace with
+approve/reject + 1–1000 character reason, safe preview and existing-draft
+indication. Approval follows OD-P4-2 exactly: it re-checks the seller/
+product guards, creates or reuses ONLY the TELEGRAM `social_drafts` row
+(marks the request APPROVED with reviewer/time) and writes NO
+`social_publish_jobs` row — no staging, ledger approval, scheduling,
+dispatch or provider call; the existing `/admin/social` draft flow remains
+the sole publisher path. Duplicate PENDING or in-progress APPROVED
+(PREPARING/READY/SCHEDULED) requests block a new seller request (OD-P4-3);
+no seller withdrawal in Phase 4 (OD-P4-4); Telegram only. Verified: focused
+Phase 4 suites 146/146, full `npm test` 1418/1418, live isolated PostgreSQL
+Phase 4 7/7, browser/E2E submit → reject → approve on an isolated fixture
+and 360px checks for both pages; no Phase 4 defect found in final
+verification. Phases 5–7 (finance/payouts, PWA/notifications, subscription)
+remain NOT started; no deploy, credential, scheduler, social post, publish,
+schedule or dispatch; both live flags remain false. Details:
+`DECISIONS.md` D-205 Phase 4 amendment.

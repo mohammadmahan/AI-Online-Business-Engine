@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { Banner, Card, PageHeader, buttonClass } from '@/components/ui/primitives';
+import { SellerDashboardSocialEntry } from '@/components/seller/seller-social-entry';
 import { formatCountFa, formatToman } from '@/lib/format';
 import { isSellerProfileComplete } from '@/lib/seller-profile';
 import { SELLER_LOGIN_PATH } from '@/server/auth/seller-auth';
@@ -136,6 +137,8 @@ export default async function SellerHomePage() {
           </Link>
         </Card>
       ) : null}
+
+      <SellerDashboardSocialEntry />
     </div>
   );
 }
