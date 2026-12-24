@@ -148,7 +148,7 @@ export default async function SocialWorkspacePage() {
         title="انتشار شبکه‌های اجتماعی"
         description="پیش‌نویس قابل ویرایش، پیش‌نمایش، تأیید نسخهٔ دقیق و صف انتشار تلگرام و اینستاگرام."
         action={
-          <Link className={buttonClass.neutral} href="/admin/jobs">
+          <Link className={`${buttonClass.neutral} max-sm:h-12`} href="/admin/jobs">
             گزارش همهٔ کارها
           </Link>
         }

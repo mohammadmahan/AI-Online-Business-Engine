@@ -117,7 +117,7 @@ export function SocialDraftCreateForm({
         <label className="grid min-w-56 gap-1.5 text-cp-caption font-medium text-ink">
           محصول
           <select
-            className={cn(compactInputClass, 'cp-code')}
+            className={cn(compactInputClass, 'cp-code max-sm:h-12')}
             value={productId}
             onChange={(event) => setProductId(event.target.value)}
             data-draft-create-product
@@ -143,7 +143,7 @@ export function SocialDraftCreateForm({
         <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
           کانال
           <select
-            className={cn(compactInputClass, 'cp-code')}
+            className={cn(compactInputClass, 'cp-code max-sm:h-12')}
             value={channel}
             onChange={(event) => {
               const next = event.target.value as SocialDraftChannel;
@@ -166,7 +166,7 @@ export function SocialDraftCreateForm({
         </label>
         <button
           type="button"
-          className={buttonClass.primary}
+          className={cn(buttonClass.primary, 'max-sm:h-12')}
           onClick={() => void submit()}
           disabled={state.kind === 'busy' || productId === '' || current.taken}
           data-draft-create-submit
