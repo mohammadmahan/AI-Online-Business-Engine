@@ -25,10 +25,11 @@ import { commerce } from './schema';
  * identity is untouched and is not migrated here.
  *
  * One seller account = one shop: `sellers.user_id` is UNIQUE. A seller's shop
- * row carries the shop profile, its `seller_status` and the store's commission
- * percent (0..100, default 10, configurable per seller). Products and order
- * items point at `sellers.id` through a NULLABLE `seller_id`: NULL means the
- * store's own row (the existing 7 PUBLISHED products stay NULL and untouched).
+ * row carries the shop profile, its `seller_status` and an OPTIONAL individual
+ * commission percent (0..100, NULL = no override, so the global default in
+ * `@/lib/seller-settlements` applies). Products and order items point at
+ * `sellers.id` through a NULLABLE `seller_id`: NULL means the store's own row
+ * (the existing 7 PUBLISHED products stay NULL and untouched).
  */
 
 /** The seller login identity: phone + scrypt hash + the SELLER role. */
@@ -59,8 +60,13 @@ export const sellers = commerce.table(
     /** The shop's contact phone (the login phone at creation). */
     phone: varchar('phone', { length: 32 }).notNull(),
     status: sellerStatus('status').notNull().default('PENDING'),
-    /** Whole percent the store keeps from each sale (0..100). */
-    commissionPercent: integer('commission_percent').notNull().default(10),
+    /**
+     * Optional individual commission override (whole percent 0..100).
+     * NULL = no override: the global default commission applies. Only FUTURE
+     * settlement snapshots use this value; existing snapshots keep the rate
+     * stored on `seller_settlements.commission_rate_percent`.
+     */
+    commissionPercent: integer('commission_percent'),
     /**
      * D-205 Phase 1 — the shop profile the seller edits in `/seller/onboarding`.
      *

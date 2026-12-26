@@ -32,15 +32,75 @@ import { REVENUE_STATUSES } from '@/lib/order-rules';
  */
 
 /**
- * Temporary fixed commission for every seller (owner decision, 2026-12-25).
+ * Global default commission (owner decision): 10% applies whenever a seller
+ * has no individual override (`sellers.commission_percent IS NULL`).
  *
- * The only place the rate is configured in Phase 5 (no per-seller or
- * per-category settings are built in this step). Historical settlements keep
- * the rate they were created with, so changing this constant never rewrites a
- * stored snapshot.
+ * Per-seller overrides are set by the admin in `/admin/finance` and stored on
+ * `sellers.commission_percent` (integer 0..100). Every settlement snapshot
+ * stores the EFFECTIVE rate used when it was generated, so changing the
+ * default or a seller override later never rewrites history.
  */
-// TODO(OD-P5-1): confirm the permanent commission rate and rounding rules with the owner.
 export const DEFAULT_SELLER_COMMISSION_PERCENT = 10;
+
+/** Persian validation messages for the admin's seller commission override. */
+export const SELLER_COMMISSION_RATE_REQUIRED_MESSAGE = 'نرخ کمیسیون را وارد کنید.';
+export const SELLER_COMMISSION_RATE_INVALID_MESSAGE =
+  'نرخ کمیسیون باید عدد صحیح بین ۰ تا ۱۰۰ باشد.';
+
+function normalizeCommissionDigits(value: string): string {
+  return value
+    .replace(/[\u06F0-\u06F9]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x0660));
+}
+
+/**
+ * The effective commission rate for a seller at generation time: their
+ * individual `commission_percent` when set (not NULL), otherwise the global
+ * default (10%). No other rule is applied here.
+ */
+export function resolveEffectiveCommissionPercent(
+  sellerCommissionPercent: number | null | undefined,
+): number {
+  return sellerCommissionPercent === null || sellerCommissionPercent === undefined
+    ? DEFAULT_SELLER_COMMISSION_PERCENT
+    : sellerCommissionPercent;
+}
+
+export type SellerCommissionRateValidation =
+  | { ok: true; value: number }
+  | { ok: false; message: string };
+
+/**
+ * Server-side validation for the admin's per-seller override input.
+ * Accepts a whole number 0..100 (number or numeric string, Persian/Arabic
+ * digits accepted and outer whitespace trimmed) and refuses everything else:
+ * empty, non-numeric, fractional, negative or above 100.
+ */
+export function validateSellerCommissionRateInput(
+  raw: unknown,
+): SellerCommissionRateValidation {
+  let value: number;
+  if (typeof raw === 'number') {
+    value = raw;
+  } else if (typeof raw === 'string') {
+    const normalized = normalizeCommissionDigits(raw).trim();
+    if (normalized === '') {
+      return { ok: false, message: SELLER_COMMISSION_RATE_REQUIRED_MESSAGE };
+    }
+    if (!/^-?\d+$/.test(normalized)) {
+      return { ok: false, message: SELLER_COMMISSION_RATE_INVALID_MESSAGE };
+    }
+    value = Number(normalized);
+  } else if (raw === null || raw === undefined) {
+    return { ok: false, message: SELLER_COMMISSION_RATE_REQUIRED_MESSAGE };
+  } else {
+    return { ok: false, message: SELLER_COMMISSION_RATE_INVALID_MESSAGE };
+  }
+  if (!Number.isInteger(value) || value < 0 || value > 100) {
+    return { ok: false, message: SELLER_COMMISSION_RATE_INVALID_MESSAGE };
+  }
+  return { ok: true, value };
+}
 
 /** Integer Toman (D-010) — stored on every snapshot so a currency change is auditable. */
 export const SELLER_SETTLEMENT_CURRENCY = 'IRT' as const;

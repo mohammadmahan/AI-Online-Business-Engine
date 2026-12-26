@@ -1,10 +1,10 @@
 import {
-  DEFAULT_SELLER_COMMISSION_PERCENT,
   SELLER_SETTLEMENT_STATUS_LABELS,
   calculateSellerSettlementSnapshot,
   canTransitionSellerSettlement,
   isValidCommissionPercent,
   isValidSettlementPeriod,
+  resolveEffectiveCommissionPercent,
   type SellerSettlementStatus,
 } from '@/lib/seller-settlements';
 import { validateRejectionReason } from '@/lib/seller-products';
@@ -45,8 +45,10 @@ export interface GenerateSellerSettlementsInput {
   periodStart: Date;
   periodEnd: Date;
   /**
-   * Optional override for this run only; defaults to the single config
-   * constant. Stored on each snapshot, so changing it never rewrites history.
+   * Optional explicit override for this run only. When omitted (the normal
+   * admin generation path), EACH seller's effective rate is read at generation
+   * time: the seller's individual override when set, otherwise the global
+   * default (10%). The effective rate is stored on the snapshot either way.
    */
   commissionRatePercent?: number;
 }
@@ -71,12 +73,11 @@ export async function generateSellerSettlementsForPeriod(
   repository: CommerceRepository,
   input: GenerateSellerSettlementsInput,
 ): Promise<GenerateSellerSettlementsResult> {
-  const commissionRatePercent =
-    input.commissionRatePercent ?? DEFAULT_SELLER_COMMISSION_PERCENT;
+  const overrideRate = input.commissionRatePercent;
   if (!isValidSettlementPeriod(input.periodStart, input.periodEnd)) {
     return { ok: false, code: 'VALIDATION_ERROR', message: SETTLEMENT_PERIOD_INVALID_MESSAGE };
   }
-  if (!isValidCommissionPercent(commissionRatePercent)) {
+  if (overrideRate !== undefined && !isValidCommissionPercent(overrideRate)) {
     return { ok: false, code: 'VALIDATION_ERROR', message: SETTLEMENT_RATE_INVALID_MESSAGE };
   }
 
@@ -85,9 +86,25 @@ export async function generateSellerSettlementsForPeriod(
       input.periodStart,
       input.periodEnd,
     );
+    let effectiveRates: Map<string, number> | null = null;
+    if (overrideRate === undefined && summaries.length > 0) {
+      // Read every seller's individual override at generation time; a NULL
+      // override resolves to the global default (10%).
+      const settings = await repository.listSellerCommissionSettings();
+      effectiveRates = new Map(
+        settings.map((setting) => [
+          setting.sellerId,
+          resolveEffectiveCommissionPercent(setting.commissionPercent),
+        ]),
+      );
+    }
     const created: SellerSettlementRecord[] = [];
     const existing: SellerSettlementRecord[] = [];
     for (const summary of summaries) {
+      const commissionRatePercent =
+        overrideRate ??
+        effectiveRates?.get(summary.sellerId) ??
+        resolveEffectiveCommissionPercent(null);
       const snapshot = calculateSellerSettlementSnapshot({
         grossAmount: summary.grossAmount,
         commissionRatePercent,

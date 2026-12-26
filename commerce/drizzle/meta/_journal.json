@@ -197,6 +197,13 @@
       "when": 1798288667890,
       "tag": "0027_seller_payout_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798290457170,
+      "tag": "0028_seller_commission_override",
+      "breakpoints": true
     }
   ]
 }

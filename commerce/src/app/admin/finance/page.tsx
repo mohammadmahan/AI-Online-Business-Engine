@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import { ConnectionMissing } from '@/components/admin/connection-notice';
 import { PayoutRequestManager } from '@/components/admin/payout-request-manager';
+import { SellerCommissionManager } from '@/components/admin/seller-commission-manager';
 import { SettlementManager } from '@/components/admin/settlement-manager';
 import {
   Badge,
@@ -23,6 +24,7 @@ import {
 import { isUuid } from '@/lib/validation';
 import { getRepository } from '@/server/db-context';
 import { listAdminSellerPayoutRequests } from '@/server/services/seller-payout-requests';
+import { listSellerCommissionSettings } from '@/server/services/seller-commissions';
 import {
   listAdminSellerSettlements,
   listSellerShopOptions,
@@ -88,9 +90,10 @@ export default async function AdminFinancePage({ searchParams }: { searchParams:
   const sellerId = parseSellerId(params);
   const filtered = status !== undefined || sellerId !== undefined;
 
-  const [settlements, shops] = await Promise.all([
+  const [settlements, shops, commissions] = await Promise.all([
     listAdminSellerSettlements(repository, { status, sellerId }),
     listSellerShopOptions(repository),
+    listSellerCommissionSettings(repository),
   ]);
 
   // Only read the Phase 6 payout table when settlement rows are shown: an empty
@@ -121,6 +124,16 @@ export default async function AdminFinancePage({ searchParams }: { searchParams:
         description="تسویهٔ فروش فروشندگان: ساخت تسویه برای یک بازه، تأیید یا رد، و ثبت پرداخت. تکمیل درخواست پرداخت، تسویه را هم‌زمان پرداخت‌شده می‌کند؛ همهٔ مبالغ به تومان است و ثبت پرداخت فقط وضعیت و زمان را ذخیره می‌کند."
         icon={<Wallet aria-hidden="true" size={20} strokeWidth={1.7} />}
       />
+
+      {!commissions.ok ? (
+        <div className="mb-4">
+          <Banner tone="danger" title="خواندن نرخ‌های کمیسیون ممکن نشد">
+            {commissions.message}
+          </Banner>
+        </div>
+      ) : (
+        <SellerCommissionManager rows={commissions.rows} />
+      )}
 
       {payoutRequestsError === null ? null : (
         <div className="mb-4">

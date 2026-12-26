@@ -24,7 +24,11 @@
  *     --shop-name 'فروشگاه نمونه' \
  *     --slug sample-shop \
  *     [--status pending|active|suspended] \
- *     [--commission 10]
+ *     [--commission 15]
+ *
+ * `--commission` is optional: omitted = no individual override (NULL), so the
+ * global default commission (10%) applies; a supplied value is a whole percent
+ * 0..100 stored as that seller's override.
  *
  *   # or omit --password to read one line from stdin (not echoed):
  *   npm run seller:create -- --phone 09120000001 --shop-name '…' --slug … --status active
@@ -173,7 +177,7 @@ const status = STATUSES[statusKey];
 if (status === undefined) {
   refuse('--status must be one of: pending (default), active, suspended.');
 }
-let commission = 10;
+let commission = null;
 if (args.commission !== undefined) {
   const parsed = Number(args.commission);
   if (!Number.isInteger(parsed) || parsed < 0 || parsed > 100) {
@@ -256,7 +260,11 @@ try {
       console.log(`seller:create user   = ${userId} (role SELLER)`);
       console.log(`seller:create shop   = ${slug} — ${shopName}`);
       console.log(
-        `seller:create status = ${row.status}, commission ${row.commission_percent}%`,
+        `seller:create status = ${row.status}, commission ${
+          row.commission_percent === null
+            ? 'no individual override (global default applies)'
+            : `${row.commission_percent}%`
+        }`,
       );
     }
   } catch (error) {

@@ -246,7 +246,8 @@ describe('D-205 Phase 0 — seller identity and isolation (live PostgreSQL)', { 
     );
 
     // The seller account is a users+sellers pair: PENDING on creation, role
-    // SELLER, the default commission for A and the explicit 15% for B.
+    // SELLER, no individual override for A (global default applies) and the
+    // explicit 15% override for B.
     const pending = await repo.createSellerAccount({
       phone: PHONE_PENDING,
       passwordHash: hashSellerPassword('live-pending-password'),
@@ -259,7 +260,7 @@ describe('D-205 Phase 0 — seller identity and isolation (live PostgreSQL)', { 
     assert.ok(pendingLogin);
     assert.equal(pendingLogin.role, 'SELLER');
     assert.equal(pendingLogin.status, 'PENDING');
-    assert.equal(pendingLogin.commissionPercent, 10);
+    assert.equal(pendingLogin.commissionPercent, null);
     assert.equal(pendingLogin.userId, pending.userId);
 
     const loginB = await repo.findSellerLogin(PHONE_B);

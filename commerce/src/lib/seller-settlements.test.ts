@@ -4,6 +4,8 @@ import { describe, it } from 'node:test';
 import { sellerSettlementStatus } from '@/db/schema';
 import {
   DEFAULT_SELLER_COMMISSION_PERCENT,
+  SELLER_COMMISSION_RATE_INVALID_MESSAGE,
+  SELLER_COMMISSION_RATE_REQUIRED_MESSAGE,
   SELLER_SETTLEMENT_CURRENCY,
   SELLER_SETTLEMENT_STATUSES,
   SETTLEMENT_ELIGIBLE_ORDER_STATUSES,
@@ -13,6 +15,8 @@ import {
   isSellerSettlementStatus,
   isValidCommissionPercent,
   isValidSettlementPeriod,
+  resolveEffectiveCommissionPercent,
+  validateSellerCommissionRateInput,
 } from '@/lib/seller-settlements';
 
 /**
@@ -132,5 +136,63 @@ describe('settlement snapshot', () => {
     assert.equal(isValidSettlementPeriod(start, start), false);
     assert.equal(isValidSettlementPeriod(start, new Date('2026-02-28T00:00:00.000Z')), false);
     assert.equal(isValidSettlementPeriod(start, new Date('invalid')), false);
+  });
+});
+
+describe('effective commission rate and admin rate validation', () => {
+  it('uses the seller override when set (not null), otherwise the global default 10%', () => {
+    assert.equal(DEFAULT_SELLER_COMMISSION_PERCENT, 10);
+    assert.equal(resolveEffectiveCommissionPercent(null), 10);
+    assert.equal(resolveEffectiveCommissionPercent(undefined), 10);
+    assert.equal(resolveEffectiveCommissionPercent(15), 15);
+    assert.equal(resolveEffectiveCommissionPercent(0), 0);
+    assert.equal(resolveEffectiveCommissionPercent(100), 100);
+  });
+
+  it('accepts only whole percent inputs 0..100 (number or numeric string)', () => {
+    for (const value of [0, 1, 10, 15, 100, '0', '15', '100', ' 15 ', '۱۵']) {
+      const result = validateSellerCommissionRateInput(value);
+      assert.equal(result.ok, true, JSON.stringify(value));
+      assert.equal(result.ok ? result.value : -1, Number(String(value).replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).trim()));
+    }
+    assert.deepEqual(validateSellerCommissionRateInput(''), {
+      ok: false,
+      message: SELLER_COMMISSION_RATE_REQUIRED_MESSAGE,
+    });
+    assert.deepEqual(validateSellerCommissionRateInput(null), {
+      ok: false,
+      message: SELLER_COMMISSION_RATE_REQUIRED_MESSAGE,
+    });
+    assert.deepEqual(validateSellerCommissionRateInput(undefined), {
+      ok: false,
+      message: SELLER_COMMISSION_RATE_REQUIRED_MESSAGE,
+    });
+  });
+
+  it('refuses negative, above-100, fractional and non-numeric rates', () => {
+    for (const value of [
+      -1,
+      '-5',
+      101,
+      '101',
+      10.5,
+      '10.5',
+      '1e2',
+      'abc',
+      '15%',
+      NaN,
+      Infinity,
+      true,
+      {},
+      [],
+    ]) {
+      const result = validateSellerCommissionRateInput(value);
+      assert.equal(result.ok, false, JSON.stringify(value));
+      assert.equal(
+        result.ok ? '' : result.message,
+        SELLER_COMMISSION_RATE_INVALID_MESSAGE,
+        JSON.stringify(value),
+      );
+    }
   });
 });

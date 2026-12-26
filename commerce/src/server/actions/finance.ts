@@ -15,6 +15,10 @@ import {
   completeSellerPayoutRequest,
   rejectSellerPayoutRequest,
 } from '../services/seller-payout-requests';
+import {
+  clearSellerCommissionPercent,
+  setSellerCommissionPercent,
+} from '../services/seller-commissions';
 
 /**
  * D-205 Phase 5 Step 2 — the admin finance actions.
@@ -205,6 +209,83 @@ export async function rejectSellerPayoutRequestAction(input: {
   if (result.ok) {
     revalidateFinance();
     revalidatePath('/seller/finance');
+  }
+  return result;
+}
+
+/* ------------------------------------------- D-205 per-seller commission rates */
+
+/**
+ * Admin-only: set one seller's individual commission override (integer 0..100,
+ * validated server-side). Only future settlements use the new rate; existing
+ * snapshots are untouched. The seller can never call or influence this write.
+ */
+export async function setSellerCommissionRateAction(input: {
+  sellerId: unknown;
+  commissionPercent: unknown;
+}): Promise<CommerceActionResult<{ sellerId: string; effectiveCommissionPercent: number }>> {
+  const actor = await adminActor();
+  if (actor === null) {
+    return { ok: false, code: 'UNAUTHORIZED', message: ADMIN_REQUIRED_MESSAGE };
+  }
+  const result = await withRepository(async (repository) => {
+    const outcome = await setSellerCommissionPercent(repository, {
+      sellerId: input?.sellerId,
+      commissionPercent: input?.commissionPercent,
+    });
+    if (!outcome.ok) {
+      return {
+        ok: false as const,
+        code: outcome.code,
+        message: outcome.message,
+        ...(outcome.field === undefined ? {} : { field: outcome.field }),
+      };
+    }
+    return {
+      ok: true as const,
+      data: {
+        sellerId: outcome.setting.sellerId,
+        effectiveCommissionPercent: outcome.effectiveCommissionPercent,
+      },
+    };
+  });
+  if (result.ok) {
+    revalidateFinance();
+  }
+  return result;
+}
+
+/**
+ * Admin-only: clear one seller's individual override (stores NULL), so the
+ * seller falls back to the global default (10%) for future generations.
+ */
+export async function clearSellerCommissionRateAction(
+  sellerId: unknown,
+): Promise<CommerceActionResult<{ sellerId: string; effectiveCommissionPercent: number }>> {
+  const actor = await adminActor();
+  if (actor === null) {
+    return { ok: false, code: 'UNAUTHORIZED', message: ADMIN_REQUIRED_MESSAGE };
+  }
+  const result = await withRepository(async (repository) => {
+    const outcome = await clearSellerCommissionPercent(repository, { sellerId });
+    if (!outcome.ok) {
+      return {
+        ok: false as const,
+        code: outcome.code,
+        message: outcome.message,
+        ...(outcome.field === undefined ? {} : { field: outcome.field }),
+      };
+    }
+    return {
+      ok: true as const,
+      data: {
+        sellerId: outcome.setting.sellerId,
+        effectiveCommissionPercent: outcome.effectiveCommissionPercent,
+      },
+    };
+  });
+  if (result.ok) {
+    revalidateFinance();
   }
   return result;
 }

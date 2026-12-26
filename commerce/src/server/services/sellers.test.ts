@@ -172,7 +172,7 @@ function details(overrides: Partial<ProductDetailsWrite> = {}): ProductDetailsWr
 }
 
 describe('D-205 Phase 0 — seller accounts', () => {
-  it('creates a PENDING seller account with role SELLER and the default commission', async () => {
+  it('creates a PENDING seller account with role SELLER and no individual commission override', async () => {
     const repo = createMemoryRepository();
     const created = await repo.createSellerAccount({
       phone: PHONE_A,
@@ -190,7 +190,8 @@ describe('D-205 Phase 0 — seller accounts', () => {
     assert.equal(login.userId, created.userId);
     assert.equal(login.role, 'SELLER');
     assert.equal(login.status, 'PENDING');
-    assert.equal(login.commissionPercent, 10);
+    // No individual override is stored; the global default commission applies.
+    assert.equal(login.commissionPercent, null);
     // The stored hash verifies the password and nothing else.
     assert.equal(verifySellerPassword(PASSWORD_A, login.passwordHash), true);
     assert.equal(verifySellerPassword(PASSWORD_B, login.passwordHash), false);

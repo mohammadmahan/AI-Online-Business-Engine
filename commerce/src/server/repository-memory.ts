@@ -166,6 +166,8 @@ export interface MemoryRepositorySeed {
       colorName: string;
       quantity: number;
       unitPrice: number;
+      /** D-205 commission tests — optional owning seller on a seeded line (default store). */
+      sellerId?: string | null;
     }>;
   }>;
   coupons?: Array<Partial<CouponRow> & { code: string }>;
@@ -196,7 +198,8 @@ export interface MemorySellerSeed {
   shopName: string;
   slug: string;
   status?: SellerStatus;
-  commissionPercent?: number;
+  /** Omitted = no individual override (NULL → global default applies). */
+  commissionPercent?: number | null;
   description?: string | null;
   address?: string | null;
   imagePath?: string | null;
@@ -316,7 +319,7 @@ interface MemorySellerRow {
   slug: string;
   status: SellerStatus;
   role: UserRole;
-  commissionPercent: number;
+  commissionPercent: number | null;
   description: string | null;
   address: string | null;
   imagePath: string | null;
@@ -378,7 +381,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
     slug: seller.slug,
     status: seller.status ?? 'PENDING',
     role: 'SELLER',
-    commissionPercent: seller.commissionPercent ?? 10,
+    commissionPercent: seller.commissionPercent ?? null,
     description: seller.description ?? null,
     address: seller.address ?? null,
     imagePath: seller.imagePath ?? null,
@@ -510,13 +513,13 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
     carrierName: order.carrierName ?? null,
     itemCount: order.items.reduce((total, item) => total + item.quantity, 0),
     // A seeded order carries no variant binding, so cancelling one restocks
-    // nothing — the double cannot invent which variant it was. Nor does it
-    // invent a seller: a seeded line is the store's own (`sellerId: null`).
+    // nothing — the double cannot invent which variant it was. A seeded line
+    // is the store's own unless the fixture labels a seller explicitly.
     items: order.items.map((item) => ({
       ...item,
       id: nextId(),
       variantId: null,
-      sellerId: null,
+      sellerId: item.sellerId ?? null,
       sellerStatus: 'NEW',
     })),
   }));
@@ -1699,7 +1702,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         slug: input.slug,
         status: 'PENDING',
         role: 'SELLER',
-        commissionPercent: input.commissionPercent ?? 10,
+        commissionPercent: input.commissionPercent ?? null,
         description: null,
         address: null,
         imagePath: null,
@@ -2439,6 +2442,29 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       row.imagePath = input.imagePath;
       row.imageUrl = input.imageUrl;
       return true;
+    },
+
+    async listSellerCommissionSettings() {
+      return sellersTable
+        .map((seller) => ({
+          sellerId: seller.sellerId,
+          shopName: seller.shopName,
+          commissionPercent: seller.commissionPercent,
+        }))
+        .sort((left, right) => left.shopName.localeCompare(right.shopName));
+    },
+
+    async updateSellerCommissionPercent(sellerId, commissionPercent) {
+      const row = sellersTable.find((seller) => seller.sellerId === sellerId);
+      if (!row) {
+        return null;
+      }
+      row.commissionPercent = commissionPercent;
+      return {
+        sellerId: row.sellerId,
+        shopName: row.shopName,
+        commissionPercent: row.commissionPercent,
+      };
     },
 
     async getSellerDashboardStats(sellerId, window) {

@@ -168,7 +168,7 @@ export interface NewSellerAccountInput {
   shopName: string;
   /** Latin lowercase slug, unique across shops. */
   slug: string;
-  /** Whole percent 0..100; omitted = the column's own default (10). */
+  /** Whole percent 0..100; omitted = no individual override (NULL → global default applies). */
   commissionPercent?: number;
 }
 
@@ -187,7 +187,7 @@ export interface SellerLoginRecord {
   status: SellerStatus;
   role: UserRole;
   passwordHash: string;
-  commissionPercent: number;
+  commissionPercent: number | null;
 }
 
 /** What the seller guard re-reads from the database on every request. */
@@ -206,11 +206,21 @@ export interface SellerProfileRecord {
   slug: string;
   phone: string;
   status: SellerStatus;
-  commissionPercent: number;
+  commissionPercent: number | null;
   description: string | null;
   address: string | null;
   imagePath: string | null;
   imageUrl: string | null;
+}
+
+/**
+ * One seller's commission setting for the admin finance area: the individual
+ * override (`commissionPercent` NULL = no override, global default applies).
+ */
+export interface SellerCommissionSettingRow {
+  sellerId: string;
+  shopName: string;
+  commissionPercent: number | null;
 }
 
 /** D-205 Phase 1 — the three read-only dashboard figures. */
@@ -1481,6 +1491,23 @@ export interface CommerceRepository {
    * in the payload and cannot change here. `false` for an unknown seller.
    */
   updateSellerProfile(sellerId: string, input: SellerProfileWrite): Promise<boolean>;
+
+  /**
+   * Admin-only seller commission settings: every seller with its individual
+   * override (`null` = no override, global default applies). There is no
+   * seller-scoped write for commission — sellers can never edit their rate.
+   */
+  listSellerCommissionSettings(): Promise<SellerCommissionSettingRow[]>;
+
+  /**
+   * Admin-only commission override write: sets `sellers.commission_percent`
+   * to a validated integer 0..100, or `null` to clear the override and fall
+   * back to the global default. `null` for an unknown seller.
+   */
+  updateSellerCommissionPercent(
+    sellerId: string,
+    commissionPercent: number | null,
+  ): Promise<SellerCommissionSettingRow | null>;
 
   /**
    * D-205 Phase 1 — the seller dashboard's three figures, computed in SQL for
@@ -3983,9 +4010,7 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
               slug: input.slug,
               phone: input.phone,
               status: 'PENDING',
-              ...(input.commissionPercent === undefined
-                ? {}
-                : { commissionPercent: input.commissionPercent }),
+              commissionPercent: input.commissionPercent ?? null,
             })
             .returning({ id: sellers.id, status: sellers.status });
           if (!seller) {
@@ -4534,6 +4559,30 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         .where(eq(sellers.id, sellerId))
         .returning({ id: sellers.id });
       return rows.length === 1;
+    },
+
+    async listSellerCommissionSettings() {
+      return db
+        .select({
+          sellerId: sellers.id,
+          shopName: sellers.shopName,
+          commissionPercent: sellers.commissionPercent,
+        })
+        .from(sellers)
+        .orderBy(asc(sellers.shopName));
+    },
+
+    async updateSellerCommissionPercent(sellerId, commissionPercent) {
+      const [row] = await db
+        .update(sellers)
+        .set({ commissionPercent, updatedAt: new Date() })
+        .where(eq(sellers.id, sellerId))
+        .returning({
+          sellerId: sellers.id,
+          shopName: sellers.shopName,
+          commissionPercent: sellers.commissionPercent,
+        });
+      return row ?? null;
     },
 
     async getSellerDashboardStats(sellerId, window) {
