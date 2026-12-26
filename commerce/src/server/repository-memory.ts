@@ -80,6 +80,8 @@ import {
   type SellerLiveDetailsWriteResult,
   type SellerSettlementRecord,
   type AdminSellerSettlementRow,
+  type SellerPayoutRequestRecord,
+  type AdminSellerPayoutRequestRow,
   type SellerProductEditor,
   type SellerProductSummaryRow,
   type SellerSocialRequestRecord,
@@ -231,6 +233,17 @@ function cloneSellerSettlement(row: SellerSettlementRecord): SellerSettlementRec
     periodEnd: new Date(row.periodEnd),
     reviewedAt: row.reviewedAt === null ? null : new Date(row.reviewedAt),
     paidAt: row.paidAt === null ? null : new Date(row.paidAt),
+    createdAt: new Date(row.createdAt),
+    updatedAt: new Date(row.updatedAt),
+  };
+}
+
+/** Copies a stored payout request row and its Date audit fields. */
+function cloneSellerPayoutRequest(row: SellerPayoutRequestRecord): SellerPayoutRequestRecord {
+  return {
+    ...row,
+    reviewedAt: row.reviewedAt === null ? null : new Date(row.reviewedAt),
+    completedAt: row.completedAt === null ? null : new Date(row.completedAt),
     createdAt: new Date(row.createdAt),
     updatedAt: new Date(row.updatedAt),
   };
@@ -640,6 +653,9 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
 
   /** D-205 Phase 5 — immutable settlement ledger snapshots (the memory double). */
   const sellerSettlementsTable: SellerSettlementRecord[] = [];
+
+  /** D-205 Phase 6 Step 1 — payout requests against APPROVED settlements. */
+  const sellerPayoutRequestsTable: SellerPayoutRequestRecord[] = [];
 
   function cloneSellerSocialRequest(row: SellerSocialRequestRecord): SellerSocialRequestRecord {
     return {
@@ -2623,6 +2639,137 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       row.paidAt = new Date(paidAt);
       row.updatedAt = new Date();
       return cloneSellerSettlement(row);
+    },
+
+    /* ------------------------------------------- D-205 Phase 6 Step 1 — payout requests */
+
+    async createSellerPayoutRequest(input) {
+      const settlement = sellerSettlementsTable.find((row) => row.id === input.settlementId);
+      if (settlement === undefined || settlement.sellerId !== input.sellerId) {
+        throw new Error('seller payout request settlement/seller mismatch');
+      }
+      const active = sellerPayoutRequestsTable.find(
+        (row) => row.settlementId === input.settlementId && row.status === 'REQUESTED',
+      );
+      if (active !== undefined) {
+        // Mirrors the partial unique index `seller_payout_requests_one_active`.
+        return null;
+      }
+      const now = new Date();
+      const row: SellerPayoutRequestRecord = {
+        id: nextId(),
+        settlementId: input.settlementId,
+        sellerId: input.sellerId,
+        iban: input.iban,
+        note: input.note,
+        status: 'REQUESTED',
+        reviewedBy: null,
+        reviewedAt: null,
+        rejectionReason: null,
+        completedBy: null,
+        completedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      sellerPayoutRequestsTable.push(row);
+      return cloneSellerPayoutRequest(row);
+    },
+
+    async getActiveSellerPayoutRequest(settlementId) {
+      const row = sellerPayoutRequestsTable.find(
+        (entry) => entry.settlementId === settlementId && entry.status === 'REQUESTED',
+      );
+      return row === undefined ? null : cloneSellerPayoutRequest(row);
+    },
+
+    async getSellerPayoutRequestById(requestId) {
+      const row = sellerPayoutRequestsTable.find((entry) => entry.id === requestId);
+      return row === undefined ? null : cloneSellerPayoutRequest(row);
+    },
+
+    async listSellerPayoutRequests(sellerId) {
+      return sellerPayoutRequestsTable
+        .filter((row) => row.sellerId === sellerId)
+        .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
+        .map(cloneSellerPayoutRequest);
+    },
+
+    async listAdminSellerPayoutRequests(settlementIds) {
+      if (settlementIds !== undefined && settlementIds.length === 0) {
+        return [];
+      }
+      return sellerPayoutRequestsTable
+        .filter(
+          (row) =>
+            settlementIds === undefined || settlementIds.includes(row.settlementId),
+        )
+        .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
+        .flatMap((row): AdminSellerPayoutRequestRow[] => {
+          const settlement = sellerSettlementsTable.find(
+            (entry) => entry.id === row.settlementId,
+          );
+          if (settlement === undefined) {
+            return [];
+          }
+          const seller = sellersTable.find((entry) => entry.sellerId === row.sellerId);
+          return [
+            {
+              ...cloneSellerPayoutRequest(row),
+              sellerShopName: seller?.shopName ?? '',
+              settlementPeriodStart: new Date(settlement.periodStart),
+              settlementPeriodEnd: new Date(settlement.periodEnd),
+              settlementPayableAmount: settlement.payableAmount,
+              settlementCurrency: settlement.currency,
+              settlementStatus: settlement.status,
+            },
+          ];
+        });
+    },
+
+    async rejectSellerPayoutRequest(requestId, reviewedBy, reviewedAt, rejectionReason) {
+      const row = sellerPayoutRequestsTable.find(
+        (entry) => entry.id === requestId && entry.status === 'REQUESTED',
+      );
+      if (row === undefined) {
+        return null;
+      }
+      row.status = 'REJECTED';
+      row.reviewedBy = reviewedBy;
+      row.reviewedAt = new Date(reviewedAt);
+      row.rejectionReason = rejectionReason;
+      row.updatedAt = new Date();
+      return cloneSellerPayoutRequest(row);
+    },
+
+    async completeSellerPayoutRequest(requestId, completedBy, completedAt) {
+      const request = sellerPayoutRequestsTable.find(
+        (entry) => entry.id === requestId && entry.status === 'REQUESTED',
+      );
+      if (request === undefined) {
+        return null;
+      }
+      const settlement = sellerSettlementsTable.find(
+        (entry) =>
+          entry.id === request.settlementId &&
+          entry.sellerId === request.sellerId &&
+          entry.status === 'APPROVED',
+      );
+      if (settlement === undefined) {
+        return null;
+      }
+      // Both mutations happen together (no awaits between them).
+      request.status = 'COMPLETED';
+      request.completedBy = completedBy;
+      request.completedAt = new Date(completedAt);
+      request.updatedAt = new Date();
+      settlement.status = 'PAID';
+      settlement.paidBy = completedBy;
+      settlement.paidAt = new Date(completedAt);
+      settlement.updatedAt = new Date();
+      return {
+        request: cloneSellerPayoutRequest(request),
+        settlement: cloneSellerSettlement(settlement),
+      };
     },
 
     async countProducts(filter = {}) {

@@ -80,6 +80,9 @@ export const sellerSettlements = commerce.table(
       table.periodStart,
       table.periodEnd,
     ),
+    // Target of the payout-request composite FK: a request's seller id must
+    // equal the linked settlement's seller id (migration 0027).
+    uniqueIndex('seller_settlements_id_seller_unique').on(table.id, table.sellerId),
     index('seller_settlements_seller_created_idx').on(table.sellerId, table.createdAt),
     index('seller_settlements_status_idx').on(table.status),
     check(

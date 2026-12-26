@@ -16,6 +16,10 @@ import {
   SELLER_SETTLEMENT_STATUSES,
   type SellerSettlementStatus,
 } from '../../lib/seller-settlements';
+import {
+  SELLER_PAYOUT_REQUEST_STATUSES,
+  type SellerPayoutRequestStatus,
+} from '../../lib/seller-payout-requests';
 import { commerce } from './schema';
 
 /** D-172 §1.2 — product lifecycle: DRAFT → PUBLISHED → ARCHIVED. */
@@ -258,6 +262,19 @@ export const sellerSettlementStatus = commerce.enum('seller_settlement_status', 
   ...SELLER_SETTLEMENT_STATUSES,
 ] as [SellerSettlementStatus, ...SellerSettlementStatus[]]);
 
+/**
+ * D-205 Phase 6 Step 1 — the seller payout-request lifecycle:
+ * `REQUESTED` (awaiting the owner's decision) → `COMPLETED` (recorded paid in
+ * the same transaction as the settlement's PAID) or `REJECTED` (declined with
+ * a reason; the seller may submit a fresh request for the same settlement).
+ *
+ * The array lives in `@/lib/seller-payout-requests` so the pure rules, this
+ * enum and the repository read ONE vocabulary.
+ */
+export const sellerPayoutRequestStatus = commerce.enum('seller_payout_request_status', [
+  ...SELLER_PAYOUT_REQUEST_STATUSES,
+] as [SellerPayoutRequestStatus, ...SellerPayoutRequestStatus[]]);
+
 export const productApprovalAction = commerce.enum('product_approval_action', [
   'CREATE',
   'EDIT_PRICE',
@@ -325,6 +342,7 @@ export type {
 };
 export type { StockMovementKind, StockMovementSource };
 export type { SellerSettlementStatus };
+export type { SellerPayoutRequestStatus };
 export type UserRole = (typeof userRole.enumValues)[number];
 export type SellerStatus = (typeof sellerStatus.enumValues)[number];
 export type SellerPayoutStatus = (typeof sellerPayoutStatus.enumValues)[number];

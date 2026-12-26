@@ -1,7 +1,9 @@
 import { Wallet } from 'lucide-react';
 
+import { SellerPayoutRequestControl } from '@/components/seller/seller-payout-request-control';
 import {
   Badge,
+  Banner,
   Card,
   CardHeader,
   EmptyState,
@@ -14,20 +16,26 @@ import {
 } from '@/lib/format';
 import { summariseSellerFinances } from '@/lib/seller-finance';
 import {
+  latestPayoutRequestBySettlement,
+  maskIranianIban,
+} from '@/lib/seller-payout-requests';
+import {
   SELLER_SETTLEMENT_STATUSES,
   SELLER_SETTLEMENT_STATUS_LABELS,
   type SellerSettlementStatus,
 } from '@/lib/seller-settlements';
-import type { SellerSettlementRecord } from '@/server/repository';
+import type { SellerPayoutRequestRecord, SellerSettlementRecord } from '@/server/repository';
 
 /**
- * D-205 Phase 5 Step 3 — `/seller/finance` body (server component, read-only).
+ * D-205 Phase 5 Step 3 + Phase 6 Step 1 — `/seller/finance` body.
  *
  * Mobile first: a single column of cards (no horizontally scrolling table),
  * every amount is integer Toman rendered with its unit («تومان») and Persian
  * digits, and the summary is computed from the exact rows listed below (the
- * verified session's own settlements). There is no action here: settlement
- * status is changed only by the owner in `/admin/finance`, and no money moves.
+ * verified session's own settlements). Settlement status itself is changed only
+ * by the owner in `/admin/finance`; the seller's only write here is the payout
+ * request on an APPROVED settlement, which never changes the settlement row.
+ * The full IBAN is masked to its last four digits before reaching this view.
  */
 
 const STATUS_TONES: Record<SellerSettlementStatus, Tone> = {
@@ -37,7 +45,13 @@ const STATUS_TONES: Record<SellerSettlementStatus, Tone> = {
   REJECTED: 'danger',
 };
 
-function SettlementCard({ settlement }: { settlement: SellerSettlementRecord }) {
+function SettlementCard({
+  settlement,
+  payoutRequest,
+}: {
+  settlement: SellerSettlementRecord;
+  payoutRequest: SellerPayoutRequestRecord | null;
+}) {
   return (
     <Card className="p-3 sm:p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -121,11 +135,38 @@ function SettlementCard({ settlement }: { settlement: SellerSettlementRecord }) 
           <span className="break-words">{settlement.rejectionReason}</span>
         </div>
       ) : null}
+
+      <SellerPayoutRequestControl
+        settlementId={settlement.id}
+        settlementStatus={settlement.status}
+        request={
+          payoutRequest === null
+            ? null
+            : {
+                status: payoutRequest.status,
+                ibanMasked: maskIranianIban(payoutRequest.iban),
+                rejectionReason: payoutRequest.rejectionReason,
+                createdAtLabel: formatDateTimeFa(payoutRequest.createdAt),
+                completedAtLabel:
+                  payoutRequest.completedAt === null
+                    ? null
+                    : formatDateTimeFa(payoutRequest.completedAt),
+              }
+        }
+      />
     </Card>
   );
 }
 
-export function SellerFinanceView({ settlements }: { settlements: SellerSettlementRecord[] }) {
+export function SellerFinanceView({
+  settlements,
+  payoutRequests = [],
+  payoutRequestsError = null,
+}: {
+  settlements: SellerSettlementRecord[];
+  payoutRequests?: SellerPayoutRequestRecord[];
+  payoutRequestsError?: string | null;
+}) {
   if (settlements.length === 0) {
     return (
       <Card>
@@ -139,9 +180,15 @@ export function SellerFinanceView({ settlements }: { settlements: SellerSettleme
   }
 
   const summary = summariseSellerFinances(settlements);
+  const latestRequests = latestPayoutRequestBySettlement(payoutRequests);
 
   return (
     <div className="flex flex-col gap-4">
+      {payoutRequestsError === null ? null : (
+        <Banner tone="danger" title="خواندن درخواست‌های پرداخت ممکن نشد">
+          {payoutRequestsError}
+        </Banner>
+      )}
       <div className="flex flex-col gap-3" data-seller-finance-summary>
         <Card>
           <CardHeader
@@ -231,7 +278,10 @@ export function SellerFinanceView({ settlements }: { settlements: SellerSettleme
               data-seller-settlement-id={settlement.id}
               data-settlement-status={settlement.status}
             >
-              <SettlementCard settlement={settlement} />
+              <SettlementCard
+                settlement={settlement}
+                payoutRequest={latestRequests.get(settlement.id) ?? null}
+              />
             </li>
           ))}
         </ul>

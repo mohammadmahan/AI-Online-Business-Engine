@@ -73,9 +73,12 @@ type RowActionResult =
 export function SettlementManager({
   rows,
   filtered = false,
+  activePayoutSettlementIds = [],
 }: {
   rows: AdminSellerSettlementRow[];
   filtered?: boolean;
+  /** Settlements with a REQUESTED payout: completed from the payout section, not here. */
+  activePayoutSettlementIds?: string[];
 }) {
   const router = useRouter();
   const [periodStart, setPeriodStart] = useState('');
@@ -407,22 +410,32 @@ export function SettlementManager({
                         </button>
                       </div>
                     ) : row.status === 'APPROVED' ? (
-                      <button
-                        type="button"
-                        className={cn(buttonClass.primary, 'w-full')}
-                        disabled={busy}
-                        onClick={() =>
-                          void runRowAction(
-                            row.id,
-                            () => markSellerSettlementPaidAction(row.id),
-                            'پرداخت ثبت شد.',
-                          )
-                        }
-                        data-settlement-paid={row.id}
-                      >
-                        <CheckCircle2 aria-hidden="true" size={16} strokeWidth={1.8} />
-                        ثبت پرداخت
-                      </button>
+                      activePayoutSettlementIds.includes(row.id) ? (
+                        <span
+                          className="text-cp-caption leading-5 text-ink-muted"
+                          data-settlement-payout-request-pending
+                        >
+                          درخواست پرداخت در انتظار اقدام است؛ از بخش «درخواست‌های پرداخت»
+                          تکمیل یا رد کنید.
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className={cn(buttonClass.primary, 'w-full')}
+                          disabled={busy}
+                          onClick={() =>
+                            void runRowAction(
+                              row.id,
+                              () => markSellerSettlementPaidAction(row.id),
+                              'پرداخت ثبت شد.',
+                            )
+                          }
+                          data-settlement-paid={row.id}
+                        >
+                          <CheckCircle2 aria-hidden="true" size={16} strokeWidth={1.8} />
+                          ثبت پرداخت
+                        </button>
+                      )
                     ) : (
                       <span className="text-cp-caption text-ink-muted">بدون اقدام</span>
                     )}

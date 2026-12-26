@@ -3,6 +3,7 @@ import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 
 import { ConnectionMissing } from '@/components/admin/connection-notice';
+import { PayoutRequestManager } from '@/components/admin/payout-request-manager';
 import { SettlementManager } from '@/components/admin/settlement-manager';
 import {
   Badge,
@@ -21,20 +22,26 @@ import {
 } from '@/lib/seller-settlements';
 import { isUuid } from '@/lib/validation';
 import { getRepository } from '@/server/db-context';
+import { listAdminSellerPayoutRequests } from '@/server/services/seller-payout-requests';
 import {
   listAdminSellerSettlements,
   listSellerShopOptions,
 } from '@/server/services/seller-settlements';
+import type { AdminSellerPayoutRequestRow } from '@/server/repository';
 
 /**
- * D-205 Phase 5 Step 2 — `/admin/finance`: the owner's seller settlement ledger.
+ * D-205 Phase 5 Step 2 + Phase 6 Step 1 — `/admin/finance`: the owner's seller
+ * settlement ledger and payout-request workspace.
  *
  * ADMIN ONLY: the proxy guards `/admin/**`; the page reads every seller's
  * settlement rows with the seller's shop name and simple GET filters (status,
- * seller). Actions live in the admin-guarded server actions and are strictly
- * PENDING → APPROVED | REJECTED and APPROVED → PAID; marking PAID records only
- * status/timestamps (no money moves). Amounts are integer Toman and shown with
- * Persian digits; the data table scrolls inside its own wrapper on phones.
+ * seller). Actions live in the admin-guarded server actions: settlement
+ * PENDING → APPROVED | REJECTED and APPROVED → PAID, plus Phase 6 payout
+ * requests (complete atomically → request COMPLETED + settlement PAID; reject
+ * with a reason → request REJECTED, settlement stays APPROVED). Marking PAID
+ * records only status/timestamps (no money moves). Amounts are integer Toman
+ * and shown with Persian digits; the settlement data table scrolls inside its
+ * own wrapper on phones while payout requests are single-column cards.
  */
 
 export const metadata: Metadata = { title: 'مالی فروشندگان' };
@@ -86,14 +93,42 @@ export default async function AdminFinancePage({ searchParams }: { searchParams:
     listSellerShopOptions(repository),
   ]);
 
+  // Only read the Phase 6 payout table when settlement rows are shown: an empty
+  // finance page never touches it (the main site can render its empty state
+  // before migration 0027 is applied).
+  let payoutRequests: AdminSellerPayoutRequestRow[] = [];
+  let payoutRequestsError: string | null = null;
+  if (settlements.ok && shops.ok && settlements.rows.length > 0) {
+    const payouts = await listAdminSellerPayoutRequests(
+      repository,
+      settlements.rows.map((row) => row.id),
+    );
+    if (payouts.ok) {
+      payoutRequests = payouts.rows;
+    } else {
+      payoutRequestsError = payouts.message;
+    }
+  }
+  const activePayoutSettlementIds = payoutRequests
+    .filter((row) => row.status === 'REQUESTED')
+    .map((row) => row.settlementId);
+
   return (
     <>
       <PageHeader
         eyebrow="فروشندگان"
         title="مالی فروشندگان"
-        description="تسویهٔ فروش فروشندگان: ساخت تسویه برای یک بازه، تأیید یا رد، و ثبت پرداخت. مبالغ به تومان است و ثبت پرداخت فقط وضعیت و زمان را ذخیره می‌کند."
+        description="تسویهٔ فروش فروشندگان: ساخت تسویه برای یک بازه، تأیید یا رد، و ثبت پرداخت. تکمیل درخواست پرداخت، تسویه را هم‌زمان پرداخت‌شده می‌کند؛ همهٔ مبالغ به تومان است و ثبت پرداخت فقط وضعیت و زمان را ذخیره می‌کند."
         icon={<Wallet aria-hidden="true" size={20} strokeWidth={1.7} />}
       />
+
+      {payoutRequestsError === null ? null : (
+        <div className="mb-4">
+          <Banner tone="danger" title="خواندن درخواست‌های پرداخت ممکن نشد">
+            {payoutRequestsError}
+          </Banner>
+        </div>
+      )}
 
       {!settlements.ok ? (
         <div className="mb-4">
@@ -161,7 +196,13 @@ export default async function AdminFinancePage({ searchParams }: { searchParams:
             </form>
           </Card>
 
-          <SettlementManager rows={settlements.rows} filtered={filtered} />
+          <PayoutRequestManager rows={payoutRequests} />
+
+          <SettlementManager
+            rows={settlements.rows}
+            filtered={filtered}
+            activePayoutSettlementIds={activePayoutSettlementIds}
+          />
         </>
       )}
     </>

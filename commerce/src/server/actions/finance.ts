@@ -11,6 +11,10 @@ import {
   markSellerSettlementPaid,
   rejectSellerSettlement,
 } from '../services/seller-settlements';
+import {
+  completeSellerPayoutRequest,
+  rejectSellerPayoutRequest,
+} from '../services/seller-payout-requests';
 
 /**
  * D-205 Phase 5 Step 2 — the admin finance actions.
@@ -132,6 +136,75 @@ export async function markSellerSettlementPaidAction(
   });
   if (result.ok) {
     revalidateFinance();
+  }
+  return result;
+}
+
+/* ------------------------------------------- D-205 Phase 6 Step 1 — payout requests */
+
+/**
+ * Complete a REQUESTED payout request: request COMPLETED + settlement PAID in
+ * ONE transaction (record only — no money moves). `completed_by`/`paid_by` is
+ * the verified admin session username, never an argument from the browser.
+ */
+export async function completeSellerPayoutRequestAction(
+  requestId: string,
+): Promise<CommerceActionResult<{ requestId: string; settlementId: string }>> {
+  const actor = await adminActor();
+  if (actor === null) {
+    return { ok: false, code: 'UNAUTHORIZED', message: ADMIN_REQUIRED_MESSAGE };
+  }
+  const result = await withRepository(async (repository) => {
+    const outcome = await completeSellerPayoutRequest(repository, {
+      requestId: typeof requestId === 'string' ? requestId : '',
+      completedBy: actor,
+    });
+    if (!outcome.ok) {
+      return { ok: false as const, code: outcome.code, message: outcome.message };
+    }
+    return {
+      ok: true as const,
+      data: { requestId: outcome.request.id, settlementId: outcome.settlement.id },
+    };
+  });
+  if (result.ok) {
+    revalidateFinance();
+    revalidatePath('/seller/finance');
+  }
+  return result;
+}
+
+/**
+ * Reject a REQUESTED payout request with the shared 1..1000 reason; the linked
+ * settlement stays APPROVED and the seller may submit a fresh request.
+ */
+export async function rejectSellerPayoutRequestAction(input: {
+  requestId: string;
+  reason: string;
+}): Promise<CommerceActionResult<{ requestId: string }>> {
+  const actor = await adminActor();
+  if (actor === null) {
+    return { ok: false, code: 'UNAUTHORIZED', message: ADMIN_REQUIRED_MESSAGE };
+  }
+  const result = await withRepository(async (repository) => {
+    const outcome = await rejectSellerPayoutRequest(repository, {
+      requestId: typeof input?.requestId === 'string' ? input.requestId : '',
+      reviewedBy: actor,
+      reason: input?.reason,
+    });
+    if (!outcome.ok) {
+      return {
+        ok: false as const,
+        code: outcome.code,
+        message: outcome.message,
+        ...(outcome.field === undefined ? {} : { field: outcome.field }),
+      };
+    }
+    return { ok: true as const, data: { requestId: outcome.request.id } };
+  });
+  if (result.ok) {
+    revalidateFinance();
+    revalidatePath('/seller/finance');
   }
   return result;
 }

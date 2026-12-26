@@ -91,6 +91,7 @@ import {
   products,
   sellers,
   sellerSettlements,
+  sellerPayoutRequests,
   users,
   socialDrafts,
   socialPostOutbox,
@@ -109,6 +110,7 @@ import type {
   ProductApprovalStatus,
   ProductStatus,
   SellerSettlementStatus,
+  SellerPayoutRequestStatus,
   SellerSocialRequestStatus,
   SellerStatus,
   UserRole,
@@ -741,6 +743,48 @@ export interface SellerShopOption {
 export interface SellerSettlementAdminFilter {
   status?: SellerSettlementStatus;
   sellerId?: string;
+}
+
+/* ------------------------------------------- D-205 Phase 6 Step 1 — payout requests */
+
+/** The fields written when a seller opens a payout request for a settlement. */
+export interface NewSellerPayoutRequest {
+  settlementId: string;
+  /** Snapshot copied from the owned settlement; enforced equal by the schema. */
+  sellerId: string;
+  /** Canonical Iranian IBAN (`IR` + 24 digits). */
+  iban: string;
+  /** Optional trimmed seller note; NULL when absent. */
+  note: string | null;
+}
+
+/** One payout request row as read back (audit fields + lifecycle status). */
+export interface SellerPayoutRequestRecord extends NewSellerPayoutRequest {
+  id: string;
+  status: SellerPayoutRequestStatus;
+  reviewedBy: string | null;
+  reviewedAt: Date | null;
+  rejectionReason: string | null;
+  completedBy: string | null;
+  completedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** One payout request joined with its settlement + seller shop, for /admin/finance. */
+export interface AdminSellerPayoutRequestRow extends SellerPayoutRequestRecord {
+  sellerShopName: string;
+  settlementPeriodStart: Date;
+  settlementPeriodEnd: Date;
+  settlementPayableAmount: number;
+  settlementCurrency: SellerSettlementCurrency;
+  settlementStatus: SellerSettlementStatus;
+}
+
+/** The atomic completion result: request COMPLETED + linked settlement PAID. */
+export interface SellerPayoutCompletionResult {
+  request: SellerPayoutRequestRecord;
+  settlement: SellerSettlementRecord;
 }
 
 /**
@@ -1536,6 +1580,60 @@ export interface CommerceRepository {
     paidBy: string,
     paidAt: Date,
   ): Promise<SellerSettlementRecord | null>;
+
+  /* ------------------------------------------- D-205 Phase 6 Step 1 — payout requests */
+
+  /**
+   * Inserts one REQUESTED payout request. The partial unique index
+   * `seller_payout_requests_one_active` allows at most one active request per
+   * settlement; a duplicate returns `null` and writes nothing. The composite
+   * FK keeps `seller_id` equal to the linked settlement's seller.
+   */
+  createSellerPayoutRequest(
+    input: NewSellerPayoutRequest,
+  ): Promise<SellerPayoutRequestRecord | null>;
+
+  /** The active (REQUESTED) request for a settlement, or `null`. */
+  getActiveSellerPayoutRequest(settlementId: string): Promise<SellerPayoutRequestRecord | null>;
+
+  /** One payout request by id without seller scope, for the admin service. */
+  getSellerPayoutRequestById(requestId: string): Promise<SellerPayoutRequestRecord | null>;
+
+  /** A seller's OWN payout requests, newest first (`seller_id = sellerId`). */
+  listSellerPayoutRequests(sellerId: string): Promise<SellerPayoutRequestRecord[]>;
+
+  /**
+   * Admin payout-request read joined with the settlement period/amount/status
+   * and the seller shop name. Optional `settlementIds` limits the read to the
+   * settlements currently shown; an explicit empty list returns no rows.
+   */
+  listAdminSellerPayoutRequests(
+    settlementIds?: string[],
+  ): Promise<AdminSellerPayoutRequestRow[]>;
+
+  /**
+   * REQUESTED → REJECTED with reviewer/time + required reason; conditional on
+   * `status = 'REQUESTED'`, so a concurrent decision writes nothing (`null`).
+   * The linked settlement is not touched (it stays APPROVED).
+   */
+  rejectSellerPayoutRequest(
+    requestId: string,
+    reviewedBy: string,
+    reviewedAt: Date,
+    rejectionReason: string,
+  ): Promise<SellerPayoutRequestRecord | null>;
+
+  /**
+   * REQUESTED → COMPLETED AND linked settlement APPROVED → PAID in ONE
+   * transaction. If either row is missing or in a wrong state the whole
+   * transaction writes nothing and returns `null`; snapshot amounts/rate/period
+   * are never touched.
+   */
+  completeSellerPayoutRequest(
+    requestId: string,
+    completedBy: string,
+    completedAt: Date,
+  ): Promise<SellerPayoutCompletionResult | null>;
 
   /* ------------------------------------------- D-205 Phase 2 — seller products */
 
@@ -2718,6 +2816,42 @@ function toSellerSettlementRecord(row: SellerSettlementRow): SellerSettlementRec
     updatedAt: row.updatedAt,
   };
 }
+
+type SellerPayoutRequestRow = typeof sellerPayoutRequests.$inferSelect;
+
+function toSellerPayoutRequestRecord(row: SellerPayoutRequestRow): SellerPayoutRequestRecord {
+  return {
+    id: row.id,
+    settlementId: row.settlementId,
+    sellerId: row.sellerId,
+    iban: row.iban,
+    note: row.note,
+    status: row.status,
+    reviewedBy: row.reviewedBy,
+    reviewedAt: row.reviewedAt,
+    rejectionReason: row.rejectionReason,
+    completedBy: row.completedBy,
+    completedAt: row.completedAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+const SELLER_PAYOUT_REQUEST_COLUMNS = {
+  id: sellerPayoutRequests.id,
+  settlementId: sellerPayoutRequests.settlementId,
+  sellerId: sellerPayoutRequests.sellerId,
+  iban: sellerPayoutRequests.iban,
+  note: sellerPayoutRequests.note,
+  status: sellerPayoutRequests.status,
+  reviewedBy: sellerPayoutRequests.reviewedBy,
+  reviewedAt: sellerPayoutRequests.reviewedAt,
+  rejectionReason: sellerPayoutRequests.rejectionReason,
+  completedBy: sellerPayoutRequests.completedBy,
+  completedAt: sellerPayoutRequests.completedAt,
+  createdAt: sellerPayoutRequests.createdAt,
+  updatedAt: sellerPayoutRequests.updatedAt,
+} as const;
 
 /** Postgres implementation — the only file that speaks SQL/schema. */
 export function createPostgresRepository(db: CommerceDb): CommerceRepository {
@@ -4674,6 +4808,198 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         )
         .returning();
       return row === undefined ? null : toSellerSettlementRecord(row);
+    },
+
+    /* ------------------------------------------- D-205 Phase 6 Step 1 — payout requests */
+
+    async createSellerPayoutRequest(input) {
+      try {
+        const [row] = await db
+          .insert(sellerPayoutRequests)
+          .values({
+            settlementId: input.settlementId,
+            sellerId: input.sellerId,
+            iban: input.iban,
+            note: input.note,
+          })
+          .returning();
+        if (row === undefined) {
+          throw new Error('seller payout request insert returned no row');
+        }
+        return toSellerPayoutRequestRecord(row);
+      } catch (error) {
+        const { code, constraint } = driverViolation(error);
+        if (code === '23505' && constraint === 'seller_payout_requests_one_active') {
+          // The partial unique index: an active request already holds this
+          // settlement's slot; nothing was written.
+          return null;
+        }
+        throw error;
+      }
+    },
+
+    async getActiveSellerPayoutRequest(settlementId) {
+      const [row] = await db
+        .select()
+        .from(sellerPayoutRequests)
+        .where(
+          and(
+            eq(sellerPayoutRequests.settlementId, settlementId),
+            eq(sellerPayoutRequests.status, 'REQUESTED'),
+          ),
+        )
+        .limit(1);
+      return row === undefined ? null : toSellerPayoutRequestRecord(row);
+    },
+
+    async getSellerPayoutRequestById(requestId) {
+      const [row] = await db
+        .select()
+        .from(sellerPayoutRequests)
+        .where(eq(sellerPayoutRequests.id, requestId))
+        .limit(1);
+      return row === undefined ? null : toSellerPayoutRequestRecord(row);
+    },
+
+    async listSellerPayoutRequests(sellerId) {
+      const rows = await db
+        .select()
+        .from(sellerPayoutRequests)
+        .where(eq(sellerPayoutRequests.sellerId, sellerId))
+        .orderBy(desc(sellerPayoutRequests.createdAt));
+      return rows.map(toSellerPayoutRequestRecord);
+    },
+
+    async listAdminSellerPayoutRequests(settlementIds) {
+      if (settlementIds !== undefined && settlementIds.length === 0) {
+        return [];
+      }
+      const rows = await db
+        .select({
+          ...SELLER_PAYOUT_REQUEST_COLUMNS,
+          sellerShopName: sellers.shopName,
+          settlementPeriodStart: sellerSettlements.periodStart,
+          settlementPeriodEnd: sellerSettlements.periodEnd,
+          settlementPayableAmount: sellerSettlements.payableAmount,
+          settlementCurrency: sellerSettlements.currency,
+          settlementStatus: sellerSettlements.status,
+        })
+        .from(sellerPayoutRequests)
+        .innerJoin(
+          sellerSettlements,
+          eq(sellerPayoutRequests.settlementId, sellerSettlements.id),
+        )
+        .innerJoin(sellers, eq(sellerPayoutRequests.sellerId, sellers.id))
+        .where(
+          settlementIds === undefined
+            ? undefined
+            : inArray(sellerPayoutRequests.settlementId, settlementIds),
+        )
+        .orderBy(desc(sellerPayoutRequests.createdAt));
+      return rows.map((row) => ({
+        ...toSellerPayoutRequestRecord(row),
+        sellerShopName: row.sellerShopName,
+        settlementPeriodStart: row.settlementPeriodStart,
+        settlementPeriodEnd: row.settlementPeriodEnd,
+        settlementPayableAmount: Number(row.settlementPayableAmount),
+        settlementCurrency: row.settlementCurrency as SellerSettlementCurrency,
+        settlementStatus: row.settlementStatus,
+      }));
+    },
+
+    async rejectSellerPayoutRequest(requestId, reviewedBy, reviewedAt, rejectionReason) {
+      const [row] = await db
+        .update(sellerPayoutRequests)
+        .set({
+          status: 'REJECTED',
+          reviewedBy,
+          reviewedAt,
+          rejectionReason,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(sellerPayoutRequests.id, requestId),
+            eq(sellerPayoutRequests.status, 'REQUESTED'),
+          ),
+        )
+        .returning();
+      return row === undefined ? null : toSellerPayoutRequestRecord(row);
+    },
+
+    async completeSellerPayoutRequest(requestId, completedBy, completedAt) {
+      const rollback = Symbol('seller payout completion rollback');
+      try {
+        return await db.transaction(async (tx) => {
+          const [request] = await tx
+            .select()
+            .from(sellerPayoutRequests)
+            .where(eq(sellerPayoutRequests.id, requestId))
+            .limit(1)
+            .for('update');
+          if (request === undefined || request.status !== 'REQUESTED') {
+            return null;
+          }
+          const [settlement] = await tx
+            .select()
+            .from(sellerSettlements)
+            .where(eq(sellerSettlements.id, request.settlementId))
+            .limit(1)
+            .for('update');
+          if (
+            settlement === undefined ||
+            settlement.status !== 'APPROVED' ||
+            settlement.sellerId !== request.sellerId
+          ) {
+            return null;
+          }
+          const [updatedRequest] = await tx
+            .update(sellerPayoutRequests)
+            .set({
+              status: 'COMPLETED',
+              completedBy,
+              completedAt,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(sellerPayoutRequests.id, request.id),
+                eq(sellerPayoutRequests.status, 'REQUESTED'),
+              ),
+            )
+            .returning();
+          if (updatedRequest === undefined) {
+            throw rollback;
+          }
+          const [updatedSettlement] = await tx
+            .update(sellerSettlements)
+            .set({
+              status: 'PAID',
+              paidBy: completedBy,
+              paidAt: completedAt,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(sellerSettlements.id, settlement.id),
+                eq(sellerSettlements.status, 'APPROVED'),
+              ),
+            )
+            .returning();
+          if (updatedSettlement === undefined) {
+            throw rollback;
+          }
+          return {
+            request: toSellerPayoutRequestRecord(updatedRequest),
+            settlement: toSellerSettlementRecord(updatedSettlement),
+          };
+        });
+      } catch (error) {
+        if (error === rollback) {
+          return null;
+        }
+        throw error;
+      }
     },
 
     /* ------------------------------------------- D-205 Phase 2 — seller products */

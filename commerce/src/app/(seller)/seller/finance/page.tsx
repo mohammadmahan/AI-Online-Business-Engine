@@ -6,25 +6,26 @@ import { Banner, PageHeader } from '@/components/ui/primitives';
 import { SELLER_LOGIN_PATH } from '@/server/auth/seller-auth';
 import { getSellerSession } from '@/server/auth/seller-request';
 import { getRepository } from '@/server/db-context';
+import type { SellerPayoutRequestRecord } from '@/server/repository';
+import { listSellerOwnPayoutRequests } from '@/server/services/seller-payout-requests';
 import { listSellerOwnSettlements } from '@/server/services/seller-settlements';
 
 /**
- * D-205 Phase 5 Step 3 — `/seller/finance`: the seller's OWN settlement history
- * (READ-ONLY).
+ * D-205 Phase 5 Step 3 + Phase 6 Step 1 — `/seller/finance`: the seller's OWN
+ * settlement history and payout requests.
  *
  * Guarded exactly like the other seller pages: `getSellerSession` verifies the
  * signed seller cookie against the live ACTIVE seller row and an absent session
- * redirects to the login screen. The seller id comes ONLY from the verified
- * session — the page takes no props, reads no query parameter and never accepts
- * a seller id from the browser, so a tampered `?sellerId=…` changes nothing.
- * `listSellerOwnSettlements` carries `seller_id = sellerId` in SQL, so another
- * seller's settlements never reach this page.
+ * redirects to the login screen. Both reads are scoped to the verified
+ * session's seller id — the page takes no props and reads no query parameter,
+ * so a tampered `?sellerId=…` changes nothing. The payout-request read is only
+ * attempted when the seller has settlements, so an empty finance page never
+ * touches the Phase 6 table (the main site can show its empty state before
+ * migration 0027 is applied).
  *
- * The page is read-only: no form, no action and no money movement. The owner
- * creates, approves, rejects and marks settlements paid in `/admin/finance`;
- * the seller sees the resulting snapshots, Persian status labels, timestamps
- * and any rejection reason. Amounts are integer Toman. The mobile layout is a
- * single-column card list (no horizontally scrolling table).
+ * Settlement status itself is still read-only here; the seller's only write is
+ * the payout request on an APPROVED settlement (IBAN + optional note). Amounts
+ * are integer Toman and the mobile layout stays a single-column card list.
  */
 
 export const metadata: Metadata = { title: 'مالی' };
@@ -53,6 +54,16 @@ export default async function SellerFinancePage() {
   }
 
   const listed = await listSellerOwnSettlements(repository, session.sellerId);
+  let payoutRequests: SellerPayoutRequestRecord[] = [];
+  let payoutRequestsError: string | null = null;
+  if (listed.ok && listed.settlements.length > 0) {
+    const payouts = await listSellerOwnPayoutRequests(repository, session.sellerId);
+    if (payouts.ok) {
+      payoutRequests = payouts.requests;
+    } else {
+      payoutRequestsError = payouts.message;
+    }
+  }
 
   return (
     <div className="flex w-full flex-col gap-4" data-seller-finance>
@@ -65,7 +76,11 @@ export default async function SellerFinancePage() {
           {listed.message}
         </Banner>
       ) : (
-        <SellerFinanceView settlements={listed.settlements} />
+        <SellerFinanceView
+          settlements={listed.settlements}
+          payoutRequests={payoutRequests}
+          payoutRequestsError={payoutRequestsError}
+        />
       )}
     </div>
   );

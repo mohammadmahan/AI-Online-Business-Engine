@@ -24,6 +24,7 @@ export {
   sellerStatus,
   sellerPayoutStatus,
   sellerSettlementStatus,
+  sellerPayoutRequestStatus,
   productApprovalAction,
   productApprovalStatus,
   orderItemSellerStatus,
@@ -49,6 +50,7 @@ export type {
   SellerStatus,
   SellerPayoutStatus,
   SellerSettlementStatus,
+  SellerPayoutRequestStatus,
   ProductApprovalAction,
   ProductApprovalStatus,
   OrderItemSellerStatus,
@@ -57,6 +59,7 @@ export type {
 export { categories, products, productVariants, productImages } from './catalog';
 export { users, sellers, sellerPayouts } from './sellers';
 export { sellerSettlements } from './settlements';
+export { sellerPayoutRequests } from './payout-requests';
 export { productApprovals } from './product-approvals';
 export { customers, orders, orderItems, orderStatusHistory } from './ordering';
 export { notificationOutbox } from './notifications';

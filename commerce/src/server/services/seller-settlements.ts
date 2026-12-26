@@ -165,6 +165,8 @@ export const SELLER_SETTLEMENT_ACTION_FAILED_MESSAGE =
   'ثبت تغییر وضعیت تسویه انجام نشد؛ دوباره تلاش کنید.';
 export const SELLER_SETTLEMENT_CONFLICT_MESSAGE =
   'وضعیت این تسویه هم‌زمان تغییر کرد؛ صفحه را دوباره بخوانید.';
+export const SELLER_SETTLEMENT_ACTIVE_PAYOUT_REQUEST_MESSAGE =
+  'برای این تسویه درخواست پرداخت فعالی وجود دارد؛ ابتدا آن را تکمیل یا رد کنید.';
 
 export type AdminSellerSettlementsRead =
   | { ok: true; rows: AdminSellerSettlementRow[] }
@@ -356,6 +358,14 @@ export async function markSellerSettlementPaid(
     );
   }
   try {
+    // Phase 6: while a payout request is active, PAID is reached only by
+    // completing that request (request COMPLETED + settlement PAID atomically).
+    const activePayoutRequest = await repository.getActiveSellerPayoutRequest(
+      loaded.settlement.id,
+    );
+    if (activePayoutRequest !== null) {
+      return failure('ILLEGAL_TRANSITION', SELLER_SETTLEMENT_ACTIVE_PAYOUT_REQUEST_MESSAGE);
+    }
     const updated = await repository.markSellerSettlementPaid(
       loaded.settlement.id,
       input.paidBy.trim(),
