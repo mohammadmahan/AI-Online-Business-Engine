@@ -22,6 +22,7 @@ export type ShellNavIcon =
   | 'promotions'
   | 'social'
   | 'approvals'
+  | 'finance'
   | 'assistant';
 
 export interface ShellNavItem {
@@ -50,6 +51,8 @@ export const PANEL_SECTIONS: ReadonlyArray<{ title: string | null; items: readon
       // D-205 Phase 2 — the owner's approval queue for seller product
       // submissions and price/stock/delete requests.
       { href: '/admin/approvals' as Route, label: 'صف تأیید فروشندگان', icon: 'approvals' },
+      // D-205 Phase 5 Step 2 — the owner's seller settlement ledger.
+      { href: '/admin/finance' as Route, label: 'مالی فروشندگان', icon: 'finance' },
     ],
   },
   {

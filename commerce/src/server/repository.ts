@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, gt, gte, ilike, inArray, lt, lte, ne, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gt, gte, ilike, inArray, isNotNull, lt, lte, ne, notExists, or, sql } from 'drizzle-orm';
 
 import type {
   CartAvailabilityLine,
@@ -26,6 +26,10 @@ import {
   SELLER_TODAY_SALES_STATUSES,
 } from '@/lib/seller-dashboard';
 import type { SellerProfileWrite } from '@/lib/seller-profile';
+import {
+  SETTLEMENT_ELIGIBLE_ORDER_STATUSES,
+  type SellerSettlementCurrency,
+} from '@/lib/seller-settlements';
 import {
   parsePriceChangePayload,
   parseStockChangePayload,
@@ -86,6 +90,7 @@ import {
   productVariants,
   products,
   sellers,
+  sellerSettlements,
   users,
   socialDrafts,
   socialPostOutbox,
@@ -103,6 +108,7 @@ import type {
   ProductApprovalAction,
   ProductApprovalStatus,
   ProductStatus,
+  SellerSettlementStatus,
   SellerSocialRequestStatus,
   SellerStatus,
   UserRole,
@@ -680,6 +686,62 @@ export interface SellerOrderDetail extends Omit<OrderDetail, 'items'> {
 export type SellerItemStatusWriteResult =
   | { ok: true }
   | { ok: false; reason: 'NOT_FOUND' | 'STALE' };
+
+/* ------------------------------------------- D-205 Phase 5 — seller settlements */
+
+/** One seller's gross eligible sales in a period, integer Toman. */
+export interface SellerEligibleSalesSummary {
+  sellerId: string;
+  grossAmount: number;
+}
+
+/** The immutable snapshot fields written once when a settlement is created. */
+export interface NewSellerSettlement {
+  sellerId: string;
+  periodStart: Date;
+  periodEnd: Date;
+  grossAmount: number;
+  commissionRatePercent: number;
+  commissionAmount: number;
+  payableAmount: number;
+  currency: SellerSettlementCurrency;
+}
+
+/** One seller settlement ledger row as read back (snapshot + future admin fields). */
+export interface SellerSettlementRecord extends NewSellerSettlement {
+  id: string;
+  status: SellerSettlementStatus;
+  reviewedBy: string | null;
+  reviewedAt: Date | null;
+  rejectionReason: string | null;
+  paidAt: Date | null;
+  paidBy: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** The idempotent insert result: `created: false` returns the stored row untouched. */
+export interface SellerSettlementCreateResult {
+  created: boolean;
+  settlement: SellerSettlementRecord;
+}
+
+/** One settlement row joined with its seller's shop name, for the admin ledger. */
+export interface AdminSellerSettlementRow extends SellerSettlementRecord {
+  sellerShopName: string;
+}
+
+/** A seller option for the admin finance filter. */
+export interface SellerShopOption {
+  sellerId: string;
+  shopName: string;
+}
+
+/** Optional admin ledger filters (both applied server-side). */
+export interface SellerSettlementAdminFilter {
+  status?: SellerSettlementStatus;
+  sellerId?: string;
+}
 
 /**
  * D-198 A4 — what the PUBLIC tracking page may show about an order.
@@ -1389,6 +1451,91 @@ export interface CommerceRepository {
     sellerId: string,
     window: { start: Date; end: Date },
   ): Promise<SellerDashboardStats>;
+
+  /* ------------------------------------------- D-205 Phase 5 — seller settlements */
+
+  /**
+   * D-205 Phase 5 — gross eligible sales per seller for the half-open period
+   * `[periodStart, periodEnd)`. Eligible = a line belonging to a seller
+   * (`seller_id IS NOT NULL`) on an order whose status is one of
+   * `SETTLEMENT_ELIGIBLE_ORDER_STATUSES` (`PAID`, `PROCESSING`, `SHIPPED`,
+   * `DELIVERED`) and whose `created_at` is inside the period. Store-owned lines,
+   * `PENDING`/`CANCELLED`/`RETURNED`/`REFUNDED` orders and other sellers are
+   * excluded; a seller with no eligible lines is absent from the result.
+   */
+  listEligibleSellerSalesForSettlement(
+    periodStart: Date,
+    periodEnd: Date,
+  ): Promise<SellerEligibleSalesSummary[]>;
+
+  /**
+   * D-205 Phase 5 — inserts ONE immutable settlement snapshot for a seller's
+   * period. The unique index `(seller_id, period_start, period_end)` makes it
+   * idempotent: an existing row is returned unchanged with `created: false`
+   * (amounts and the commission rate used are never rewritten).
+   */
+  createSellerSettlementIfAbsent(
+    input: NewSellerSettlement,
+  ): Promise<SellerSettlementCreateResult>;
+
+  /**
+   * The seller's OWN settlement history, newest period first. Ownership is part
+   * of the read (`seller_id = sellerId`), so another seller's rows are absent.
+   */
+  listSellerSettlements(sellerId: string): Promise<SellerSettlementRecord[]>;
+
+  /**
+   * One settlement by id, scoped to its owner (`id = settlementId AND
+   * seller_id = sellerId`). Another seller's settlement answers `null`.
+   */
+  getSellerSettlement(
+    sellerId: string,
+    settlementId: string,
+  ): Promise<SellerSettlementRecord | null>;
+
+  /**
+   * D-205 Phase 5 Step 2 — the admin ledger read: every settlement joined with
+   * its seller's shop name, newest period first, optionally filtered by status
+   * and/or seller. No seller session is involved; this is an owner-only read.
+   */
+  listSellerSettlementsForAdmin(
+    filter?: SellerSettlementAdminFilter,
+  ): Promise<AdminSellerSettlementRow[]>;
+
+  /** Every seller (id + shop name) for the admin finance filter. */
+  listSellerShops(): Promise<SellerShopOption[]>;
+
+  /**
+   * One settlement by id WITHOUT the seller-scope predicate, for the admin
+   * transition service. `null` for an unknown id. (Seller reads keep using the
+   * seller-scoped `getSellerSettlement`.)
+   */
+  getSellerSettlementById(settlementId: string): Promise<SellerSettlementRecord | null>;
+
+  /**
+   * D-205 Phase 5 Step 2 — admin status transitions. Each UPDATE carries the
+   * required `from` status in its WHERE, so an illegal or concurrent move
+   * writes nothing and returns `null`. Snapshot amount/rate columns are never
+   * touched by these methods.
+   */
+  approveSellerSettlement(
+    settlementId: string,
+    reviewedBy: string,
+    reviewedAt: Date,
+  ): Promise<SellerSettlementRecord | null>;
+
+  rejectSellerSettlement(
+    settlementId: string,
+    reviewedBy: string,
+    reviewedAt: Date,
+    rejectionReason: string,
+  ): Promise<SellerSettlementRecord | null>;
+
+  markSellerSettlementPaid(
+    settlementId: string,
+    paidBy: string,
+    paidAt: Date,
+  ): Promise<SellerSettlementRecord | null>;
 
   /* ------------------------------------------- D-205 Phase 2 — seller products */
 
@@ -2548,6 +2695,30 @@ function toStockMovementLedgerRow(row: {
     colorName: row.colorName,
   };
 }
+type SellerSettlementRow = typeof sellerSettlements.$inferSelect;
+
+function toSellerSettlementRecord(row: SellerSettlementRow): SellerSettlementRecord {
+  return {
+    id: row.id,
+    sellerId: row.sellerId,
+    periodStart: row.periodStart,
+    periodEnd: row.periodEnd,
+    grossAmount: row.grossAmount,
+    commissionRatePercent: row.commissionRatePercent,
+    commissionAmount: row.commissionAmount,
+    payableAmount: row.payableAmount,
+    currency: row.currency as SellerSettlementCurrency,
+    status: row.status,
+    reviewedBy: row.reviewedBy,
+    reviewedAt: row.reviewedAt,
+    rejectionReason: row.rejectionReason,
+    paidAt: row.paidAt,
+    paidBy: row.paidBy,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
 /** Postgres implementation — the only file that speaks SQL/schema. */
 export function createPostgresRepository(db: CommerceDb): CommerceRepository {
   /* Three narrow reads composed in JS, rather than one wide aggregate: the
@@ -4292,6 +4463,217 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         newOrders: Number(incoming?.count ?? 0),
         outOfStockProducts: Number(out?.count ?? 0),
       };
+    },
+
+    /* ------------------------------------------- D-205 Phase 5 — seller settlements */
+
+    async listEligibleSellerSalesForSettlement(periodStart, periodEnd) {
+      // Same eligibility rule as SETTLEMENT_ELIGIBLE_ORDER_STATUSES: own lines
+      // only, revenue-bearing (paid, not cancelled/returned/refunded) orders
+      // whose created_at is inside the half-open period. A seller with no line
+      // is absent from the GROUP BY result.
+      const rows = await db
+        .select({
+          sellerId: orderItems.sellerId,
+          grossAmount: sql<string>`coalesce(sum(${orderItems.quantity} * ${orderItems.unitPrice}), 0)`,
+        })
+        .from(orderItems)
+        .innerJoin(orders, eq(orderItems.orderId, orders.id))
+        .where(
+          and(
+            isNotNull(orderItems.sellerId),
+            inArray(orders.status, SETTLEMENT_ELIGIBLE_ORDER_STATUSES),
+            gte(orders.createdAt, periodStart),
+            lt(orders.createdAt, periodEnd),
+          ),
+        )
+        .groupBy(orderItems.sellerId);
+      return rows.flatMap((row) =>
+        row.sellerId === null
+          ? []
+          : [{ sellerId: row.sellerId, grossAmount: Number(row.grossAmount) }],
+      );
+    },
+
+    async createSellerSettlementIfAbsent(input) {
+      // The unique index (seller_id, period_start, period_end) is the
+      // idempotency boundary: the second insert writes nothing and the stored
+      // snapshot is returned untouched.
+      const [inserted] = await db
+        .insert(sellerSettlements)
+        .values({
+          sellerId: input.sellerId,
+          periodStart: input.periodStart,
+          periodEnd: input.periodEnd,
+          grossAmount: input.grossAmount,
+          commissionRatePercent: input.commissionRatePercent,
+          commissionAmount: input.commissionAmount,
+          payableAmount: input.payableAmount,
+          currency: input.currency,
+        })
+        .onConflictDoNothing({
+          target: [
+            sellerSettlements.sellerId,
+            sellerSettlements.periodStart,
+            sellerSettlements.periodEnd,
+          ],
+        })
+        .returning();
+      if (inserted !== undefined) {
+        return { created: true, settlement: toSellerSettlementRecord(inserted) };
+      }
+      const [existing] = await db
+        .select()
+        .from(sellerSettlements)
+        .where(
+          and(
+            eq(sellerSettlements.sellerId, input.sellerId),
+            eq(sellerSettlements.periodStart, input.periodStart),
+            eq(sellerSettlements.periodEnd, input.periodEnd),
+          ),
+        )
+        .limit(1);
+      if (existing === undefined) {
+        throw new Error('seller settlement conflict did not resolve to a row');
+      }
+      return { created: false, settlement: toSellerSettlementRecord(existing) };
+    },
+
+    async listSellerSettlements(sellerId) {
+      // Ownership is in the WHERE: another seller's settlements are never read.
+      const rows = await db
+        .select()
+        .from(sellerSettlements)
+        .where(eq(sellerSettlements.sellerId, sellerId))
+        .orderBy(desc(sellerSettlements.periodStart), desc(sellerSettlements.createdAt));
+      return rows.map(toSellerSettlementRecord);
+    },
+
+    async getSellerSettlement(sellerId, settlementId) {
+      const [row] = await db
+        .select()
+        .from(sellerSettlements)
+        .where(
+          and(
+            eq(sellerSettlements.id, settlementId),
+            eq(sellerSettlements.sellerId, sellerId),
+          ),
+        )
+        .limit(1);
+      return row === undefined ? null : toSellerSettlementRecord(row);
+    },
+
+    async listSellerSettlementsForAdmin(filter = {}) {
+      const conditions = [];
+      if (filter.status !== undefined) {
+        conditions.push(eq(sellerSettlements.status, filter.status));
+      }
+      if (filter.sellerId !== undefined) {
+        conditions.push(eq(sellerSettlements.sellerId, filter.sellerId));
+      }
+      const rows = await db
+        .select({
+          id: sellerSettlements.id,
+          sellerId: sellerSettlements.sellerId,
+          sellerShopName: sellers.shopName,
+          periodStart: sellerSettlements.periodStart,
+          periodEnd: sellerSettlements.periodEnd,
+          grossAmount: sellerSettlements.grossAmount,
+          commissionRatePercent: sellerSettlements.commissionRatePercent,
+          commissionAmount: sellerSettlements.commissionAmount,
+          payableAmount: sellerSettlements.payableAmount,
+          currency: sellerSettlements.currency,
+          status: sellerSettlements.status,
+          reviewedBy: sellerSettlements.reviewedBy,
+          reviewedAt: sellerSettlements.reviewedAt,
+          rejectionReason: sellerSettlements.rejectionReason,
+          paidBy: sellerSettlements.paidBy,
+          paidAt: sellerSettlements.paidAt,
+          createdAt: sellerSettlements.createdAt,
+          updatedAt: sellerSettlements.updatedAt,
+        })
+        .from(sellerSettlements)
+        .innerJoin(sellers, eq(sellerSettlements.sellerId, sellers.id))
+        .where(conditions.length === 0 ? undefined : and(...conditions))
+        .orderBy(desc(sellerSettlements.periodStart), desc(sellerSettlements.createdAt));
+      return rows.map((row) => ({
+        ...toSellerSettlementRecord(row),
+        sellerShopName: row.sellerShopName,
+      }));
+    },
+
+    async listSellerShops() {
+      return db
+        .select({ sellerId: sellers.id, shopName: sellers.shopName })
+        .from(sellers)
+        .orderBy(asc(sellers.shopName));
+    },
+
+    async getSellerSettlementById(settlementId) {
+      const [row] = await db
+        .select()
+        .from(sellerSettlements)
+        .where(eq(sellerSettlements.id, settlementId))
+        .limit(1);
+      return row === undefined ? null : toSellerSettlementRecord(row);
+    },
+
+    async approveSellerSettlement(settlementId, reviewedBy, reviewedAt) {
+      const [row] = await db
+        .update(sellerSettlements)
+        .set({
+          status: 'APPROVED',
+          reviewedBy,
+          reviewedAt,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(sellerSettlements.id, settlementId),
+            eq(sellerSettlements.status, 'PENDING'),
+          ),
+        )
+        .returning();
+      return row === undefined ? null : toSellerSettlementRecord(row);
+    },
+
+    async rejectSellerSettlement(settlementId, reviewedBy, reviewedAt, rejectionReason) {
+      const [row] = await db
+        .update(sellerSettlements)
+        .set({
+          status: 'REJECTED',
+          reviewedBy,
+          reviewedAt,
+          rejectionReason,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(sellerSettlements.id, settlementId),
+            eq(sellerSettlements.status, 'PENDING'),
+          ),
+        )
+        .returning();
+      return row === undefined ? null : toSellerSettlementRecord(row);
+    },
+
+    async markSellerSettlementPaid(settlementId, paidBy, paidAt) {
+      const [row] = await db
+        .update(sellerSettlements)
+        .set({
+          status: 'PAID',
+          paidBy,
+          paidAt,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(sellerSettlements.id, settlementId),
+            eq(sellerSettlements.status, 'APPROVED'),
+          ),
+        )
+        .returning();
+      return row === undefined ? null : toSellerSettlementRecord(row);
     },
 
     /* ------------------------------------------- D-205 Phase 2 — seller products */

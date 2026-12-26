@@ -23,6 +23,7 @@ export {
   userRole,
   sellerStatus,
   sellerPayoutStatus,
+  sellerSettlementStatus,
   productApprovalAction,
   productApprovalStatus,
   orderItemSellerStatus,
@@ -47,6 +48,7 @@ export type {
   UserRole,
   SellerStatus,
   SellerPayoutStatus,
+  SellerSettlementStatus,
   ProductApprovalAction,
   ProductApprovalStatus,
   OrderItemSellerStatus,
@@ -54,6 +56,7 @@ export type {
 } from './enums';
 export { categories, products, productVariants, productImages } from './catalog';
 export { users, sellers, sellerPayouts } from './sellers';
+export { sellerSettlements } from './settlements';
 export { productApprovals } from './product-approvals';
 export { customers, orders, orderItems, orderStatusHistory } from './ordering';
 export { notificationOutbox } from './notifications';

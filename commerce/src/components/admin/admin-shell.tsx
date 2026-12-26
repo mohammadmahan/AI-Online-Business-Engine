@@ -14,6 +14,7 @@ import {
   PlusSquare,
   Share2,
   Tags,
+  Wallet,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -60,6 +61,7 @@ const ICONS = {
   promotions: Percent,
   social: Share2,
   approvals: ClipboardCheck,
+  finance: Wallet,
   assistant: Bot,
 } as const;
 

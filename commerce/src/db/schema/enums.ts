@@ -12,6 +12,10 @@ import {
   type StockMovementKind,
   type StockMovementSource,
 } from '../../lib/stock-ledger';
+import {
+  SELLER_SETTLEMENT_STATUSES,
+  type SellerSettlementStatus,
+} from '../../lib/seller-settlements';
 import { commerce } from './schema';
 
 /** D-172 §1.2 — product lifecycle: DRAFT → PUBLISHED → ARCHIVED. */
@@ -242,6 +246,18 @@ export const sellerPayoutStatus = commerce.enum('seller_payout_status', [
   'PAID',
 ]);
 
+/**
+ * D-205 Phase 5 — the settlement ledger lifecycle:
+ * `PENDING` (generated, awaiting review) → `APPROVED` (accepted, unpaid) →
+ * `PAID` (payout recorded), or `REJECTED` (declined with a reason).
+ *
+ * The array lives in `@/lib/seller-settlements` so the pure rules, this enum
+ * and the repository read ONE vocabulary; adding a state is a migration.
+ */
+export const sellerSettlementStatus = commerce.enum('seller_settlement_status', [
+  ...SELLER_SETTLEMENT_STATUSES,
+] as [SellerSettlementStatus, ...SellerSettlementStatus[]]);
+
 export const productApprovalAction = commerce.enum('product_approval_action', [
   'CREATE',
   'EDIT_PRICE',
@@ -308,6 +324,7 @@ export type {
   OperationalAlertStatus,
 };
 export type { StockMovementKind, StockMovementSource };
+export type { SellerSettlementStatus };
 export type UserRole = (typeof userRole.enumValues)[number];
 export type SellerStatus = (typeof sellerStatus.enumValues)[number];
 export type SellerPayoutStatus = (typeof sellerPayoutStatus.enumValues)[number];

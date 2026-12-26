@@ -51,6 +51,7 @@ import {
   parsePriceChangePayload,
   parseStockChangePayload,
 } from '@/lib/seller-products';
+import { SETTLEMENT_ELIGIBLE_ORDER_STATUSES } from '@/lib/seller-settlements';
 
 import {
   toImageRefs,
@@ -77,6 +78,8 @@ import {
   type ProductListItem,
   type SellerDraftWriteResult,
   type SellerLiveDetailsWriteResult,
+  type SellerSettlementRecord,
+  type AdminSellerSettlementRow,
   type SellerProductEditor,
   type SellerProductSummaryRow,
   type SellerSocialRequestRecord,
@@ -218,6 +221,19 @@ export interface MemoryStatusHistorySeed {
  */
 function nextId(): string {
   return randomUUID();
+}
+
+/** Copies a stored settlement row so callers cannot mutate the ledger snapshot. */
+function cloneSellerSettlement(row: SellerSettlementRecord): SellerSettlementRecord {
+  return {
+    ...row,
+    periodStart: new Date(row.periodStart),
+    periodEnd: new Date(row.periodEnd),
+    reviewedAt: row.reviewedAt === null ? null : new Date(row.reviewedAt),
+    paidAt: row.paidAt === null ? null : new Date(row.paidAt),
+    createdAt: new Date(row.createdAt),
+    updatedAt: new Date(row.updatedAt),
+  };
 }
 
 /** A stored catalog row: the product columns the public read path needs. */
@@ -621,6 +637,9 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
    * the first decision and its first reason).
    */
   const sellerSocialRequestsTable: SellerSocialRequestRecord[] = [];
+
+  /** D-205 Phase 5 — immutable settlement ledger snapshots (the memory double). */
+  const sellerSettlementsTable: SellerSettlementRecord[] = [];
 
   function cloneSellerSocialRequest(row: SellerSocialRequestRecord): SellerSocialRequestRecord {
     return {
@@ -2446,6 +2465,164 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       ).length;
 
       return { todaySales, newOrders, outOfStockProducts };
+    },
+
+    /* ------------------------------------------- D-205 Phase 5 — seller settlements */
+
+    async listEligibleSellerSalesForSettlement(periodStart, periodEnd) {
+      // Same rule as the SQL: own lines only on PAID/PROCESSING/SHIPPED/
+      // DELIVERED orders whose created_at is in the half-open period. A seller
+      // with no eligible line never appears in the map.
+      const startMs = periodStart.getTime();
+      const endMs = periodEnd.getTime();
+      const totals = new Map<string, number>();
+      for (const order of ordersTable) {
+        const createdAt = order.createdAt.getTime();
+        if (createdAt < startMs || createdAt >= endMs) {
+          continue;
+        }
+        if (!SETTLEMENT_ELIGIBLE_ORDER_STATUSES.includes(order.status)) {
+          continue;
+        }
+        for (const item of order.items) {
+          if (item.sellerId === null) {
+            continue;
+          }
+          totals.set(
+            item.sellerId,
+            (totals.get(item.sellerId) ?? 0) + item.quantity * item.unitPrice,
+          );
+        }
+      }
+      return [...totals.entries()]
+        .map(([sellerId, grossAmount]) => ({ sellerId, grossAmount }))
+        .sort((left, right) => left.sellerId.localeCompare(right.sellerId));
+    },
+
+    async createSellerSettlementIfAbsent(input) {
+      const existing = sellerSettlementsTable.find(
+        (row) =>
+          row.sellerId === input.sellerId &&
+          row.periodStart.getTime() === input.periodStart.getTime() &&
+          row.periodEnd.getTime() === input.periodEnd.getTime(),
+      );
+      if (existing !== undefined) {
+        return { created: false, settlement: cloneSellerSettlement(existing) };
+      }
+      const now = new Date();
+      const row: SellerSettlementRecord = {
+        id: nextId(),
+        sellerId: input.sellerId,
+        periodStart: new Date(input.periodStart),
+        periodEnd: new Date(input.periodEnd),
+        grossAmount: input.grossAmount,
+        commissionRatePercent: input.commissionRatePercent,
+        commissionAmount: input.commissionAmount,
+        payableAmount: input.payableAmount,
+        currency: input.currency,
+        status: 'PENDING',
+        reviewedBy: null,
+        reviewedAt: null,
+        rejectionReason: null,
+        paidAt: null,
+        paidBy: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      sellerSettlementsTable.push(row);
+      return { created: true, settlement: cloneSellerSettlement(row) };
+    },
+
+    async listSellerSettlements(sellerId) {
+      // Ownership is part of the filter: another seller's rows are absent.
+      return sellerSettlementsTable
+        .filter((row) => row.sellerId === sellerId)
+        .sort(
+          (left, right) =>
+            right.periodStart.getTime() - left.periodStart.getTime() ||
+            right.createdAt.getTime() - left.createdAt.getTime(),
+        )
+        .map(cloneSellerSettlement);
+    },
+
+    async getSellerSettlement(sellerId, settlementId) {
+      const row = sellerSettlementsTable.find(
+        (entry) => entry.id === settlementId && entry.sellerId === sellerId,
+      );
+      return row === undefined ? null : cloneSellerSettlement(row);
+    },
+
+    async listSellerSettlementsForAdmin(filter = {}) {
+      return sellerSettlementsTable
+        .filter(
+          (row) =>
+            (filter.status === undefined || row.status === filter.status) &&
+            (filter.sellerId === undefined || row.sellerId === filter.sellerId),
+        )
+        .sort(
+          (left, right) =>
+            right.periodStart.getTime() - left.periodStart.getTime() ||
+            right.createdAt.getTime() - left.createdAt.getTime(),
+        )
+        .map((row): AdminSellerSettlementRow => ({
+          ...cloneSellerSettlement(row),
+          sellerShopName:
+            sellersTable.find((seller) => seller.sellerId === row.sellerId)?.shopName ?? '',
+        }));
+    },
+
+    async listSellerShops() {
+      return sellersTable
+        .map((seller) => ({ sellerId: seller.sellerId, shopName: seller.shopName }))
+        .sort((left, right) => left.shopName.localeCompare(right.shopName));
+    },
+
+    async getSellerSettlementById(settlementId) {
+      const row = sellerSettlementsTable.find((entry) => entry.id === settlementId);
+      return row === undefined ? null : cloneSellerSettlement(row);
+    },
+
+    async approveSellerSettlement(settlementId, reviewedBy, reviewedAt) {
+      const row = sellerSettlementsTable.find(
+        (entry) => entry.id === settlementId && entry.status === 'PENDING',
+      );
+      if (row === undefined) {
+        return null;
+      }
+      row.status = 'APPROVED';
+      row.reviewedBy = reviewedBy;
+      row.reviewedAt = new Date(reviewedAt);
+      row.updatedAt = new Date();
+      return cloneSellerSettlement(row);
+    },
+
+    async rejectSellerSettlement(settlementId, reviewedBy, reviewedAt, rejectionReason) {
+      const row = sellerSettlementsTable.find(
+        (entry) => entry.id === settlementId && entry.status === 'PENDING',
+      );
+      if (row === undefined) {
+        return null;
+      }
+      row.status = 'REJECTED';
+      row.reviewedBy = reviewedBy;
+      row.reviewedAt = new Date(reviewedAt);
+      row.rejectionReason = rejectionReason;
+      row.updatedAt = new Date();
+      return cloneSellerSettlement(row);
+    },
+
+    async markSellerSettlementPaid(settlementId, paidBy, paidAt) {
+      const row = sellerSettlementsTable.find(
+        (entry) => entry.id === settlementId && entry.status === 'APPROVED',
+      );
+      if (row === undefined) {
+        return null;
+      }
+      row.status = 'PAID';
+      row.paidBy = paidBy;
+      row.paidAt = new Date(paidAt);
+      row.updatedAt = new Date();
+      return cloneSellerSettlement(row);
     },
 
     async countProducts(filter = {}) {

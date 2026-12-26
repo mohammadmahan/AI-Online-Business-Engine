@@ -183,6 +183,13 @@
       "when": 1798112302386,
       "tag": "0025_seller_social_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798127432697,
+      "tag": "0026_seller_settlements",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,449 @@
+'use client';
+
+import { Calculator, Check, CheckCircle2, Wallet, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+
+import {
+  Badge,
+  Banner,
+  Card,
+  CardHeader,
+  Code,
+  EmptyState,
+  Field,
+  Table,
+  Td,
+  Th,
+  buttonClass,
+  inputClass,
+} from '@/components/ui/primitives';
+import { formatCountFa, formatDateTimeFa, formatToman } from '@/lib/format';
+import {
+  SELLER_SETTLEMENT_STATUS_LABELS,
+  type SellerSettlementStatus,
+} from '@/lib/seller-settlements';
+import { cn } from '@/lib/utils';
+import {
+  approveSellerSettlementAction,
+  generateSellerSettlementsAction,
+  markSellerSettlementPaidAction,
+  rejectSellerSettlementAction,
+} from '@/server/actions/finance';
+import type { AdminSellerSettlementRow } from '@/server/repository';
+
+/**
+ * D-205 Phase 5 Step 2 — the admin finance workspace (`/admin/finance`), client side.
+ *
+ *  - Generate card: picks a local-time period, posts ISO instants to the
+ *    Step 1 service via the admin-guarded action; the service is idempotent and
+ *    never rewrites an existing snapshot.
+ *  - Ledger table: seller, period, gross/commission rate/commission/payable,
+ *    currency, status, timestamps and the strict per-row transitions
+ *    (PENDING → approve/reject, APPROVED → mark paid). Amounts are integer
+ *    Toman rendered with Persian digits; no money moves — marking PAID records
+ *    only the status/timestamp.
+ */
+
+const STATUS_TONES: Record<
+  SellerSettlementStatus,
+  'warning' | 'primary' | 'success' | 'danger'
+> = {
+  PENDING: 'warning',
+  APPROVED: 'primary',
+  PAID: 'success',
+  REJECTED: 'danger',
+};
+
+interface Outcome {
+  tone: 'success' | 'danger';
+  text: string;
+}
+
+interface GenerateOutcome {
+  tone: 'success' | 'danger';
+  title: string;
+  text: string;
+}
+
+type RowActionResult =
+  | { ok: true; data: { settlementId: string } }
+  | { ok: false; message: string };
+
+export function SettlementManager({
+  rows,
+  filtered = false,
+}: {
+  rows: AdminSellerSettlementRow[];
+  filtered?: boolean;
+}) {
+  const router = useRouter();
+  const [periodStart, setPeriodStart] = useState('');
+  const [periodEnd, setPeriodEnd] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [generateResult, setGenerateResult] = useState<GenerateOutcome | null>(null);
+
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+
+  async function generate(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (generating) {
+      return;
+    }
+    if (periodStart === '' || periodEnd === '') {
+      setGenerateResult({
+        tone: 'danger',
+        title: 'ساخت تسویه انجام نشد',
+        text: 'شروع و پایان بازه را وارد کنید.',
+      });
+      return;
+    }
+    const start = new Date(periodStart);
+    const end = new Date(periodEnd);
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
+      setGenerateResult({
+        tone: 'danger',
+        title: 'ساخت تسویه انجام نشد',
+        text: 'تاریخ‌های بازه معتبر نیستند.',
+      });
+      return;
+    }
+    setGenerating(true);
+    setGenerateResult(null);
+    try {
+      const response = await generateSellerSettlementsAction({
+        periodStart: start.toISOString(),
+        periodEnd: end.toISOString(),
+      });
+      if (!response.ok) {
+        setGenerateResult({
+          tone: 'danger',
+          title: 'ساخت تسویه انجام نشد',
+          text: response.message,
+        });
+        return;
+      }
+      const { created, existing } = response.data;
+      const parts: string[] = [];
+      if (created > 0) {
+        parts.push(`${formatCountFa(created)} تسویهٔ تازه ساخته شد`);
+      }
+      if (existing > 0) {
+        parts.push(`${formatCountFa(existing)} تسویهٔ موجود بدون تغییر ماند`);
+      }
+      setGenerateResult({
+        tone: 'success',
+        title: 'اجرای تسویه انجام شد',
+        text:
+          parts.length === 0
+            ? 'برای این بازه فروش واجد شرایطی پیدا نشد؛ تسویه‌ای ساخته نشد.'
+            : `${parts.join(' و ')}.`,
+      });
+      setPeriodStart('');
+      setPeriodEnd('');
+      router.refresh();
+    } catch {
+      setGenerateResult({
+        tone: 'danger',
+        title: 'ساخت تسویه انجام نشد',
+        text: 'ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.',
+      });
+    } finally {
+      setGenerating(false);
+    }
+  }
+
+  async function runRowAction(
+    id: string,
+    action: () => Promise<RowActionResult>,
+    successText: string,
+  ) {
+    if (busyId !== null) {
+      return;
+    }
+    setBusyId(id);
+    setOutcomes((current) => {
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+    try {
+      const result = await action();
+      if (!result.ok) {
+        setOutcomes((current) => ({
+          ...current,
+          [id]: { tone: 'danger', text: result.message },
+        }));
+        return;
+      }
+      setOutcomes((current) => ({
+        ...current,
+        [id]: { tone: 'success', text: successText },
+      }));
+      router.refresh();
+    } catch {
+      setOutcomes((current) => ({
+        ...current,
+        [id]: { tone: 'danger', text: 'ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.' },
+      }));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardHeader
+          title="ساخت تسویه‌های بازه"
+          description="برای فروشندگان دارای فروش واجد شرایط در بازهٔ انتخابی، یک تسویهٔ یکتا و تغییرناپذیر ساخته می‌شود. اجرای دوباره برای همان بازه تسویهٔ تکراری نمی‌سازد و تسویه‌های موجود را تغییر نمی‌دهد."
+        />
+        <form className="grid gap-4" noValidate onSubmit={(event) => void generate(event)} aria-label="ساخت تسویه‌های بازه">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="شروع بازه"
+              htmlFor="finance-period-start"
+              required
+              hint="به وقت محلی مرورگر؛ بازه به‌صورت [شروع، پایان) اعمال می‌شود."
+            >
+              <input
+                id="finance-period-start"
+                type="datetime-local"
+                className={inputClass}
+                value={periodStart}
+                onChange={(event) => setPeriodStart(event.target.value)}
+                disabled={generating}
+                data-period-start
+              />
+            </Field>
+            <Field label="پایان بازه" htmlFor="finance-period-end" required>
+              <input
+                id="finance-period-end"
+                type="datetime-local"
+                className={inputClass}
+                value={periodEnd}
+                onChange={(event) => setPeriodEnd(event.target.value)}
+                disabled={generating}
+                data-period-end
+              />
+            </Field>
+          </div>
+          {generateResult === null ? null : (
+            <Banner tone={generateResult.tone} title={generateResult.title}>
+              {generateResult.text}
+            </Banner>
+          )}
+          <div className="flex flex-col gap-2 border-t border-edge pt-4 sm:flex-row sm:items-center">
+            <button type="submit" className={buttonClass.primary} disabled={generating}>
+              <Calculator aria-hidden="true" size={16} strokeWidth={1.8} />
+              {generating ? 'در حال ساخت…' : 'ساخت تسویه‌ها'}
+            </button>
+            <p className="text-cp-caption leading-relaxed text-ink-muted">
+              نرخ کمیسیون هر تسویه در همان رکورد ثبت می‌شود؛ تغییر نرخ در آینده سابقه را تغییر نمی‌دهد.
+            </p>
+          </div>
+        </form>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="تسویه‌های فروشندگان"
+          description="هر ردیف یک تسویهٔ ثبت‌شده برای یک فروشنده و یک بازه است. تأیید، رد یا ثبت پرداخت فقط وضعیت و زمان‌ها را ثبت می‌کند؛ هیچ جابه‌جایی واقعی پول انجام نمی‌شود."
+          action={
+            <Badge tone="neutral">
+              <Wallet aria-hidden="true" size={13} strokeWidth={1.6} />
+              {formatCountFa(rows.length)} تسویه
+            </Badge>
+          }
+        />
+        {rows.length === 0 ? (
+          <EmptyState
+            icon={<Wallet size={20} strokeWidth={1.7} />}
+            title={filtered ? 'با این فیلتر تسویه‌ای پیدا نشد' : 'هنوز تسویه‌ای ثبت نشده است'}
+            description={
+              filtered
+                ? 'وضعیت یا فروشنده را تغییر دهید یا فیلتر را پاک کنید.'
+                : 'بازهٔ زمانی را انتخاب کنید و «ساخت تسویه‌ها» را بزنید تا تسویه‌های واجد شرایط ساخته شوند.'
+            }
+          />
+        ) : (
+          <Table
+            caption="فهرست تسویه‌های فروشندگان"
+            head={
+              <tr>
+                <Th>فروشنده</Th>
+                <Th>بازه</Th>
+                <Th>فروش ناخالص</Th>
+                <Th>نرخ کمیسیون</Th>
+                <Th>کمیسیون</Th>
+                <Th>سهم فروشنده</Th>
+                <Th>واحد</Th>
+                <Th>وضعیت</Th>
+                <Th>زمان‌ها</Th>
+                <Th>عملیات</Th>
+              </tr>
+            }
+          >
+            {rows.map((row) => {
+              const busy = busyId === row.id;
+              const outcome = outcomes[row.id];
+              return (
+                <tr
+                  key={row.id}
+                  aria-busy={busy || undefined}
+                  data-settlement-row={row.id}
+                  data-settlement-status={row.status}
+                >
+                  <Td className="min-w-40">
+                    <span className="break-words font-semibold text-ink">
+                      {row.sellerShopName || 'فروشندهٔ نامشخص'}
+                    </span>
+                  </Td>
+                  <Td>
+                    <span className="flex flex-col gap-0.5 whitespace-nowrap text-cp-caption tabular-nums text-ink-muted">
+                      <span>از {formatDateTimeFa(row.periodStart)}</span>
+                      <span>تا {formatDateTimeFa(row.periodEnd)}</span>
+                    </span>
+                  </Td>
+                  <Td className="whitespace-nowrap font-semibold tabular-nums text-ink">
+                    {formatToman(row.grossAmount)}
+                  </Td>
+                  <Td className="whitespace-nowrap tabular-nums text-ink">
+                    {formatCountFa(row.commissionRatePercent)}٪
+                  </Td>
+                  <Td className="whitespace-nowrap tabular-nums text-ink">
+                    {formatToman(row.commissionAmount)}
+                  </Td>
+                  <Td className="whitespace-nowrap font-semibold tabular-nums text-success-ink">
+                    {formatToman(row.payableAmount)}
+                  </Td>
+                  <Td className="whitespace-nowrap">
+                    <span className="flex flex-col gap-0.5 text-cp-caption text-ink-muted">
+                      <span>تومان</span>
+                      <Code>{row.currency}</Code>
+                    </span>
+                  </Td>
+                  <Td>
+                    <span className="flex flex-col items-start gap-1">
+                      <Badge tone={STATUS_TONES[row.status]}>
+                        {SELLER_SETTLEMENT_STATUS_LABELS[row.status]}
+                      </Badge>
+                      <Code>{row.status}</Code>
+                      {row.rejectionReason === null ? null : (
+                        <span className="max-w-56 whitespace-normal break-words text-cp-caption leading-5 text-danger-ink">
+                          دلیل رد: {row.rejectionReason}
+                        </span>
+                      )}
+                    </span>
+                  </Td>
+                  <Td>
+                    <span className="flex flex-col gap-0.5 whitespace-nowrap text-cp-caption tabular-nums text-ink-muted">
+                      <span>ایجاد: {formatDateTimeFa(row.createdAt)}</span>
+                      <span>
+                        بررسی: {row.reviewedAt === null ? '—' : formatDateTimeFa(row.reviewedAt)}
+                      </span>
+                      <span>پرداخت: {row.paidAt === null ? '—' : formatDateTimeFa(row.paidAt)}</span>
+                    </span>
+                  </Td>
+                  <Td className="min-w-56">
+                    {row.status === 'PENDING' ? (
+                      <div className="flex flex-col gap-2">
+                        <button
+                          type="button"
+                          className={cn(buttonClass.primary, 'w-full')}
+                          disabled={busy}
+                          onClick={() =>
+                            void runRowAction(
+                              row.id,
+                              () => approveSellerSettlementAction(row.id),
+                              'تسویه تأیید شد.',
+                            )
+                          }
+                          data-settlement-approve={row.id}
+                        >
+                          <Check aria-hidden="true" size={16} strokeWidth={1.8} />
+                          تأیید
+                        </button>
+                        <label
+                          htmlFor={`settlement-reason-${row.id}`}
+                          className="text-cp-caption font-semibold text-ink"
+                        >
+                          دلیل رد (الزامی)
+                        </label>
+                        <textarea
+                          id={`settlement-reason-${row.id}`}
+                          rows={2}
+                          className={cn(inputClass, 'min-h-12')}
+                          value={reasons[row.id] ?? ''}
+                          disabled={busy}
+                          onChange={(event) =>
+                            setReasons((current) => ({
+                              ...current,
+                              [row.id]: event.target.value,
+                            }))
+                          }
+                        />
+                        <button
+                          type="button"
+                          className={cn(buttonClass.destructive, 'w-full')}
+                          disabled={busy}
+                          onClick={() =>
+                            void runRowAction(
+                              row.id,
+                              () =>
+                                rejectSellerSettlementAction({
+                                  settlementId: row.id,
+                                  reason: reasons[row.id] ?? '',
+                                }),
+                              'تسویه رد شد.',
+                            )
+                          }
+                          data-settlement-reject={row.id}
+                        >
+                          <X aria-hidden="true" size={16} strokeWidth={1.8} />
+                          رد کردن
+                        </button>
+                      </div>
+                    ) : row.status === 'APPROVED' ? (
+                      <button
+                        type="button"
+                        className={cn(buttonClass.primary, 'w-full')}
+                        disabled={busy}
+                        onClick={() =>
+                          void runRowAction(
+                            row.id,
+                            () => markSellerSettlementPaidAction(row.id),
+                            'پرداخت ثبت شد.',
+                          )
+                        }
+                        data-settlement-paid={row.id}
+                      >
+                        <CheckCircle2 aria-hidden="true" size={16} strokeWidth={1.8} />
+                        ثبت پرداخت
+                      </button>
+                    ) : (
+                      <span className="text-cp-caption text-ink-muted">بدون اقدام</span>
+                    )}
+                    {outcome === undefined ? null : (
+                      <span
+                        role="status"
+                        className={cn(
+                          'mt-2 block text-cp-caption font-medium',
+                          outcome.tone === 'success' ? 'text-success-ink' : 'text-danger-ink',
+                        )}
+                      >
+                        {outcome.text}
+                      </span>
+                    )}
+                  </Td>
+                </tr>
+              );
+            })}
+          </Table>
+        )}
+      </Card>
+    </div>
+  );
+}
