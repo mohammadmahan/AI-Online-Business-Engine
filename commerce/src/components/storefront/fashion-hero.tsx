@@ -13,7 +13,7 @@ import Link from 'next/link';
  * only, pointed at the existing catalog route.
  */
 const SOLID_CTA =
-  'inline-flex min-h-12 items-center justify-center gap-2 rounded-sf bg-sf-inverse px-8 py-3 text-sf-caption font-semibold text-sf-ink-inverse shadow-sf-soft transition-all duration-300 hover:bg-sf-inverse-hover active:scale-[0.98]';
+  'inline-flex min-h-12 items-center justify-center gap-2 rounded-sf bg-sf-primary px-8 py-3 text-sf-caption font-semibold text-sf-primary-ink shadow-sf-soft transition-all duration-300 hover:bg-sf-primary/90 active:scale-[0.98]';
 
 export function FashionHero() {
   return (

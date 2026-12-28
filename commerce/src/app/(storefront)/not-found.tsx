@@ -14,7 +14,7 @@ export function StorefrontNotFound() {
       </p>
       <div className="flex flex-wrap gap-3">
         <Link
-          className="inline-flex min-h-12 items-center justify-center rounded-sf bg-sf-inverse px-6 text-sf-caption font-semibold text-sf-ink-inverse"
+          className="inline-flex min-h-12 items-center justify-center rounded-sf bg-sf-primary px-6 text-sf-caption font-semibold text-sf-primary-ink"
           href="/"
         >
           بازگشت به فروشگاه

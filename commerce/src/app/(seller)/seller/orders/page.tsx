@@ -89,8 +89,7 @@ export default async function SellerOrdersPage() {
                     </span>
                   </h2>
                   <Badge tone={STATUS_TONES[row.status]}>
-                    {ORDER_STATUS_LABELS[row.status]}{' '}
-                    <span className="cp-code">{row.status}</span>
+                    {ORDER_STATUS_LABELS[row.status]}
                   </Badge>
                 </div>
                 <p className="mt-1 text-cp-caption leading-6 text-ink-muted">

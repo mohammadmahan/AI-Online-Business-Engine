@@ -49,7 +49,7 @@ Status: baseline reviewed (Impeccable `context` + `init`, detector, browser pass
 - Style: Minimalism / Swiss grid (`--design-system`, variance 3, motion 2, density 6): grid-based alignment, high contrast, essential elements, status colours only for status.
 - UX rules used: table overflow in its own scroll region; explicit submit feedback (loading → success/error); labelled fields (no placeholder-only inputs); consistent z-index scale (`z-10 / z-20 / z-30 / z-40 / z-50`); visible focus.
 - Typography: keep self-hosted **Vazirmatn** (Persian + Latin subsets) rather than the Latin dashboard pairing suggested by the tool; Latin monospace only for machine identifiers (`.cp-code`).
-- Colour: neutral surfaces with the protected deep-blue primary; status hues from the measured palette plus soft/ink pairs for chips.
+- Colour: neutral surfaces with the protected deep-blue primary; status hues from the measured palette plus soft/ink pairs for chips. Primary actions use the single shared `--primary-action` token (`#1e40af`), aliased as `--cp-primary` here and `--sf-primary` in the storefront; green remains success only.
 
 ## 3. Tokens
 
@@ -64,7 +64,7 @@ Defined in `commerce/src/app/globals.css` (`@theme`, `:root`, `[data-theme='dark
 | Muted ink | `--cp-text-muted` | `#475569` | protected (test) |
 | Hairline | `--cp-border` | `#e2e8f0` | neutral border |
 | Control border | `--cp-border-strong` | `#64748b` | 4.76:1 on white |
-| Primary | `--cp-primary` | `#1e40af` | protected (test) |
+| Primary | `--cp-primary` (alias of shared `--primary-action`) | `#1e40af` | protected value; shared with storefront `--sf-primary` and seller; white text 8.72:1 |
 | Success / Danger / Warning | `--cp-success` / `--cp-danger` / `--cp-warning` | `#15803d` / `#dc2626` / `#b45309` | ≥ 4.8:1 with white |
 | Soft/ink state pairs | `--cp-{primary,success,danger,warning}-soft` + `-ink` | e.g. `#dcfce7` / `#166534` | chips and banners |
 | Focus | `--cp-focus` | `#1e40af` | 2 px outline, 2 px offset |

@@ -60,14 +60,16 @@ export default async function SellerSettingsPage() {
             </div>
             <div className="flex flex-col gap-1">
               <dt className="text-cp-caption text-ink-muted">نشانی یکتای فروشگاه</dt>
-              <dd className="cp-code text-cp-label text-ink" dir="ltr">
-                {profile.slug}
+              <dd className="text-cp-label text-ink">
+                <span className="cp-code" dir="ltr">
+                  {profile.slug}
+                </span>
               </dd>
             </div>
             <div className="flex flex-col gap-1">
               <dt className="text-cp-caption text-ink-muted">شمارهٔ موبایل ورود</dt>
-              <dd className="text-cp-label tabular-nums text-ink" dir="ltr">
-                {profile.phone}
+              <dd className="text-cp-label tabular-nums text-ink">
+                <span dir="ltr">{profile.phone}</span>
               </dd>
             </div>
             <div className="flex min-h-12 seller-target items-center justify-between gap-2 border-t border-edge pt-3">

@@ -7,7 +7,7 @@ import {
   SellerImagePicker,
   type SellerImageValue,
 } from '@/components/seller/seller-image-picker';
-import { Banner, Field, buttonClass, inputClass } from '@/components/ui/primitives';
+import { Banner, Card, CardHeader, Field, buttonClass, inputClass } from '@/components/ui/primitives';
 import { formatCountFa, formatToman } from '@/lib/format';
 import {
   requestPriceChangeAction,
@@ -240,8 +240,9 @@ export function SellerActiveProductForm({
         </Banner>
       ) : null}
 
-      <section className="flex flex-col gap-4">
-        <h2 className="text-cp-heading font-bold text-ink">اطلاعات محصول</h2>
+      <Card>
+        <CardHeader title="اطلاعات محصول" size="section" />
+        <div className="flex flex-col gap-cp-md">
         {detailsError === null ? null : (
           <Banner tone="danger" title="ذخیره انجام نشد">
             {detailsError}
@@ -339,10 +340,12 @@ export function SellerActiveProductForm({
         >
           {busy ? 'در حال ذخیره…' : 'ذخیرهٔ اطلاعات محصول'}
         </button>
-      </section>
+        </div>
+      </Card>
 
-      <section className="flex flex-col gap-4 rounded-cp border border-edge bg-surface p-4">
-        <h2 className="text-cp-heading font-bold text-ink">تغییر قیمت</h2>
+      <Card>
+        <CardHeader title="تغییر قیمت" size="section" />
+        <div className="flex flex-col gap-cp-md">
         <p className="text-cp-caption leading-6 text-ink-muted">
           قیمت فعلی: {formatToman(initial.basePrice)}. قیمت تازه پس از تأیید مالک در فروشگاه
           اعمال می‌شود.
@@ -378,10 +381,12 @@ export function SellerActiveProductForm({
         >
           ارسال درخواست تغییر قیمت
         </button>
-      </section>
+        </div>
+      </Card>
 
-      <section className="flex flex-col gap-4 rounded-cp border border-edge bg-surface p-4">
-        <h2 className="text-cp-heading font-bold text-ink">تغییر موجودی</h2>
+      <Card>
+        <CardHeader title="تغییر موجودی" size="section" />
+        <div className="flex flex-col gap-cp-md">
         <p className="text-cp-caption leading-6 text-ink-muted">
           موجودی تازه فقط برای سطرهایی که تغییر کردهاند ثبت میشود و پس از تأیید مالک اعمال
           میشود.
@@ -400,7 +405,7 @@ export function SellerActiveProductForm({
           {initial.variants.map((variant, index) => (
             <li
               key={variant.id}
-              className="flex flex-col gap-2 rounded-cp border border-edge bg-canvas p-3"
+              className="flex flex-col gap-cp-xs rounded-cp-sm border border-edge bg-surface-muted p-cp-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-cp-label font-medium text-ink">
@@ -440,10 +445,12 @@ export function SellerActiveProductForm({
         >
           ارسال درخواست تغییر موجودی
         </button>
-      </section>
+        </div>
+      </Card>
 
-      <section className="flex flex-col gap-3 rounded-cp border border-danger/40 bg-danger/5 p-4">
-        <h2 className="text-cp-heading font-bold text-ink">حذف محصول</h2>
+      <Card tone="danger">
+        <CardHeader title="حذف محصول" size="section" />
+        <div className="flex flex-col gap-cp-md">
         <p className="text-cp-caption leading-6 text-ink-muted">
           با تأیید مالک، محصول از فروشگاه عمومی برداشته میشود (بایگانی)؛ تاریخچهٔ سفارشها
           حفظ میشود. تا تأیید، محصول در فروشگاه میماند.
@@ -490,7 +497,8 @@ export function SellerActiveProductForm({
             درخواست حذف محصول
           </button>
         )}
-      </section>
+        </div>
+      </Card>
     </div>
   );
 }

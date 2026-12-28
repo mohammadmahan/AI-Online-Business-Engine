@@ -1,4 +1,5 @@
 import {
+  SELLER_ORDER_ITEM_STATUS_LABELS,
   canSellerItemTransition,
   isSellerOrderItemStatus,
   type SellerOrderItemStatus,
@@ -31,8 +32,8 @@ import type {
  *  - writing a line's status never moves the shared order: the repository
  *    writes ONLY `order_items.seller_status` (no `orders.status`, no
  *    `order_status_history` row, no `orders.tracking_code`, no stock move);
- *  - the Persian UI labels for the three states are OD-P3-1 (still open), so
- *    no label is invented here.
+ *  - the Persian UI labels for the three states are OD-P3-1 (approved) and
+ *    come from the shared display map in `@/lib/seller-orders`.
  */
 
 export const SELLER_ORDERS_READ_FAILED_MESSAGE =
@@ -146,7 +147,7 @@ export async function updateSellerOrderItemStatus(
     return {
       ok: false,
       code: 'ILLEGAL_TRANSITION',
-      message: `تغییر وضعیت از «${item.sellerStatus}» به «${to}» مجاز نیست.`,
+      message: `تغییر وضعیت از «${SELLER_ORDER_ITEM_STATUS_LABELS[item.sellerStatus]}» به «${SELLER_ORDER_ITEM_STATUS_LABELS[to]}» مجاز نیست.`,
     };
   }
 

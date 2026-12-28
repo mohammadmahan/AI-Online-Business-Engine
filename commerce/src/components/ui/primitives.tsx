@@ -52,14 +52,23 @@ export function Badge({
   );
 }
 
-export function Card({ children, className }: { children: ReactNode; className?: string }) {
+export function Card({
+  children,
+  className,
+  tone = 'default',
+}: {
+  children: ReactNode;
+  className?: string;
+  tone?: 'default' | 'danger';
+}) {
   return (
     <section
       className={cn(
         // `min-w-0` lets a card be a grid/flex child narrower than its table:
-        // without it the table's 48rem min-width stretched the whole admin page
-        // to 818px at 390 (measured) instead of scrolling inside its own box.
-        'min-w-0 rounded-cp border border-edge bg-surface p-cp-md shadow-cp sm:p-cp-lg',
+        // without it the table's min-width stretched the whole admin page to
+        // 818px at 390 (measured) instead of scrolling inside its own box.
+        'min-w-0 rounded-cp border p-cp-md shadow-cp sm:p-cp-lg',
+        tone === 'danger' ? 'border-danger/40 bg-danger-soft' : 'border-edge bg-surface',
         className,
       )}
     >
@@ -72,15 +81,26 @@ export function CardHeader({
   title,
   description,
   action,
+  size = 'default',
 }: {
   title: string;
   description?: string;
   action?: ReactNode;
+  /** `section` opts into the locked panel-section heading (design-scale §2.2). */
+  size?: 'default' | 'section';
 }) {
   return (
     <header className="mb-cp-md flex flex-wrap items-start justify-between gap-cp-sm border-b border-edge pb-cp-md">
       <div className="min-w-0">
-        <h2 className="text-cp-title font-bold leading-snug text-ink">{title}</h2>
+        <h2
+          className={
+            size === 'section'
+              ? 'text-panel-section font-bold leading-snug text-ink'
+              : 'text-cp-title font-bold leading-snug text-ink'
+          }
+        >
+          {title}
+        </h2>
         {description ? (
           <p className="mt-1 max-w-2xl text-cp-caption leading-relaxed text-ink-muted">
             {description}
@@ -389,13 +409,13 @@ export const inputClass = `${inputBase} w-full`;
 export const compactInputClass = inputBase;
 
 const buttonBase =
-  'cp-target inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-cp-sm border px-4 py-2 text-center text-cp-label font-semibold leading-5 shadow-xs transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none disabled:active:scale-100 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25 [&_svg]:shrink-0';
+  'cp-target inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-cp-sm border px-4 py-2 text-center text-cp-label font-semibold leading-5 transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none disabled:active:scale-100 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25 [&_svg]:shrink-0';
 
 const secondaryButton =
-  `${buttonBase} border-edge-strong/70 bg-surface text-ink hover:border-edge-strong hover:bg-surface-muted active:bg-surface-muted`;
+  `${buttonBase} border-edge-strong/70 bg-surface text-ink shadow-elevation-1 hover:border-edge-strong hover:bg-surface-muted active:bg-surface-muted`;
 
 const destructiveButton =
-  `${buttonBase} border-danger bg-danger text-on-danger shadow-sm hover:bg-danger/90 hover:shadow-md active:bg-danger/95 focus-visible:border-danger focus-visible:ring-danger/25`;
+  `${buttonBase} border-danger bg-danger text-on-danger shadow-elevation-1 hover:bg-danger/90 active:bg-danger/95 focus-visible:border-danger focus-visible:ring-danger/25`;
 
 export const buttonClass = {
   /**
@@ -403,11 +423,11 @@ export const buttonClass = {
    * read as "press me", which is worse than no styling at all for the one control
    * whose state matters (the social scheduler's «زمان‌بندی»).
    */
-  primary: `${buttonBase} border-primary bg-primary text-on-primary shadow-sm hover:bg-primary/90 hover:shadow-md active:bg-primary/95 disabled:border-edge disabled:bg-surface-muted disabled:text-ink-muted`,
+  primary: `${buttonBase} border-primary bg-primary text-on-primary shadow-elevation-1 hover:bg-primary/90 active:bg-primary/95 disabled:border-edge disabled:bg-surface-muted disabled:text-ink-muted`,
   secondary: secondaryButton,
   neutral: secondaryButton,
-  ghost: `${buttonBase} border-transparent bg-transparent text-ink shadow-none hover:bg-surface-muted hover:shadow-none active:bg-surface-muted`,
-  ghostDanger: `${buttonBase} border-transparent bg-transparent text-danger-ink shadow-none hover:bg-danger-soft hover:shadow-none active:bg-danger-soft focus-visible:border-danger-ink focus-visible:ring-danger/25`,
+  ghost: `${buttonBase} border-transparent bg-transparent text-ink hover:bg-surface-muted active:bg-surface-muted`,
+  ghostDanger: `${buttonBase} border-transparent bg-transparent text-danger-ink hover:bg-danger-soft active:bg-danger-soft focus-visible:border-danger-ink focus-visible:ring-danger/25`,
   destructive: destructiveButton,
   danger: destructiveButton,
 } as const;
@@ -417,26 +437,32 @@ export function Table({
   head,
   children,
   compact = false,
+  stackOnPhone = false,
 }: {
   caption: string;
   head: ReactNode;
   children: ReactNode;
   /**
    * Two- and three-column tables (status counts, low stock, top sellers) fit
-   * their card at every width. The wide product table keeps the 48rem floor so
-   * its eight columns stay readable and scroll inside the wrapper instead.
+   * their card at every width. Wide data tables use `stackOnPhone` to become
+   * stacked cards below sm (locked scale §2.6/§2.7); the table itself has no
+   * fixed 48rem min-width floor.
    */
   compact?: boolean;
+  stackOnPhone?: boolean;
 }) {
   return (
     <TableScrollRegion
       label={caption}
-      className="cp-scroll w-full min-w-0 overflow-x-auto rounded-cp border border-edge"
+      className={cn(
+        'cp-scroll w-full min-w-0 overflow-x-auto rounded-cp border border-edge',
+        stackOnPhone && 'cp-table-cards',
+      )}
     >
       <table
         className={cn(
           'w-full border-collapse text-cp-label',
-          compact ? 'min-w-full' : 'min-w-[48rem]',
+          compact ? 'min-w-full' : 'min-w-0',
         )}
       >
         <caption className="sr-only">{caption}</caption>
@@ -471,9 +497,18 @@ export function Th({
   );
 }
 
-export function Td({ children, className }: { children: ReactNode; className?: string }) {
+export function Td({
+  children,
+  className,
+  label,
+}: {
+  children: ReactNode;
+  className?: string;
+  /** Phone card label for stacked-card tables (locked scale §2.6). */
+  label?: string;
+}) {
   return (
-    <td className={cn('border-b border-edge px-cp-sm py-cp-sm align-middle text-ink', className)}>
+    <td data-label={label} className={cn('border-b border-edge px-cp-sm py-cp-sm align-middle text-ink', className)}>
       {children}
     </td>
   );

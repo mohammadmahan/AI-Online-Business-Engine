@@ -596,7 +596,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
                   <label
                     key={option.carrierId}
                     className={cn(
-                      'flex cursor-pointer items-start gap-3 rounded-sf-lg border p-3 text-sf-caption text-sf-ink transition-[border-color,background-color,box-shadow] duration-200 sm:p-4',
+                      'flex min-h-12 cursor-pointer items-start gap-3 rounded-sf-lg border p-3 text-sf-caption text-sf-ink transition-[border-color,background-color,box-shadow] duration-200 sm:p-4',
                       active
                         ? 'border-sf-ink bg-sf-surface shadow-sf-card ring-1 ring-sf-ink/15'
                         : 'border-sf-edge bg-sf-surface hover:border-sf-edge-strong hover:bg-sf-muted/40',
@@ -637,7 +637,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
             <legend className="font-display text-sf-caption font-semibold text-sf-ink">روش پرداخت</legend>
             {selected ? (
               <>
-                <label className="flex cursor-default items-start gap-3 rounded-sf-lg border border-sf-ink bg-sf-surface p-4 text-sf-caption text-sf-ink shadow-sf-card ring-1 ring-sf-ink/15">
+                <label className="flex min-h-12 cursor-default items-start gap-3 rounded-sf-lg border border-sf-ink bg-sf-surface p-4 text-sf-caption text-sf-ink shadow-sf-card ring-1 ring-sf-ink/15">
                   <input
                     type="radio"
                     name="checkout-payment"

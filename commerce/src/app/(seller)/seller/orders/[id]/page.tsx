@@ -13,7 +13,10 @@ import {
 } from '@/lib/format';
 import { orderReference } from '@/lib/notification-rules';
 import { ORDER_STATUS_LABELS } from '@/lib/order-rules';
-import type { SellerOrderItemStatus } from '@/lib/seller-orders';
+import {
+  SELLER_ORDER_ITEM_STATUS_LABELS,
+  type SellerOrderItemStatus,
+} from '@/lib/seller-orders';
 import { SELLER_LOGIN_PATH } from '@/server/auth/seller-auth';
 import { getSellerSession } from '@/server/auth/seller-request';
 import { getRepository } from '@/server/db-context';
@@ -34,9 +37,8 @@ import { readSellerOrderDetail } from '@/server/services/seller-orders';
  * What is deliberately NOT here (D-205 Phase 3 amendment): no tracking-code
  * edit (the tracking code is shared at order level and editing is deferred —
  * OD-P3-2), no order-level status change, no payment or stock write, and no
- * SMS. The Persian labels for the three item states are OD-P3-1 (still
- * open), so the badge shows the approved canonical code — no label is
- * invented.
+ * SMS. The Persian labels for the three item states are OD-P3-1 (approved)
+ * and come from the shared display map in `@/lib/seller-orders`.
  */
 
 export const metadata: Metadata = { title: 'سفارش' };
@@ -120,8 +122,7 @@ export default async function SellerOrderDetailPage({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-cp-label font-semibold text-ink">وضعیت سفارش</h2>
           <Badge tone={ORDER_STATUS_TONES[order.status]}>
-            {ORDER_STATUS_LABELS[order.status]}{' '}
-            <span className="cp-code">{order.status}</span>
+            {ORDER_STATUS_LABELS[order.status]}
           </Badge>
         </div>
         <dl className="mt-3 flex flex-col gap-2 text-cp-label">
@@ -170,9 +171,7 @@ export default async function SellerOrderDetailPage({
                 {item.productTitle}
               </h2>
               <Badge tone={ITEM_STATUS_TONES[item.sellerStatus]}>
-                <span className="cp-code" dir="ltr">
-                  {item.sellerStatus}
-                </span>
+                {SELLER_ORDER_ITEM_STATUS_LABELS[item.sellerStatus]}
               </Badge>
             </div>
             <dl className="mt-2 flex flex-col gap-1.5 text-cp-label">

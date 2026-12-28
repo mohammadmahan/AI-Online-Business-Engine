@@ -23,11 +23,21 @@ import { describe, it } from 'node:test';
 
 const CSS = readFileSync(resolve(process.cwd(), 'src/app/globals.css'), 'utf8');
 
+function rawToken(name: string): string {
+  const match = CSS.match(new RegExp(`--${name}\\s*:\\s*([^;]+);`));
+  assert.ok(match, `token --${name} is not defined in globals.css`);
+  return (match[1] ?? '').trim();
+}
+
+/** Resolves a token through `var(--other)` aliases to its 6-digit hex value. */
 function token(name: string): string {
-  const match = CSS.match(new RegExp(`--${name}\\s*:\\s*(#[0-9a-fA-F]{6})\\s*;`));
-  assert.ok(match, `token --${name} is not defined as a 6-digit hex in globals.css`);
-  const value = match[1] ?? '';
-  assert.ok(value, `token --${name} must carry a hex value`);
+  let value = rawToken(name);
+  for (let depth = 0; depth < 8 && value.startsWith('var(--'); depth += 1) {
+    const inner = value.match(/^var\(--([a-z0-9-]+)\)$/i)?.[1];
+    assert.ok(inner, `token --${name} has an unresolvable alias ${value}`);
+    value = rawToken(inner);
+  }
+  assert.match(value, /^#[0-9a-fA-F]{6}$/, `token --${name} must resolve to a 6-digit hex`);
   return value.toLowerCase();
 }
 
@@ -57,8 +67,10 @@ const TEXT_PAIRINGS: ReadonlyArray<readonly [fg: string, bg: string, where: stri
   ['sf-ink-muted', 'sf-surface-muted', 'muted-block captions'],
   ['sf-accent', 'sf-canvas', 'discount label'],
   ['sf-accent', 'sf-surface', 'discount label on a card'],
-  ['sf-ink-inverse', 'sf-inverse', 'inverted primary button'],
+  ['sf-ink-inverse', 'sf-inverse', 'brand mark and overlay on ink'],
   ['sf-ink', 'sf-surface-muted', 'hover state of a storefront control'],
+  ['primary-action-ink', 'primary-action', 'primary action text across all surfaces'],
+  ['sf-primary-ink', 'sf-primary', 'storefront primary action text'],
 ];
 
 describe('D-172 §3 storefront visual system', () => {
@@ -74,6 +86,10 @@ describe('D-172 §3 storefront visual system', () => {
       'sf-accent',
       'sf-inverse',
       'sf-ink-inverse',
+      'sf-primary',
+      'sf-primary-ink',
+      'primary-action',
+      'primary-action-ink',
     ]) {
       assert.match(token(name), /^#[0-9a-f]{6}$/, `--${name} must be a hex token`);
     }
@@ -105,6 +121,23 @@ describe('D-172 §3 storefront visual system', () => {
     assert.equal(token('cp-text'), '#0f172a');
     assert.equal(token('cp-text-muted'), '#475569');
     assert.equal(token('cp-primary'), '#1e40af');
+  });
+
+  it('F-25 — defines ONE shared primary-action token and uses it on every surface', () => {
+    assert.equal(token('primary-action'), '#1e40af');
+    assert.equal(token('primary-action-ink'), '#ffffff');
+    assert.equal(token('cp-primary'), token('primary-action'));
+    assert.equal(token('sf-primary'), token('primary-action'));
+    assert.equal(token('sf-primary-ink'), token('primary-action-ink'));
+    assert.equal(rawToken('cp-primary'), 'var(--primary-action)');
+    assert.equal(rawToken('sf-primary'), 'var(--primary-action)');
+    assert.equal((CSS.match(/#1e40af/gi) ?? []).length, 1, 'the primary hex is defined once');
+    // Text on the button >= 4.5:1, and the button against each adjacent surface >= 3:1.
+    assert.ok(contrast(token('primary-action-ink'), token('primary-action')) >= 4.5);
+    for (const surface of ['cp-surface', 'cp-canvas', 'sf-surface', 'sf-canvas', 'sf-surface-muted']) {
+      const ratio = contrast(token('primary-action'), token(surface));
+      assert.ok(ratio >= 3, `${surface}: ${ratio.toFixed(2)}:1 (< 3:1)`);
+    }
   });
 
   it('keeps the cart drawer on the storefront layer, with no admin token left', () => {
@@ -499,10 +532,12 @@ describe('D-172 §3 storefront visual system', () => {
     assert.match(skeleton, /sm:grid-cols-2/, 'the paired field layout is reserved');
     assert.match(form, /CheckoutFormSkeleton/, 'the pre-hydration form shows the shared skeleton');
     assert.match(form, /aria-required="true"/, 'required fields announce their state without native blocking');
-    assert.match(form, /sf-radio/, 'shipping radios keep a real 48px control');
+    assert.match(form, /sf-radio/, 'shipping radios keep the storefront radio control');
+    assert.match(form, /flex min-h-12 cursor-pointer items-start/, 'the shipping label row owns the 48px target');
     assert.match(form, /grid-cols-1 gap-6 sm:grid-cols-2/, 'fields pair on tablet and desktop');
     assert.match(css, /\.sf-radio\s*\{/, 'the radio control uses the storefront token CSS');
-    assert.match(css, /width: 3rem;[\s\S]*height: 3rem;/, 'the radio target is 48px');
+    assert.match(css, /\.sf-radio\s*\{[\s\S]*?width: 1\.25rem;[\s\S]*?height: 1\.25rem;/, 'the radio glyph is 20px inside the 48px label row');
+    assert.match(css, /\.sf-checkbox\s*\{[\s\S]*?width: 1\.25rem;[\s\S]*?height: 1\.25rem;/, 'the checkbox glyph is 20px inside the 48px label row');
     assert.match(form, /PAYMENT_STATUS_LABELS\[result\.payment\.status\]/, 'fail-closed payment reporting is untouched');
     assert.match(form, /submitCheckout\(/, 'the submission pipeline is untouched');
   });

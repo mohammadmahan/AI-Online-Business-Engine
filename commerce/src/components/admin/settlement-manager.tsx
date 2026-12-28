@@ -347,17 +347,16 @@ export function SettlementManager({
         ) : (
           <Table
             caption="فهرست تسویه‌های فروشندگان"
+            stackOnPhone
             head={
               <tr>
                 <Th>فروشنده</Th>
                 <Th>بازه</Th>
                 <Th>فروش ناخالص</Th>
-                <Th>نرخ کمیسیون</Th>
                 <Th>کمیسیون</Th>
                 <Th>سهم فروشنده</Th>
                 <Th>وضعیت</Th>
-                <Th>زمان‌ها</Th>
-                <Th className="sticky end-0 z-10 bg-surface-muted">عملیات</Th>
+                <Th className="lg:sticky lg:end-0 z-10 bg-surface-muted">عملیات</Th>
               </tr>
             }
           >
@@ -371,30 +370,42 @@ export function SettlementManager({
                   data-settlement-row={row.id}
                   data-settlement-status={row.status}
                 >
-                  <Td className="min-w-40">
+                  <Td label="فروشنده">
                     <span className="break-words font-semibold text-ink">
                       {row.sellerShopName || 'فروشندهٔ نامشخص'}
                     </span>
                   </Td>
-                  <Td>
-                    <span className="flex flex-col gap-0.5 whitespace-nowrap text-cp-caption tabular-nums text-ink-muted">
-                      <span>از {formatDateTimeFa(row.periodStart)}</span>
-                      <span>تا {formatDateTimeFa(row.periodEnd)}</span>
+                  <Td label="بازه">
+                    <span className="flex flex-col gap-0.5 text-cp-caption tabular-nums text-ink-muted">
+                      <span className="whitespace-nowrap">از {formatDateTimeFa(row.periodStart)}</span>
+                      <span className="whitespace-nowrap">تا {formatDateTimeFa(row.periodEnd)}</span>
+                      <span className="sr-only">زمان‌ها</span>
+                      <span className="whitespace-nowrap">ایجاد: {formatDateTimeFa(row.createdAt)}</span>
+                      <span className="whitespace-nowrap">
+                        بررسی: {row.reviewedAt === null ? '—' : formatDateTimeFa(row.reviewedAt)}
+                      </span>
+                      <span className="whitespace-nowrap">
+                        پرداخت: {row.paidAt === null ? '—' : formatDateTimeFa(row.paidAt)}
+                      </span>
                     </span>
                   </Td>
-                  <Td className="whitespace-nowrap font-semibold tabular-nums text-ink">
+                  <Td label="فروش ناخالص" className="whitespace-nowrap font-semibold tabular-nums text-ink">
                     {formatToman(row.grossAmount)}
                   </Td>
-                  <Td className="whitespace-nowrap tabular-nums text-ink">
-                    {formatCountFa(row.commissionRatePercent)}٪
+                  <Td label="کمیسیون">
+                    <span className="flex flex-col gap-0.5">
+                      <span className="whitespace-nowrap tabular-nums text-ink">
+                        {formatToman(row.commissionAmount)}
+                      </span>
+                      <span className="whitespace-nowrap text-cp-caption tabular-nums text-ink-muted">
+                        نرخ کمیسیون: {formatCountFa(row.commissionRatePercent)}٪
+                      </span>
+                    </span>
                   </Td>
-                  <Td className="whitespace-nowrap tabular-nums text-ink">
-                    {formatToman(row.commissionAmount)}
-                  </Td>
-                  <Td className="whitespace-nowrap font-semibold tabular-nums text-success-ink">
+                  <Td label="سهم فروشنده" className="whitespace-nowrap font-semibold tabular-nums text-success-ink">
                     {formatToman(row.payableAmount)}
                   </Td>
-                  <Td>
+                  <Td label="وضعیت">
                     <span className="flex flex-col items-start gap-1">
                       <Badge tone={STATUS_TONES[row.status]}>
                         {SELLER_SETTLEMENT_STATUS_LABELS[row.status]}
@@ -407,16 +418,7 @@ export function SettlementManager({
                       )}
                     </span>
                   </Td>
-                  <Td>
-                    <span className="flex flex-col gap-0.5 whitespace-nowrap text-cp-caption tabular-nums text-ink-muted">
-                      <span>ایجاد: {formatDateTimeFa(row.createdAt)}</span>
-                      <span>
-                        بررسی: {row.reviewedAt === null ? '—' : formatDateTimeFa(row.reviewedAt)}
-                      </span>
-                      <span>پرداخت: {row.paidAt === null ? '—' : formatDateTimeFa(row.paidAt)}</span>
-                    </span>
-                  </Td>
-                  <Td className="sticky end-0 z-10 min-w-44 bg-surface sm:min-w-56">
+                  <Td label="عملیات" className="lg:sticky lg:end-0 z-10 bg-surface">
                     {row.status === 'PENDING' ? (
                       <div className="flex flex-col gap-2">
                         <button

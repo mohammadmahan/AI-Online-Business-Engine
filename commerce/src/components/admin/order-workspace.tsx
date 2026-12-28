@@ -179,6 +179,7 @@ export function OrderWorkspace({
       ) : (
         <Table
           caption="فهرست سفارش‌ها"
+          stackOnPhone
           head={
             <tr>
               <Th>شمارهٔ سفارش</Th>
@@ -187,7 +188,7 @@ export function OrderWorkspace({
               <Th>مبلغ کل</Th>
               <Th>حامل</Th>
               <Th>کد رهگیری</Th>
-              <Th className="sticky end-0 z-10 bg-surface-muted">عملیات</Th>
+              <Th className="lg:sticky lg:end-0 z-10 bg-surface-muted">عملیات</Th>
             </tr>
           }
         >
@@ -199,7 +200,7 @@ export function OrderWorkspace({
             const rowBusy = busy[order.id] === true;
             return (
               <tr key={order.id} aria-busy={rowBusy || undefined}>
-                <Td>
+                <Td label="شمارهٔ سفارش">
                   <span className="flex flex-col gap-0.5">
                     <span className="cp-code font-semibold text-ink">{order.id.slice(0, 8)}</span>
                     <span className="whitespace-nowrap text-cp-caption text-ink-muted">
@@ -207,7 +208,7 @@ export function OrderWorkspace({
                     </span>
                   </span>
                 </Td>
-                <Td className="whitespace-nowrap">
+                <Td label="مشتری" className="whitespace-nowrap">
                   <span className="flex flex-col gap-0.5">
                     <span className="font-medium text-ink">{order.customerName}</span>
                     <span className="cp-code text-cp-caption text-ink-muted">
@@ -215,21 +216,20 @@ export function OrderWorkspace({
                     </span>
                   </span>
                 </Td>
-                <Td>
+                <Td label="وضعیت">
                   <span className="flex flex-col items-start gap-1">
                     <Badge tone={STATUS_TONES[effectiveStatus]}>
-                      {ORDER_STATUS_LABELS[effectiveStatus]}{' '}
-                      <span className="cp-code">{effectiveStatus}</span>
+                      {ORDER_STATUS_LABELS[effectiveStatus]}
                     </Badge>
                     <span className="whitespace-nowrap text-cp-caption text-ink-muted">
                       {formatCountFa(order.itemCount)} قلم
                     </span>
                   </span>
                 </Td>
-                <Td className="whitespace-nowrap font-semibold tabular-nums text-ink">
+                <Td label="مبلغ کل" className="whitespace-nowrap font-semibold tabular-nums text-ink">
                   {formatToman(order.totalAmount)}
                 </Td>
-                <Td className="whitespace-nowrap">
+                <Td label="حامل" className="whitespace-nowrap">
                   <span className="flex flex-col gap-0.5">
                     <span className="text-ink">{order.carrierName ?? LEGACY_CARRIER_LABEL}</span>
                     <span className="cp-code text-cp-caption text-ink-muted">
@@ -237,7 +237,7 @@ export function OrderWorkspace({
                     </span>
                   </span>
                 </Td>
-                <Td className="whitespace-nowrap">
+                <Td label="کد رهگیری" className="whitespace-nowrap">
                   <span
                     className={cn(
                       'cp-code',
@@ -247,8 +247,8 @@ export function OrderWorkspace({
                     {formatMachineCode(effectiveTracking)}
                   </span>
                 </Td>
-                <Td className="sticky end-0 z-10 min-w-48 bg-surface">
-                  <div className="flex min-w-48 flex-col gap-1.5">
+                <Td label="عملیات" className="lg:sticky lg:end-0 z-10 bg-surface">
+                  <div className="flex flex-col gap-1.5">
                     {options.length === 0 ? (
                       <span className="text-cp-caption text-ink-muted">
                         وضعیت پایانی — تغییر مجاز نیست.
@@ -277,7 +277,7 @@ export function OrderWorkspace({
                           <option value="">تغییر وضعیت…</option>
                           {options.map((status) => (
                             <option key={status} value={status}>
-                              {ORDER_STATUS_LABELS[status]} ({status})
+                              {ORDER_STATUS_LABELS[status]}
                             </option>
                           ))}
                         </select>
@@ -354,8 +354,7 @@ export function OrderWorkspace({
             <p className="mt-2 flex flex-wrap items-center gap-2 text-cp-label">
               <span className="text-ink-muted">وضعیت جدید:</span>
               <Badge tone={transitionConfirmation(pendingChange.status).danger ? 'danger' : 'neutral'}>
-                {ORDER_STATUS_LABELS[pendingChange.status]}{' '}
-                <span className="cp-code">{pendingChange.status}</span>
+                {ORDER_STATUS_LABELS[pendingChange.status]}
               </Badge>
             </p>
             <div className="mt-4 flex gap-2">

@@ -77,7 +77,7 @@ const CURATED_SLUGS = [
 const CURATED_SIZE = 4;
 
 const SOLID_CTA =
-  'inline-flex min-h-12 items-center justify-center gap-2 rounded-sf bg-sf-inverse px-7 py-3 text-sf-caption font-semibold text-sf-ink-inverse shadow-sf-soft transition-all duration-300 hover:bg-sf-inverse-hover active:scale-[0.98]';
+  'inline-flex min-h-12 items-center justify-center gap-2 rounded-sf bg-sf-primary px-7 py-3 text-sf-caption font-semibold text-sf-primary-ink shadow-sf-soft transition-all duration-300 hover:bg-sf-primary/90 active:scale-[0.98]';
 
 const TRUST_BADGES = [
   { icon: Truck, title: 'ارسال سریع', note: 'به سراسر ایران' },

@@ -68,7 +68,6 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
               <span className="text-cp-caption text-ink-muted">وضعیت سفارش</span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-edge bg-surface-muted px-2.5 py-1 text-cp-caption font-semibold text-ink">
                 {ORDER_STATUS_LABELS[order.status]}
-                <span className="cp-code">{order.status}</span>
               </span>
             </div>
             <div className="mt-3 border-t border-edge pt-3">

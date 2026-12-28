@@ -122,9 +122,6 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
               }
             >
               {row.label}
-              <span className="cp-code hidden text-cp-caption opacity-80 sm:inline">
-                {row.status}
-              </span>
             </Link>
           ))}
         </div>

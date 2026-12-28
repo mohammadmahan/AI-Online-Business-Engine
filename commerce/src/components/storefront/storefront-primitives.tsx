@@ -14,9 +14,9 @@
  */
 
 export const sfButton = {
-  /** Primary action: obsidian block, alabaster text (18:1). */
+  /** Primary action: the ONE shared --primary-action token (F-25). */
   primary:
-    'inline-flex min-h-12 items-center justify-center gap-2 rounded-sf border border-sf-ink bg-sf-ink px-7 py-3 text-sf-caption font-semibold text-sf-ink-inverse shadow-sf-soft transition-[background-color,border-color,transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-sf-accent hover:bg-sf-accent hover:shadow-sf-card active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50',
+    'inline-flex min-h-12 items-center justify-center gap-2 rounded-sf border border-sf-primary bg-sf-primary px-7 py-3 text-sf-caption font-semibold text-sf-primary-ink shadow-sf-soft transition-[background-color,border-color,transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-sf-primary hover:bg-sf-primary/90 hover:shadow-sf-card active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50',
   /** The same action on a dark editorial field (the hero). */
   invert:
     'inline-flex min-h-12 items-center justify-center gap-2 rounded-sf border border-sf-ink-inverse bg-sf-ink-inverse px-7 py-3 text-sf-caption font-semibold text-sf-inverse shadow-sf-card transition-[background-color,transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-sf-surface hover:text-sf-ink hover:shadow-sf-float active:translate-y-0 active:scale-[0.98]',
@@ -31,7 +31,7 @@ export const sfButton = {
    * so the cart reads as the main action above the page.
    */
   pill:
-    'inline-flex min-h-12 items-center justify-center gap-2 rounded-sf-pill border border-sf-ink bg-sf-ink px-3.5 text-sf-caption font-semibold text-sf-ink-inverse shadow-sf-card transition-[background-color,border-color,box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:border-sf-accent hover:bg-sf-accent active:translate-y-0 active:scale-[0.98] sm:px-5',
+    'inline-flex min-h-12 items-center justify-center gap-2 rounded-sf-pill border border-sf-primary bg-sf-primary px-3.5 text-sf-caption font-semibold text-sf-primary-ink shadow-sf-card transition-[background-color,border-color,box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:border-sf-primary hover:bg-sf-primary/90 active:translate-y-0 active:scale-[0.98] sm:px-5',
   /** Header-sized quiet action: the same hairline, tighter at phone widths. */
   quietCompact:
     'inline-flex min-h-12 items-center justify-center gap-2 rounded-sf border border-sf-edge-strong px-3 text-sf-caption font-medium text-sf-ink transition-colors hover:border-sf-ink hover:bg-sf-surface sm:px-6',

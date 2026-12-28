@@ -22,7 +22,7 @@ const HOME_TABS = source('src/components/storefront/home-featured-tabs.tsx');
 const PDP_TABS = source('src/components/storefront/product-details-tabs.tsx');
 
 describe('Step 5 — F-13 mobile tables', () => {
-  it('uses a keyboard-operable scroll region and sticks the action column', () => {
+  it('uses a keyboard-operable scroll region, sticks the action column from lg and stacks cards on phones', () => {
     assert.match(PRIMITIVES, /TableScrollRegion/);
     assert.match(TABLE_REGION, /role="region"/);
     assert.match(TABLE_REGION, /tabIndex=\{0\}/);
@@ -32,10 +32,14 @@ describe('Step 5 — F-13 mobile tables', () => {
     assert.match(TABLE_REGION, /End/);
     assert.match(TABLE_REGION, /PageUp/);
     assert.match(TABLE_REGION, /PageDown/);
-    assert.match(ORDER_WORKSPACE, /sticky end-0[^\n]*bg-surface-muted/);
-    assert.match(ORDER_WORKSPACE, /sticky end-0[^\n]*min-w-48 bg-surface/);
-    assert.match(SETTLEMENT, /sticky end-0[^\n]*bg-surface-muted/);
-    assert.match(SETTLEMENT, /sticky end-0[^\n]*min-w-44 bg-surface/);
+    assert.match(ORDER_WORKSPACE, /lg:sticky lg:end-0[^\n]*bg-surface-muted/);
+    assert.match(ORDER_WORKSPACE, /lg:sticky lg:end-0[^\n]*bg-surface(?!-)/);
+    assert.match(SETTLEMENT, /lg:sticky lg:end-0[^\n]*bg-surface-muted/);
+    assert.match(SETTLEMENT, /lg:sticky lg:end-0[^\n]*bg-surface(?!-)/);
+    assert.match(PRIMITIVES, /stackOnPhone/);
+    assert.match(PRIMITIVES, /compact \? 'min-w-full' : 'min-w-0'/);
+    assert.match(CSS, /\.cp-table-cards/);
+    assert.match(CSS, /max-width: 39\.9375rem/);
   });
 });
 

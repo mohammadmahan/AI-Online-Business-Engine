@@ -39,7 +39,7 @@ A local-first, fail-closed Persian (RTL) merchant workspace built on a single ca
 
 - Existing product names in the interface: «پنل مدیریت فروشگاه», «فروشگاه پوشاک», and the operator's own section vocabulary (نمای کلی، محصول‌ها، موجودی و قیمت، سفارش‌ها، تخفیف‌ها، انتشار شبکه‌های اجتماعی، گزارش کارها، دستیار هوش مصنوعی).
 - Self-hosted Vazirmatn is the panel's Persian typeface.
-- The merchant palette's measured anchors (canvas `#f8fafc`, surface `#ffffff`, ink `#0f172a`, muted ink `#475569`, primary `#1e40af`) are protected by the existing theme test and must stay unchanged.
+- Primary actions across the storefront, admin and seller panels share ONE token — `--primary-action` (`#1e40af`) with white text `--primary-action-ink` (`#ffffff`); it is exposed as `--cp-primary` (admin/seller) and `--sf-primary` (storefront). The merchant palette's measured anchors (canvas `#f8fafc`, surface `#ffffff`, ink `#0f172a`, muted ink `#475569`, primary `#1e40af`) are protected by the existing theme test and must stay unchanged.
 - Calm, professional and restrained: no decorative gradients, no purple gradients, no cards inside cards.
 
 ## Evidence on Hand

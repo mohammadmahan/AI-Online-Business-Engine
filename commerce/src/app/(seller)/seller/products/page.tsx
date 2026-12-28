@@ -61,7 +61,7 @@ export default async function SellerProductsPage() {
         action={
           <Link
             href={'/seller/products/new' as Route}
-            className={`${buttonClass.primary} hidden min-h-12 lg:inline-flex`}
+            className={`${buttonClass.primary} min-h-12 max-lg:hidden`}
           >
             افزودن محصول تازه
           </Link>

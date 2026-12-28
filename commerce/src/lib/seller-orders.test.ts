@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { orderItemSellerStatus } from '@/db/schema';
 import {
   SELLER_ITEM_TRANSITIONS,
+  SELLER_ORDER_ITEM_STATUS_LABELS,
   SELLER_ORDER_ITEM_STATUSES,
   canSellerItemTransition,
   isSellerItemTerminal,
@@ -80,5 +81,26 @@ describe('seller item transitions — one-way, adjacent step only', () => {
     assert.equal(isSellerItemTerminal('NEW'), false);
     assert.equal(isSellerItemTerminal('PREPARING'), false);
     assert.equal(isSellerItemTerminal('SHIPPED'), true);
+  });
+});
+
+describe('OD-P3-1 — shared Persian display labels', () => {
+  it('covers every stored status code with a distinct Persian label', () => {
+    assert.deepEqual(
+      Object.keys(SELLER_ORDER_ITEM_STATUS_LABELS).sort(),
+      [...SELLER_ORDER_ITEM_STATUSES].sort(),
+    );
+    const labels = SELLER_ORDER_ITEM_STATUSES.map((status) => SELLER_ORDER_ITEM_STATUS_LABELS[status]);
+    for (const [status, label] of Object.entries(SELLER_ORDER_ITEM_STATUS_LABELS)) {
+      assert.ok(label.length > 0, status);
+      assert.notEqual(label, status, `${status} must not display its raw code`);
+      assert.match(label, /[\u0600-\u06FF]/, `${status} must be Persian`);
+    }
+    assert.equal(new Set(labels).size, labels.length);
+    assert.deepEqual(SELLER_ORDER_ITEM_STATUS_LABELS, {
+      NEW: 'جدید',
+      PREPARING: 'در حال آماده‌سازی',
+      SHIPPED: 'ارسال‌شده',
+    });
   });
 });

@@ -6904,6 +6904,8 @@ order-success state remain on `--cp-*` for Phase 2D.
 - **Scope / limitations.** The checkout outcome remains `UNAVAILABLE`/`PENDING` because no payment provider is configured, as required. No production, deployment, provider credential, real order or customer data was used. The Windows symlink `EPERM` cases were not exercised on this macOS host. No owner visual approval is claimed for this verification-only phase.
 - **Status:** COMPLETE local/offline; authorized by the owner on 2026-11-15 for commit and fast-forward push to `origin/main`.
 
+> **Reconciliation note (append-only, 2026-12-28, F-25):** primary actions across the storefront, admin and seller panels now use one shared design token — `--primary-action: #1e40af` with `--primary-action-ink: #ffffff` (exposed as `--sf-primary` in the storefront and `--cp-primary` in admin/seller). White on `#1e40af` = **8.72:1**; `#1e40af` against white = **8.72:1**, against `#f8fafc` = **8.34:1**, and against `#f8f9fa` = **8.27:1**. `--sf-inverse` remains the storefront brand/overlay ink, not a primary-action colour. The earlier D-177 rows above are preserved unchanged per §2.1.
+
 ---
 
 ## D-178 — B7 local copy-preview pipeline (Steps 1–3)

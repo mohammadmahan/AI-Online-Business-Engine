@@ -9,7 +9,7 @@ import {
   SellerImagePicker,
   type SellerImageValue,
 } from '@/components/seller/seller-image-picker';
-import { Banner, Field, buttonClass, inputClass } from '@/components/ui/primitives';
+import { Banner, Card, CardHeader, Field, buttonClass, inputClass } from '@/components/ui/primitives';
 import { formatCountFa } from '@/lib/format';
 import { SELLER_PRODUCT_MAX_VARIANTS } from '@/lib/seller-products';
 import {
@@ -303,8 +303,9 @@ export function SellerProductForm({
         />
       </Field>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-cp-label font-semibold text-ink">تصویرها</h2>
+      <Card>
+        <CardHeader title="تصویرها" size="section" />
+        <div className="flex flex-col gap-cp-md">
         {issues.images ? (
           <p role="alert" className="text-cp-caption font-medium text-danger">
             {issues.images}
@@ -316,12 +317,12 @@ export function SellerProductForm({
           uploadAllowed={uploadAllowed}
           disabled={busy}
         />
-      </section>
+        </div>
+      </Card>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-cp-label font-semibold text-ink">
-          رنگ‌ها، سایزها و موجودی
-        </h2>
+      <Card>
+        <CardHeader title="رنگ‌ها، سایزها و موجودی" size="section" />
+        <div className="flex flex-col gap-cp-md">
         {issues.variants ? (
           <p role="alert" className="text-cp-caption font-medium text-danger">
             {issues.variants}
@@ -337,7 +338,7 @@ export function SellerProductForm({
         {variants.map((row, index) => (
           <div
             key={row.key}
-            className="flex flex-col gap-3 rounded-cp border border-edge bg-surface p-3"
+            className="flex flex-col gap-cp-xs rounded-cp-sm border border-edge bg-surface-muted p-cp-sm"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-cp-caption text-ink-muted">
@@ -420,7 +421,8 @@ export function SellerProductForm({
         >
           <Plus aria-hidden="true" size={16} /> افزودن رنگ و سایز
         </button>
-      </section>
+        </div>
+      </Card>
 
       <div className="flex flex-col gap-3">
         <button

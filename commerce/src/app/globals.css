@@ -11,8 +11,8 @@
  * gate in eslint.config.mjs blocks them anywhere else.
  */
 @theme {
-  --radius-cp: 12px;
-  --radius-cp-sm: 10px;
+  --radius-cp: var(--radius-card);
+  --radius-cp-sm: var(--radius-control);
   --radius-cp-lg: 16px;
 
   /* Layered, quiet elevation for the panel's surfaces and overlays. */
@@ -35,11 +35,76 @@
   --text-cp-caption: 0.8125rem;
 
   /* Spacing scale on a 4px base. Shared gaps and paddings use these names. */
-  --spacing-cp-xs: 0.5rem;
-  --spacing-cp-sm: 0.75rem;
-  --spacing-cp-md: 1rem;
-  --spacing-cp-lg: 1.5rem;
-  --spacing-cp-xl: 2rem;
+  --spacing-cp-xs: var(--space-2);
+  --spacing-cp-sm: var(--space-3);
+  --spacing-cp-md: var(--space-4);
+  --spacing-cp-lg: var(--space-6);
+  --spacing-cp-xl: var(--space-8);
+}
+
+/*
+ * Locked design scale — design-scale.md §2 (Phase A approved, Phase B locked).
+ * These semantic tokens are the single source of truth for the locked scale;
+ * legacy `--radius-cp*`, `--spacing-cp-*` and `--text-cp-*` aliases stay for
+ * untouched P2/P3 components. Colours remain in the locked palette below.
+ */
+@theme static {
+  /* §2.1 — spacing: 8pt base, 4px/12px confined half-steps. */
+  --space-0: 0px;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-24: 6rem;
+
+  /* §2.2 — panel type roles (fixed rem, Vazirmatn, zero Persian tracking). */
+  --text-panel-title: 1.75rem;
+  --text-panel-title--line-height: 1.4;
+  --text-panel-section: 1.125rem;
+  --text-panel-section--line-height: 1.375;
+  --text-panel-item: 0.875rem;
+  --text-panel-item--line-height: 1.35;
+  --text-panel-body: 1rem;
+  --text-panel-body--line-height: 1.7;
+  --text-panel-label: 0.875rem;
+  --text-panel-label--line-height: 1.43;
+  --text-panel-caption: 0.8125rem;
+  --text-panel-caption--line-height: 1.625;
+  --text-panel-eyebrow: 0.8125rem;
+  --text-panel-eyebrow--line-height: 1.5;
+  --text-panel-metric: 1.5rem;
+  --text-panel-metric--line-height: 1.25;
+  --text-panel-badge: 0.8125rem;
+  --text-panel-badge--line-height: 1.25;
+  --text-panel-code: 0.8125rem;
+  --text-sf-feature: clamp(1.5rem, 1.25rem + 1vw, 2rem);
+
+  /* §2.3 — radius steps per element class. */
+  --radius-none: 0px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-control: 10px;
+  --radius-card: 12px;
+  --radius-pill: 999px;
+
+  /* §2.4 — elevation ladder (existing shadow values only). */
+  --elevation-0: none;
+  --elevation-1: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --elevation-2: var(--shadow-cp);
+  --elevation-3: var(--shadow-cp-lg);
+  --shadow-elevation-1: var(--elevation-1);
+  --shadow-elevation-2: var(--elevation-2);
+
+  /* §2.5 / §2.7 — control floor and page shell. */
+  --control-h: 3rem;
+  --shell-max: 72rem;
+  --auth-max: 28rem;
 }
 
 /*
@@ -59,7 +124,12 @@
   --cp-text-muted: #475569;
   --cp-border: #e2e8f0;
   --cp-border-strong: #64748b;
-  --cp-primary: #1e40af;
+  /* F-25 — ONE primary-action token, shared by storefront, admin and seller.
+     White text on the primary action is 8.72:1; the button against white is
+     8.72:1 and against the page canvases #f8fafc / #f8f9fa is >= 8.3:1. */
+  --primary-action: #1e40af;
+  --primary-action-ink: #ffffff;
+  --cp-primary: var(--primary-action);
   --cp-primary-soft: #e0e7ff;
   --cp-primary-ink: #1e3a8a;
   --cp-success: #15803d;
@@ -71,8 +141,8 @@
   --cp-warning: #b45309;
   --cp-warning-soft: #fef3c7;
   --cp-warning-ink: #92400e;
-  --cp-focus: #1e40af;
-  --cp-on-primary: #ffffff;
+  --cp-focus: var(--primary-action);
+  --cp-on-primary: var(--primary-action-ink);
   --cp-on-success: #ffffff;
   --cp-on-danger: #ffffff;
   --cp-on-warning: #ffffff;
@@ -87,7 +157,10 @@
   --cp-text-muted: #94a3b8;
   --cp-border: #2b3a52;
   --cp-border-strong: #7c8ba1;
-  --cp-primary: #93c5fd;
+  /* The same semantic token, adapted for the dark theme. */
+  --primary-action: #93c5fd;
+  --primary-action-ink: #0f172a;
+  --cp-primary: var(--primary-action);
   --cp-primary-soft: #1e3a8a;
   --cp-primary-ink: #dbeafe;
   --cp-success: #4ade80;
@@ -99,8 +172,8 @@
   --cp-warning: #fbbf24;
   --cp-warning-soft: #78350f;
   --cp-warning-ink: #fde68a;
-  --cp-focus: #93c5fd;
-  --cp-on-primary: #0f172a;
+  --cp-focus: var(--primary-action);
+  --cp-on-primary: var(--primary-action-ink);
   --cp-on-success: #0f172a;
   --cp-on-danger: #0f172a;
   --cp-on-warning: #0f172a;
@@ -182,8 +255,8 @@
   /* The merchant panel keeps a 48px touch floor at every pointer (D-198 /
      redesign 2026-12-24): buttons, inputs and selects never measure below it. */
   .cp-target {
-    min-width: 48px;
-    min-height: 48px;
+    min-width: var(--control-h);
+    min-height: var(--control-h);
   }
 
   /* Native <select> and datetime controls on macOS ignore min-height and size
@@ -191,7 +264,7 @@
      carry an explicit height while textareas keep their row height. */
   select.cp-target,
   input.cp-target:not([type='checkbox']):not([type='radio']) {
-    height: 48px;
+    height: var(--control-h);
   }
 
   /* D-205 Phase 1 — the seller panel's 48px touch floor. `cp-target` is
@@ -199,8 +272,8 @@
      both classes measured 44px until this utility restated the seller's
      minimum AFTER `cp-target`. Seller controls carry both classes. */
   .seller-target {
-    min-width: 48px;
-    min-height: 48px;
+    min-width: var(--control-h);
+    min-height: var(--control-h);
   }
 
   /* Refined scrollbar for the panel's wide tables and its phone tab strip. */
@@ -291,6 +364,10 @@
   /* Soft discount accent: warm amber-brown, AA at 4.76:1 on the page. */
   --sf-accent: #b45309;
   --sf-accent-light: #fcd34d;
+  /* F-25 — storefront primary actions alias the shared primary-action token;
+     --sf-inverse stays the brand/overlay ink, not the action colour. */
+  --sf-primary: var(--primary-action);
+  --sf-primary-ink: var(--primary-action-ink);
   --sf-inverse: #111827;
   --sf-inverse-hover: #1f2937;
   --sf-ink-inverse: #f9fafb;
@@ -335,6 +412,8 @@
   --color-sf-edge-strong: var(--sf-edge-strong);
   --color-sf-accent: var(--sf-accent);
   --color-sf-accent-light: var(--sf-accent-light);
+  --color-sf-primary: var(--sf-primary);
+  --color-sf-primary-ink: var(--sf-primary-ink);
   --color-sf-border: var(--sf-edge);
   --color-sf-inverse: var(--sf-inverse);
   --color-sf-inverse-hover: var(--sf-inverse-hover);
@@ -347,7 +426,7 @@
     var(--font-vazirmatn), Vazirmatn, system-ui, -apple-system, 'Segoe UI',
     Tahoma, sans-serif;
 
-  --text-sf-hero: clamp(2.5rem, 1.1rem + 5.6vw, 6rem);
+  --text-sf-hero: clamp(2.4rem, 1.5rem + 3.6vw, 4.25rem);
   --text-sf-mega: clamp(3.25rem, 1.5rem + 8vw, 9rem);
   --text-sf-title: clamp(1.5rem, 1.05rem + 1.6vw, 2.5rem);
   --text-sf-eyebrow: 0.75rem;
@@ -978,16 +1057,15 @@
     border-block-start: 1px dashed color-mix(in srgb, var(--sf-ink) 22%, transparent);
   }
 
-  /* Editorial radio: a real 44px target with a quiet ink dot that grows when
-     selected. Native appearance is removed so the control keeps the 44px hit
-     area (a hidden input would shrink the touch target) while staying a real,
-     keyboard-operable radio. */
+  /* Editorial radio: 20px visual glyph inside a 48px label hit area (locked
+     scale §2.5, U-02). The native input stays keyboard-operable and focusable;
+     the wrapping row carries the 48px target. */
   .sf-radio {
     appearance: none;
-    width: 3rem;
-    height: 3rem;
+    width: 1.25rem;
+    height: 1.25rem;
     border: 2px solid var(--sf-edge-strong);
-    border-radius: var(--radius-sf-pill);
+    border-radius: var(--radius-pill);
     background-color: var(--sf-surface);
     background-image: radial-gradient(
       circle,
@@ -1011,14 +1089,14 @@
     background-size: 1.25rem 1.25rem;
   }
 
-  /* Editorial checkbox: the same 48px quiet control as the shipping radio. */
+  /* Editorial checkbox: the same 20px quiet control inside the 48px row. */
   .sf-checkbox {
     appearance: none;
     flex: none;
-    width: 3rem;
-    height: 3rem;
+    width: 1.25rem;
+    height: 1.25rem;
     border: 2px solid var(--sf-edge-strong);
-    border-radius: var(--radius-sf);
+    border-radius: var(--radius-xs);
     background-color: var(--sf-surface);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4.5 10.5l3.7 3.7 7.3-8.4' fill='none' stroke='%23f8f3ea' stroke-width='2.2'/%3E%3C/svg%3E");
     background-position: center;
@@ -1038,7 +1116,7 @@
   .sf-checkbox:checked {
     border-color: var(--sf-ink);
     background-color: var(--sf-ink);
-    background-size: 1.5rem 1.5rem;
+    background-size: 0.875rem 0.875rem;
   }
 
   /* Editorial switch (the in-stock filter): a real checkbox with a 48x28 track.
@@ -1500,6 +1578,73 @@
     .admin-panel {
       --text-cp-display: 1.75rem;
     }
+  }
+}
+
+/*
+ * §2.6 / §2.7 — phone table rows become stacked cards below the sm breakpoint
+ * (40rem). Used by admin finance and admin orders via Table stackOnPhone; the
+ * desktop/tablet table keeps the shared table skin. Cell labels come from Td's
+ * data-label, so no data or column is hidden.
+ */
+@media (max-width: 39.9375rem) {
+  .cp-table-cards.cp-scroll {
+    overflow-x: visible;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .cp-table-cards table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .cp-table-cards thead {
+    display: none;
+  }
+
+  .cp-table-cards tbody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .cp-table-cards tbody tr {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--cp-border);
+    border-radius: var(--radius-control);
+    background-color: var(--cp-surface-muted);
+  }
+
+  .cp-table-cards tbody td {
+    display: block;
+    min-width: 0;
+    border: 0;
+    padding: 0;
+    background-color: transparent;
+    white-space: normal;
+  }
+
+  .cp-table-cards tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: var(--space-1);
+    color: var(--cp-text-muted);
+    font-size: var(--text-cp-caption);
+    font-weight: 600;
+    line-height: 1.625;
+  }
+
+  .cp-table-cards tbody td span[class~='whitespace-nowrap'] {
+    white-space: normal;
+  }
+
+  .cp-table-cards tbody tr:hover {
+    background-color: var(--cp-surface-muted);
   }
 }
 

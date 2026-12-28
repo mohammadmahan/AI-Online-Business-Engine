@@ -63,8 +63,9 @@ describe('Step 4 High fixes — storefront names and targets', () => {
       const text = source(file);
       assert.equal(/\bmin-h-11\b|\bsize-11\b/.test(text), false, `${file} still has a 44px control`);
     }
-    assert.match(CSS, /\.sf-radio\s*\{[\s\S]*?width: 3rem;[\s\S]*?height: 3rem;/);
-    assert.match(CSS, /\.sf-checkbox\s*\{[\s\S]*?width: 3rem;[\s\S]*?height: 3rem;/);
+    assert.match(CHECKOUT, /min-h-12 cursor-pointer/);
+    assert.match(CSS, /\.sf-radio\s*\{[\s\S]*?width: 1\.25rem;[\s\S]*?height: 1\.25rem;/);
+    assert.match(CSS, /\.sf-checkbox\s*\{[\s\S]*?width: 1\.25rem;[\s\S]*?height: 1\.25rem;/);
   });
 
   it('F-05: the control-boundary token is dark enough for 3:1 and used by forms/search', () => {
@@ -108,7 +109,7 @@ describe('Step 4 High fixes — seller and admin surfaces', () => {
     assert.match(SELLER_NAV, /export function SellerDesktopNav/);
     assert.match(SELLER_FAB, /pathname !== '\/seller\/products'/);
     assert.match(SELLER_FAB, /lg:hidden/);
-    assert.match(SELLER_PRODUCTS, /hidden min-h-12 lg:inline-flex/);
+    assert.match(SELLER_PRODUCTS, /min-h-12 max-lg:hidden/);
     assert.match(SELLER_FAB, /data-seller-new-product-fab/);
   });
 

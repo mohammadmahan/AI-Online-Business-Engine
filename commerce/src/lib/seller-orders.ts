@@ -16,15 +16,26 @@
  *    `orders.status`, no `order_status_history` row, no `orders.tracking_code`
  *    and no stock movement (D-205 Phase 3 amendment §1).
  *
- * The Persian UI labels for the three states are OD-P3-1 (an open owner
- * decision), so none is invented here: the pages show the approved canonical
- * code (`NEW` / `PREPARING` / `SHIPPED`) with the project's Latin machine-code
- * style until the owner approves labels.
+ * OD-P3-1 (approved) — the Persian labels for the three display states live in
+ * ONE map below, shared by the seller and admin panels. The stored codes
+ * (`NEW` / `PREPARING` / `SHIPPED`) never change; this map is display-only.
  */
 
 export const SELLER_ORDER_ITEM_STATUSES = ['NEW', 'PREPARING', 'SHIPPED'] as const;
 
 export type SellerOrderItemStatus = (typeof SELLER_ORDER_ITEM_STATUSES)[number];
+
+/**
+ * OD-P3-1 — approved Persian display labels for the per-item order status.
+ *
+ * Display-only: the database column keeps the closed English vocabulary above.
+ * Both seller and admin UI must read this map (never render the raw code).
+ */
+export const SELLER_ORDER_ITEM_STATUS_LABELS: Record<SellerOrderItemStatus, string> = {
+  NEW: 'جدید',
+  PREPARING: 'در حال آماده‌سازی',
+  SHIPPED: 'ارسال‌شده',
+};
 
 /**
  * The allowed seller-facing transitions: one-way, adjacent step only.
