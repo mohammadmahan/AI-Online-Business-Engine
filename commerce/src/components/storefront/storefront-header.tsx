@@ -7,6 +7,7 @@ import { formatCountFa } from '@/lib/format';
 import { useWishlist } from '@/lib/wishlist-store';
 
 import { useCart } from './cart-provider';
+import { sfBadge } from './storefront-primitives';
 
 /**
  * eShop One storefront header.
@@ -133,7 +134,7 @@ export function StorefrontHeader() {
               {savedCount > 0 ? (
                 <span
                   aria-hidden="true"
-                  className="sf-code absolute top-1.5 end-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-sf-pill bg-sf-accent px-1 text-[0.6875rem] font-bold leading-none text-sf-ink-inverse"
+                  className={`${sfBadge.sm} sf-code absolute top-1.5 end-1.5 min-w-6 bg-sf-accent text-sf-ink-inverse`}
                 >
                   {formatCountFa(savedCount)}
                 </span>
@@ -154,7 +155,7 @@ export function StorefrontHeader() {
               {hydrated && count > 0 ? (
                 <span
                   aria-hidden="true"
-                  className="sf-code absolute top-1.5 end-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-sf-pill bg-sf-accent px-1 text-[0.6875rem] font-bold leading-none text-sf-ink-inverse"
+                  className={`${sfBadge.sm} sf-code absolute top-1.5 end-1.5 min-w-6 bg-sf-accent text-sf-ink-inverse`}
                 >
                   {formatCountFa(count)}
                 </span>

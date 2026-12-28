@@ -60,6 +60,16 @@ export const sfChip = {
   active: 'border-sf-ink bg-sf-ink text-sf-ink-inverse hover:bg-sf-ink',
 } as const;
 
+/**
+ * Non-interactive storefront metadata chips — locked scale §2.6:
+ * small 24px / 12-600 / padding 4-8 / pill; medium 32px / 12-600 / padding
+ * 4-12 / pill. Interactive option chips keep `sfChip` (48px).
+ */
+export const sfBadge = {
+  sm: 'inline-flex h-6 items-center justify-center gap-1 rounded-sf-pill px-2 py-1 text-xs font-semibold leading-tight',
+  md: 'inline-flex h-8 items-center justify-center gap-1 rounded-sf-pill px-3 py-1 text-xs font-semibold leading-tight',
+} as const;
+
 /** Section eyebrow: small, muted — editorial, not decorative. */
 export function SectionEyebrow({ children }: { children: React.ReactNode }) {
   return <p className="sf-eyebrow font-medium">{children}</p>;

@@ -52,7 +52,7 @@ export function HomeFeaturedTabs({ tabs }: { tabs: FeaturedTab[] }) {
         <p className="sf-eyebrow font-medium">منتخب فروشگاه</p>
         <h2
           id="storefront-featured-title"
-          className="mt-1 font-display text-[clamp(1.5rem,1.15rem+1.2vw,2rem)] font-semibold leading-[1.35] text-sf-ink"
+          className="mt-1 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
         >
           محصولات ویژه
         </h2>

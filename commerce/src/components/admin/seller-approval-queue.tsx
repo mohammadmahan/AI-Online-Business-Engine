@@ -156,7 +156,7 @@ export function SellerApprovalQueue({ items }: { items: ProductApprovalQueueItem
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <p className="break-words text-cp-heading font-bold leading-snug text-ink">
+                  <p className="break-words text-panel-section font-bold leading-snug text-ink">
                     {product.title}
                   </p>
                   <p className="text-cp-caption text-ink-muted">

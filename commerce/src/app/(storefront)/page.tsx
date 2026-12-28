@@ -139,7 +139,7 @@ function PromoBanners({
       <p className="sf-eyebrow font-medium">پیشنهادهای ویژه</p>
       <h2
         id="storefront-promos-title"
-        className="mt-1 font-display text-[clamp(1.5rem,1.15rem+1.2vw,2rem)] font-semibold leading-[1.35] text-sf-ink"
+        className="mt-1 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
       >
         پیشنهادهای فصلی
       </h2>
@@ -160,7 +160,7 @@ function PromoBanners({
           <div aria-hidden="true" className="sf-home-promo-veil" />
           <div className="relative z-10 max-w-md">
             <p className="sf-eyebrow font-semibold text-sf-accent-light">جشنوارهٔ پایان فصل</p>
-            <h3 className="mt-2 font-display text-3xl font-bold leading-[1.35] text-sf-ink-inverse sm:text-4xl">
+            <h3 className="mt-2 font-display text-sf-feature font-bold leading-[1.35] text-sf-ink-inverse">
               تا ۵۰٪ تخفیف روی منتخب‌ها
             </h3>
             <p className="mt-3 text-sf-caption leading-relaxed text-sf-ink-inverse/85">
@@ -184,7 +184,7 @@ function PromoBanners({
         <article className="sf-home-promo-soft relative flex min-h-[20rem] flex-col justify-between gap-6 overflow-hidden rounded-sf-lg p-6 sm:p-9 md:col-span-5">
           <div>
             <p className="sf-eyebrow font-semibold text-sf-accent">کالکشن پاییز ۱۴۰۶</p>
-            <h3 className="mt-2 font-display text-2xl font-bold leading-[1.4] text-sf-ink sm:text-3xl">
+            <h3 className="mt-2 font-display text-sf-feature font-bold leading-[1.35] text-sf-ink">
               منتخب پاییز، برای روزهای سرد
             </h3>
             <p className="mt-3 max-w-md text-sf-caption leading-relaxed text-sf-ink-muted">
@@ -266,7 +266,7 @@ async function HomeCatalog({ repository }: { repository: StorefrontRepository })
               <p className="sf-eyebrow font-medium">مجموعه‌ها</p>
               <h2
                 id="storefront-categories-title"
-                className="mt-1 font-display text-[clamp(1.5rem,1.15rem+1.2vw,2rem)] font-semibold leading-[1.35] text-sf-ink"
+                className="mt-1 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
               >
                 دسته‌بندی‌ها
               </h2>

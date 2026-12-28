@@ -205,7 +205,7 @@ export function SellerFinanceView({
             <div className="min-w-0 rounded-cp border border-edge bg-surface-muted/60 p-3">
               <dt className="text-cp-caption text-ink-muted">فروش کل</dt>
               <dd
-                className="mt-1 break-words text-cp-title font-bold leading-snug tabular-nums text-ink"
+                className="mt-1 break-words text-panel-section font-bold leading-snug tabular-nums text-ink"
                 data-seller-finance-total="gross"
               >
                 {formatToman(summary.totalGross)}
@@ -214,7 +214,7 @@ export function SellerFinanceView({
             <div className="min-w-0 rounded-cp border border-edge bg-surface-muted/60 p-3">
               <dt className="text-cp-caption text-ink-muted">کمیسیون فروشگاه</dt>
               <dd
-                className="mt-1 break-words text-cp-title font-bold leading-snug tabular-nums text-ink"
+                className="mt-1 break-words text-panel-section font-bold leading-snug tabular-nums text-ink"
                 data-seller-finance-total="commission"
               >
                 {formatToman(summary.totalCommission)}
@@ -223,7 +223,7 @@ export function SellerFinanceView({
             <div className="min-w-0 rounded-cp border border-edge bg-primary-soft/70 p-3">
               <dt className="text-cp-caption text-primary-ink">مبلغ قابل پرداخت</dt>
               <dd
-                className="mt-1 break-words text-cp-title font-bold leading-snug tabular-nums text-primary-ink"
+                className="mt-1 break-words text-panel-section font-bold leading-snug tabular-nums text-primary-ink"
                 data-seller-finance-total="payable"
               >
                 {formatToman(summary.totalPayable)}
@@ -268,7 +268,7 @@ export function SellerFinanceView({
       </div>
 
       <section aria-labelledby="seller-settlements-heading" className="flex flex-col gap-3">
-        <h2 id="seller-settlements-heading" className="text-cp-title font-bold text-ink">
+        <h2 id="seller-settlements-heading" className="text-panel-section font-bold text-ink">
           تسویه‌ها
         </h2>
         <ul className="flex flex-col gap-3" data-seller-settlements>

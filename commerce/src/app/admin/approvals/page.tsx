@@ -107,7 +107,7 @@ export default async function AdminApprovalsPage() {
             data-approvals-products
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="product-approvals-heading" className="text-cp-title font-bold text-ink">
+              <h2 id="product-approvals-heading" className="text-panel-section font-bold text-ink">
                 درخواست‌های محصول فروشندگان
               </h2>
               <Badge tone="neutral">
@@ -135,7 +135,7 @@ export default async function AdminApprovalsPage() {
             data-approvals-payouts
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="payout-approvals-heading" className="text-cp-title font-bold text-ink">
+              <h2 id="payout-approvals-heading" className="text-panel-section font-bold text-ink">
                 درخواست‌های پرداخت فروشندگان
               </h2>
               <Badge tone="neutral">

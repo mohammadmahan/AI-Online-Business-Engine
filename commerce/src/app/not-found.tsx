@@ -18,7 +18,7 @@ export default function NotFound() {
       className="mx-auto flex min-h-dvh max-w-2xl flex-col items-start justify-center gap-4 p-6"
     >
       <p className="cp-code text-cp-caption text-ink-muted">404</p>
-      <h1 className="text-cp-display font-bold text-ink">این صفحه پیدا نشد</h1>
+      <h1 className="text-panel-title font-bold leading-[1.4] text-ink">این صفحه پیدا نشد</h1>
       <p className="text-cp-body text-ink-muted">
         نشانی وارد‌شده وجود ندارد یا محصول مورد نظر دیگر در فروشگاه منتشر نشده است.
       </p>

@@ -385,7 +385,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
                   data-channel={section.id}
                 >
                   <header>
-                    <h4 className="text-cp-title font-bold text-ink">{section.title}</h4>
+                    <h4 className="text-panel-section font-bold text-ink">{section.title}</h4>
                   </header>
                   <div className="grid gap-3">
                     {section.fields.map((field) => (

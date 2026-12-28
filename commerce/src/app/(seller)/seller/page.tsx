@@ -80,7 +80,7 @@ export default async function SellerHomePage() {
               <span>فروش امروز</span>
             </div>
             <p
-              className="mt-2 break-words text-2xl font-bold leading-tight tabular-nums text-ink"
+              className="cp-stat mt-2 break-words"
               data-seller-metric="today-sales"
             >
               {formatToman(dashboard.stats.todaySales)}
@@ -98,7 +98,7 @@ export default async function SellerHomePage() {
               <span>سفارش‌های تازه</span>
             </div>
             <p
-              className="mt-2 text-2xl font-bold leading-tight tabular-nums text-ink"
+              className="cp-stat mt-2"
               data-seller-metric="new-orders"
             >
               {formatCountFa(dashboard.stats.newOrders)}
@@ -115,7 +115,7 @@ export default async function SellerHomePage() {
               <span>محصولات ناموجود</span>
             </div>
             <p
-              className="mt-2 text-2xl font-bold leading-tight tabular-nums text-ink"
+              className="cp-stat mt-2"
               data-seller-metric="out-of-stock"
             >
               {formatCountFa(dashboard.stats.outOfStockProducts)}

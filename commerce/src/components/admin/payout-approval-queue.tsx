@@ -58,7 +58,7 @@ export function PayoutApprovalQueue({ rows }: { rows: AdminSellerPayoutRequestRo
                 <div className="flex flex-col gap-1">
                   <h3
                     id={headingId}
-                    className="break-words text-cp-heading font-bold leading-snug text-ink"
+                    className="break-words text-panel-section font-bold leading-snug text-ink"
                   >
                     {row.sellerShopName || 'فروشندهٔ نامشخص'}
                   </h3>

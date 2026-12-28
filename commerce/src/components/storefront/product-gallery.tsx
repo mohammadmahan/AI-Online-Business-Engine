@@ -6,6 +6,8 @@ import { useState } from 'react';
 import type { StorefrontImageRef } from '@/contracts/storefront';
 import { cn } from '@/lib/utils';
 
+import { sfBadge } from './storefront-primitives';
+
 /**
  * D-172 §3.3 — the PDP gallery.
  *
@@ -79,7 +81,7 @@ export function ProductGallery({
           }}
         />
 
-        <p className="absolute top-3 start-3 inline-flex items-center gap-1.5 rounded-sf-pill bg-sf-surface/85 px-2.5 py-1 text-[0.75rem] text-sf-ink backdrop-blur-sm">
+        <p className={`${sfBadge.sm} absolute top-3 start-3 bg-sf-surface/85 text-sf-ink backdrop-blur-sm`}>
           <Search aria-hidden="true" size={13} strokeWidth={1.5} />
           تصویر <span className="sf-code">{index + 1}</span> از{' '}
           <span className="sf-code">{images.length}</span>

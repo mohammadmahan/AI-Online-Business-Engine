@@ -304,7 +304,7 @@ export function SellerProductForm({
       </Field>
 
       <Card>
-        <CardHeader title="تصویرها" size="section" />
+        <CardHeader title="تصویرها" />
         <div className="flex flex-col gap-cp-md">
         {issues.images ? (
           <p role="alert" className="text-cp-caption font-medium text-danger">
@@ -321,7 +321,7 @@ export function SellerProductForm({
       </Card>
 
       <Card>
-        <CardHeader title="رنگ‌ها، سایزها و موجودی" size="section" />
+        <CardHeader title="رنگ‌ها، سایزها و موجودی" />
         <div className="flex flex-col gap-cp-md">
         {issues.variants ? (
           <p role="alert" className="text-cp-caption font-medium text-danger">

@@ -158,7 +158,7 @@ export function SellerCommissionManager({ rows }: { rows: SellerCommissionSettin
       <summary className="min-h-12 cursor-pointer">
         <span className="flex flex-wrap items-start justify-between gap-cp-sm">
           <span className="block min-w-0">
-            <span className="block text-cp-title font-bold leading-snug text-ink">
+            <span className="block text-panel-section font-bold leading-snug text-ink">
               نرخ کمیسیون فروشندگان
             </span>
             <span className="mt-1 block max-w-2xl text-cp-caption leading-relaxed text-ink-muted">

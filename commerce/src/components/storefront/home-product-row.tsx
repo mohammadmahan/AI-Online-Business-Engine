@@ -4,6 +4,7 @@ import type { StorefrontProductCard } from '@/contracts/storefront';
 import { formatCountFa, formatToman } from '@/lib/format';
 
 import { ProductCardActions } from './product-card-actions';
+import { sfBadge } from './storefront-primitives';
 
 /**
  * eShop One featured product card for the homepage.
@@ -64,7 +65,7 @@ export function HomeProductCard({ card }: { card: StorefrontProductCard }) {
         ) : null}
 
         {!available ? (
-          <span className="absolute top-3 end-3 z-10 rounded-sf-pill bg-sf-inverse/85 px-2 py-0.5 text-[0.6875rem] font-bold text-sf-ink-inverse">
+          <span className={`${sfBadge.sm} absolute top-3 end-3 z-10 bg-sf-inverse/85 text-sf-ink-inverse`}>
             ناموجود
           </span>
         ) : null}

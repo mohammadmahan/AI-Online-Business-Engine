@@ -39,11 +39,11 @@ export function FashionHero() {
           <p className="sf-eyebrow font-semibold text-sf-accent">پیشنهاد ویژهٔ فصل</p>
           <h1
             id="storefront-hero-title"
-            className="font-display text-[clamp(2.4rem,1.5rem+3.6vw,4.25rem)] font-bold leading-[1.25] text-sf-ink"
+            className="font-display text-sf-hero font-bold leading-[1.25] text-sf-ink"
           >
             اندازهٔ درست، <span className="sf-home-accent-ink">رنگ دلخواه.</span>
           </h1>
-          <p className="max-w-md text-base leading-8 text-sf-ink-muted sm:text-[1.0625rem]">
+          <p className="max-w-md text-base leading-[1.75] text-sf-ink-muted sm:text-lg">
             از کتان و کشمیر تا ابریشم؛ رنگ و اندازه را انتخاب کنید و سفارش را در یک مرحله ثبت
             کنید.
           </p>

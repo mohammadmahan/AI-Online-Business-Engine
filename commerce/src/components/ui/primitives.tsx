@@ -81,26 +81,15 @@ export function CardHeader({
   title,
   description,
   action,
-  size = 'default',
 }: {
   title: string;
   description?: string;
   action?: ReactNode;
-  /** `section` opts into the locked panel-section heading (design-scale §2.2). */
-  size?: 'default' | 'section';
 }) {
   return (
     <header className="mb-cp-md flex flex-wrap items-start justify-between gap-cp-sm border-b border-edge pb-cp-md">
       <div className="min-w-0">
-        <h2
-          className={
-            size === 'section'
-              ? 'text-panel-section font-bold leading-snug text-ink'
-              : 'text-cp-title font-bold leading-snug text-ink'
-          }
-        >
-          {title}
-        </h2>
+        <h2 className="text-panel-section font-bold leading-snug text-ink">{title}</h2>
         {description ? (
           <p className="mt-1 max-w-2xl text-cp-caption leading-relaxed text-ink-muted">
             {description}
@@ -140,7 +129,7 @@ export function PageHeader({
         ) : null}
         <div className="min-w-0">
           {eyebrow ? <p className="cp-eyebrow mb-1">{eyebrow}</p> : null}
-          <h1 className="text-cp-display font-bold leading-[1.4] tracking-[-0.01em] text-ink">
+          <h1 className="text-panel-title font-bold leading-[1.4] tracking-[-0.01em] text-ink">
             {title}
           </h1>
           {description ? (

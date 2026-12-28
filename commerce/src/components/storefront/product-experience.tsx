@@ -29,7 +29,7 @@ import {
 } from '@/lib/variant-selection';
 import { toggleWishlist, useWishlist } from '@/lib/wishlist-store';
 import { Modal } from '@/components/ui/dialog';
-import { sfButton, sfChip } from '@/components/storefront/storefront-primitives';
+import { sfBadge, sfButton, sfChip } from '@/components/storefront/storefront-primitives';
 import { cn } from '@/lib/utils';
 
 import { useCart } from './cart-provider';
@@ -254,7 +254,8 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
           <p className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">
             <span
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-sf-pill border px-3 py-1 text-[0.75rem] font-medium',
+                sfBadge.md,
+                'border',
                 level === 'IN'
                   ? 'border-sf-accent/40 bg-sf-accent/10 text-sf-ink'
                   : level === 'LOW'

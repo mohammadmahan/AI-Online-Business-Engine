@@ -87,7 +87,7 @@ const SURFACE = {
     // The panel's close button sits on the inline start (right in RTL), so the
     // title reserves that side (`ps-12`) and a long two-line title never runs
     // underneath it.
-    title: 'ps-12 text-cp-heading font-semibold leading-snug text-ink',
+    title: 'ps-12 text-panel-section font-bold leading-snug text-ink',
     description: 'mt-1 text-cp-label text-ink-muted',
     close:
       'cp-target absolute start-4 top-4 rounded-[var(--radius-cp)] border border-edge-strong px-2 py-1 text-cp-caption text-ink',

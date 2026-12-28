@@ -7,7 +7,7 @@ import type { CSSProperties } from 'react';
 import { normalizeFrames } from '@/lib/spin-frames';
 import { cn } from '@/lib/utils';
 
-import { sfButton } from './storefront-primitives';
+import { sfBadge, sfButton } from './storefront-primitives';
 
 /**
  * D-177 Step 2 — the 360° product viewer.
@@ -453,7 +453,7 @@ export function Product360Viewer({
         {/* The number keeps the Latin machine face, but the POSITION stays on
             the wrapper: `.sf-code` sets `direction: ltr`, which would turn
             `end-3` into the right edge. */}
-        <span className="absolute top-3 end-3 rounded-sf-pill bg-sf-ink/80 px-2 py-1 text-[0.6875rem] font-bold text-sf-ink-inverse">
+        <span className={`${sfBadge.sm} absolute top-3 end-3 bg-sf-ink/80 text-sf-ink-inverse`}>
           <span className="sf-code">
             {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
           </span>

@@ -42,7 +42,7 @@ export default async function SellerLoginPage({
   const connected = isDatabaseConfigured();
 
   return (
-    <div className="flex w-full flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-md flex-col gap-4">
       <PageHeader
         title="ورود به پنل فروشنده"
         description="با شمارهٔ موبایل و گذرواژهٔ حساب فروشندگی خود وارد شوید."

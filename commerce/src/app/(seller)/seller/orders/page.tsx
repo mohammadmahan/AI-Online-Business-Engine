@@ -1,8 +1,9 @@
+import { ClipboardList } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
-import { Banner, Badge, Card, PageHeader, buttonClass } from '@/components/ui/primitives';
+import { Banner, Badge, Card, EmptyState, PageHeader, buttonClass } from '@/components/ui/primitives';
 import type { OrderStatus } from '@/db/schema';
 import { formatCountFa, formatDateTimeFa } from '@/lib/format';
 import { orderReference } from '@/lib/notification-rules';
@@ -71,10 +72,11 @@ export default async function SellerOrdersPage() {
         </Banner>
       ) : listed.rows.length === 0 ? (
         <Card>
-          <p className="text-cp-label font-semibold text-ink">هنوز سفارشی ندارید</p>
-          <p className="mt-1 text-cp-caption leading-6 text-ink-muted">
-            سفارش‌هایی که قلمی از محصولات شما داشته باشند اینجا نمایش داده می‌شوند.
-          </p>
+          <EmptyState
+            icon={<ClipboardList aria-hidden="true" size={20} strokeWidth={1.7} />}
+            title="هنوز سفارشی ندارید"
+            description="سفارش‌هایی که قلمی از محصولات شما داشته باشند اینجا نمایش داده می‌شوند."
+          />
         </Card>
       ) : (
         <ul className="flex flex-col gap-3" data-seller-orders>

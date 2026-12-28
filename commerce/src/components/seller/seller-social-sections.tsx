@@ -1,4 +1,6 @@
-import { Badge, Banner, Card, PageHeader, buttonClass } from '@/components/ui/primitives';
+import { Megaphone, Send } from 'lucide-react';
+
+import { Badge, Banner, Card, EmptyState, PageHeader, buttonClass } from '@/components/ui/primitives';
 import { formatDateTimeFa } from '@/lib/format';
 import {
   SELLER_SOCIAL_BLOCKED_LABEL,
@@ -72,13 +74,11 @@ export function SellerSocialEligibleProducts({
   if (products.length === 0) {
     return (
       <Card>
-        <p className="text-cp-label font-semibold text-ink">
-          محصول منتشرشدهٔ دارای تصویر برای درخواست وجود ندارد
-        </p>
-        <p className="mt-1 text-cp-caption leading-6 text-ink-muted">
-          محصول شما باید منتشرشده و دارای تصویر باشد تا بتوان برای آن درخواست انتشار در
-          تلگرام ثبت کرد.
-        </p>
+        <EmptyState
+          icon={<Megaphone aria-hidden="true" size={20} strokeWidth={1.7} />}
+          title="محصول منتشرشدهٔ دارای تصویر برای درخواست وجود ندارد"
+          description="محصول شما باید منتشرشده و دارای تصویر باشد تا بتوان برای آن درخواست انتشار در تلگرام ثبت کرد."
+        />
       </Card>
     );
   }
@@ -148,10 +148,11 @@ export function SellerSocialRequestsList({
   if (requests.length === 0) {
     return (
       <Card>
-        <p className="text-cp-label font-semibold text-ink">هنوز درخواستی ثبت نکرده‌اید</p>
-        <p className="mt-1 text-cp-caption leading-6 text-ink-muted">
-          درخواست‌های انتشار تلگرام شما پس از ثبت اینجا نمایش داده می‌شوند.
-        </p>
+        <EmptyState
+          icon={<Send aria-hidden="true" size={20} strokeWidth={1.7} />}
+          title="هنوز درخواستی ثبت نکرده‌اید"
+          description="درخواست‌های انتشار تلگرام شما پس از ثبت اینجا نمایش داده می‌شوند."
+        />
       </Card>
     );
   }

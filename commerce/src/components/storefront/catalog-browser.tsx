@@ -28,7 +28,7 @@ import {
 import { formatCountFa, formatToman } from '@/lib/format';
 import { CATALOG_SORT_OPTIONS } from '@/lib/storefront-display';
 import { Modal } from '@/components/ui/dialog';
-import { sfButton, sfChip, sfField } from '@/components/storefront/storefront-primitives';
+import { sfBadge, sfButton, sfChip, sfField } from '@/components/storefront/storefront-primitives';
 import { cn } from '@/lib/utils';
 import type { StorefrontCategory } from '@/server/repository';
 
@@ -94,7 +94,7 @@ function FilterSection({
         <span className="flex items-center gap-2">
           {title}
           {badge ? (
-            <span className="rounded-sf-pill bg-sf-muted px-2 py-0.5 text-xs font-normal text-sf-ink-muted">
+            <span className={cn(sfBadge.sm, 'bg-sf-muted text-sf-ink-muted')}>
               {badge}
             </span>
           ) : null}
@@ -643,7 +643,7 @@ export function CatalogBrowser({
             <SlidersHorizontal aria-hidden="true" size={15} />
             فیلترها
             {activeCount > 0 ? (
-              <span className="rounded-sf-pill bg-sf-ink px-2 py-0.5 text-xs text-sf-ink-inverse">
+              <span className={cn(sfBadge.sm, 'min-w-6 bg-sf-ink text-sf-ink-inverse')}>
                 {formatCountFa(activeCount)}
               </span>
             ) : null}

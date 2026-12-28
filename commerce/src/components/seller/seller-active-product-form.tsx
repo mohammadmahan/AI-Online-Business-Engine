@@ -241,7 +241,7 @@ export function SellerActiveProductForm({
       ) : null}
 
       <Card>
-        <CardHeader title="اطلاعات محصول" size="section" />
+        <CardHeader title="اطلاعات محصول" />
         <div className="flex flex-col gap-cp-md">
         {detailsError === null ? null : (
           <Banner tone="danger" title="ذخیره انجام نشد">
@@ -344,7 +344,7 @@ export function SellerActiveProductForm({
       </Card>
 
       <Card>
-        <CardHeader title="تغییر قیمت" size="section" />
+        <CardHeader title="تغییر قیمت" />
         <div className="flex flex-col gap-cp-md">
         <p className="text-cp-caption leading-6 text-ink-muted">
           قیمت فعلی: {formatToman(initial.basePrice)}. قیمت تازه پس از تأیید مالک در فروشگاه
@@ -385,7 +385,7 @@ export function SellerActiveProductForm({
       </Card>
 
       <Card>
-        <CardHeader title="تغییر موجودی" size="section" />
+        <CardHeader title="تغییر موجودی" />
         <div className="flex flex-col gap-cp-md">
         <p className="text-cp-caption leading-6 text-ink-muted">
           موجودی تازه فقط برای سطرهایی که تغییر کردهاند ثبت میشود و پس از تأیید مالک اعمال
@@ -449,7 +449,7 @@ export function SellerActiveProductForm({
       </Card>
 
       <Card tone="danger">
-        <CardHeader title="حذف محصول" size="section" />
+        <CardHeader title="حذف محصول" />
         <div className="flex flex-col gap-cp-md">
         <p className="text-cp-caption leading-6 text-ink-muted">
           با تأیید مالک، محصول از فروشگاه عمومی برداشته میشود (بایگانی)؛ تاریخچهٔ سفارشها

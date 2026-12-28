@@ -1,8 +1,9 @@
+import { Package } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
-import { Banner, Badge, Card, PageHeader, buttonClass } from '@/components/ui/primitives';
+import { Banner, Badge, Card, EmptyState, PageHeader, buttonClass } from '@/components/ui/primitives';
 import { formatCountFa, formatToman } from '@/lib/format';
 import {
   PRODUCT_APPROVAL_ACTION_LABELS,
@@ -74,17 +75,19 @@ export default async function SellerProductsPage() {
         </Banner>
       ) : listed.rows.length === 0 ? (
         <Card>
-          <p className="text-cp-label font-semibold text-ink">هنوز محصولی ثبت نکرده‌اید</p>
-          <p className="mt-1 text-cp-caption leading-6 text-ink-muted">
-            نخستین محصول را با تصویر، قیمت و رنگ و سایز اضافه کنید. محصول تا پیش از تأیید
-            مالک در فروشگاه عمومی نمایش داده نمی‌شود.
-          </p>
-          <Link
-            href={'/seller/products/new' as Route}
-            className={`${buttonClass.primary} mt-3 min-h-12 seller-target w-full`}
-          >
-            افزودن محصول تازه
-          </Link>
+          <EmptyState
+            icon={<Package aria-hidden="true" size={20} strokeWidth={1.7} />}
+            title="هنوز محصولی ثبت نکرده‌اید"
+            description="نخستین محصول را با تصویر، قیمت و رنگ و سایز اضافه کنید. محصول تا پیش از تأیید مالک در فروشگاه عمومی نمایش داده نمی‌شود."
+            action={
+              <Link
+                href={'/seller/products/new' as Route}
+                className={`${buttonClass.primary} min-h-12 seller-target w-full`}
+              >
+                افزودن محصول تازه
+              </Link>
+            }
+          />
         </Card>
       ) : (
         <ul className="flex flex-col gap-3" data-seller-products>

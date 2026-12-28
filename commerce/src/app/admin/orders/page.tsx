@@ -90,7 +90,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-edge pb-3">
           <div className="min-w-0">
-            <p className="text-cp-title font-bold text-ink">وضعیت سفارش</p>
+            <p className="text-panel-section font-bold text-ink">وضعیت سفارش</p>
             <p className="mt-0.5 text-cp-caption text-ink-muted">
               {formatCountFa(page.total)} سفارش
               {status === undefined ? ' در همهٔ وضعیت‌ها' : ` با وضعیت «${ORDER_STATUS_LABELS[status]}»`}

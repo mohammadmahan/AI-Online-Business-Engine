@@ -103,8 +103,8 @@ describe('Step 4 High fixes — seller and admin surfaces', () => {
 
   it('F-10 / F-11: seller desktop shell, desktop nav and route-scoped mobile FAB', () => {
     assert.match(SELLER_LAYOUT, /SellerDesktopNav/);
-    assert.match(SELLER_LAYOUT, /lg:max-w-4xl/);
-    assert.match(SELLER_LAYOUT, /lg:max-w-5xl/);
+    assert.equal((SELLER_LAYOUT.match(/lg:max-w-\[var\(--shell-max\)\]/g) ?? []).length, 2);
+    assert.match(SELLER_LAYOUT, /lg:px-8/);
     assert.match(SELLER_NAV, /lg:hidden/);
     assert.match(SELLER_NAV, /export function SellerDesktopNav/);
     assert.match(SELLER_FAB, /pathname !== '\/seller\/products'/);

@@ -194,7 +194,7 @@ export function SellerSocialRequestQueue({ items }: { items: AdminSellerSocialRe
                     />
                   )}
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <h3 className="break-words text-cp-title font-bold leading-snug text-ink">
+                    <h3 className="break-words text-panel-section font-bold leading-snug text-ink">
                       {row.productTitle}
                     </h3>
                     <p className="break-all text-cp-caption text-ink-muted">
