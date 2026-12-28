@@ -85,7 +85,7 @@ export function SellerBottomNav() {
   return (
     <nav
       aria-label="ناوبری پنل فروشنده"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-edge bg-surface pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-edge bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <ul className="mx-auto grid w-full max-w-md grid-cols-5">
         {ITEMS.map((item) => {
@@ -108,6 +108,43 @@ export function SellerBottomNav() {
           );
         })}
       </ul>
+    </nav>
+  );
+}
+
+/**
+ * F-10 — the same five destinations as a horizontal desktop navigation. The
+ * phone bottom bar is hidden from `lg` up, so the header keeps every seller
+ * route reachable at desktop widths.
+ */
+export function SellerDesktopNav() {
+  const pathname = usePathname();
+  if (pathname === '/seller/login') {
+    return null;
+  }
+
+  return (
+    <nav aria-label="ناوبری پنل فروشنده" className="hidden items-center gap-1 lg:flex">
+      {ITEMS.map((item) => {
+        const Icon = item.icon;
+        const active = item.active(pathname);
+        return (
+          <Link
+            key={item.label}
+            href={item.href as Route}
+            aria-current={active ? 'page' : undefined}
+            className={cn(
+              'flex min-h-12 items-center gap-2 rounded-cp-sm px-3 text-cp-label transition-colors duration-150',
+              active
+                ? 'bg-primary-soft font-semibold text-primary-ink'
+                : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
+            )}
+          >
+            <Icon aria-hidden="true" size={18} strokeWidth={1.6} />
+            <span>{item.label}</span>
+          </Link>
+        );
+      })}
     </nav>
   );
 }

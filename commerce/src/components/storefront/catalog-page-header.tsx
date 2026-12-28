@@ -19,7 +19,7 @@ export function CatalogPageHeader() {
         aria-label="مسیر صفحه"
         className="flex flex-wrap items-center gap-x-0.5 text-sf-caption text-sf-ink-muted"
       >
-        <Link href="/" className="sf-link inline-flex min-h-11 items-center px-1">
+        <Link href="/" className="sf-link inline-flex min-h-12 items-center px-1">
           خانه
         </Link>
         <ChevronLeft aria-hidden="true" size={14} className="shrink-0 text-sf-edge-strong" />

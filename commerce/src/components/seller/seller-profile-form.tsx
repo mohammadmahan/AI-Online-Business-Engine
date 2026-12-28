@@ -174,6 +174,7 @@ export function SellerProfileForm({
   return (
     <form
       method="post"
+      noValidate
       className="flex flex-col gap-4"
       onSubmit={(event) => void submit(event)}
     >
@@ -275,7 +276,7 @@ export function SellerProfileForm({
               disabled={uploading}
               onChange={(event) => void handleImage(event.target.files)}
             />
-            <p className="text-cp-caption leading-5 text-ink-muted">
+            <p className="text-cp-caption leading-6 text-ink-muted">
               تصویر در همین مرورگر فشرده (بلندترین ضلع حداکثر ۱٬۶۰۰ پیکسل) و سپس در انبار
               محلی رسانه ذخیره می‌شود.
             </p>

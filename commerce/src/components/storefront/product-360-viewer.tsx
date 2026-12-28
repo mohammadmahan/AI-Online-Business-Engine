@@ -453,7 +453,7 @@ export function Product360Viewer({
         {/* The number keeps the Latin machine face, but the POSITION stays on
             the wrapper: `.sf-code` sets `direction: ltr`, which would turn
             `end-3` into the right edge. */}
-        <span className="absolute top-3 end-3 rounded-sf-pill bg-sf-ink/80 px-2 py-1 text-[0.625rem] text-sf-ink-inverse">
+        <span className="absolute top-3 end-3 rounded-sf-pill bg-sf-ink/80 px-2 py-1 text-[0.6875rem] font-bold text-sf-ink-inverse">
           <span className="sf-code">
             {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
           </span>
@@ -493,7 +493,7 @@ export function Product360Viewer({
 
         {/* Film-strip scrub: a second, fluid way into the same `showFrame` path. */}
         <div className="mt-3 flex items-center gap-3 px-1 pb-0.5">
-          <span className="sf-eyebrow sf-eyebrow-latin shrink-0 text-[0.5625rem] text-sf-ink-muted">
+          <span className="sf-eyebrow sf-eyebrow-latin shrink-0 text-xs text-sf-ink-muted">
             Spin
           </span>
           <input
@@ -516,7 +516,7 @@ export function Product360Viewer({
               showFrame(Number(event.target.value));
             }}
           />
-          <span className="sf-code shrink-0 text-[0.6875rem] text-sf-ink-muted">
+          <span className="sf-code shrink-0 text-xs text-sf-ink-muted">
             {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
           </span>
         </div>

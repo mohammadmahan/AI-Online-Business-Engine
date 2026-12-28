@@ -188,7 +188,7 @@ export function CategoryManager({ categories }: { categories: CategoryAdminRow[]
             title="دستهٔ جدید"
             description="نام فارسی برای فروشگاه، نشانی لاتین برای آدرس صفحه."
           />
-          <form className="grid gap-4" onSubmit={(event) => void submit(event)}>
+          <form className="grid gap-4" noValidate onSubmit={(event) => void submit(event)}>
             <Field label="نام دسته" htmlFor="category-name" required hint="مثال: مانتو کتانی">
               <input
                 id="category-name"

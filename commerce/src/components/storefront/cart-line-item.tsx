@@ -74,7 +74,7 @@ export function CartLineItem({
           <span
             aria-hidden="true"
             className={cn(
-              'flex aspect-[4/5] shrink-0 self-start items-center justify-center rounded-sf bg-sf-muted px-1 text-center text-[0.625rem] leading-tight text-sf-ink-muted',
+              'flex aspect-[4/5] shrink-0 self-start items-center justify-center rounded-sf bg-sf-muted px-1 text-center text-[0.6875rem] font-medium leading-tight text-sf-ink-muted',
               isPage ? 'w-24 sm:w-32' : 'w-20 sm:w-24',
             )}
           >
@@ -88,7 +88,7 @@ export function CartLineItem({
               href={`/products/${line.productSlug}`}
               onClick={onNavigate}
               className={cn(
-                'inline-flex min-h-11 min-w-0 items-center break-words font-display font-semibold leading-snug text-sf-ink underline-offset-4 hover:underline',
+                'inline-flex min-h-12 min-w-0 items-center break-words font-display font-semibold leading-snug text-sf-ink underline-offset-4 hover:underline',
                 isPage ? 'text-base sm:text-lg' : 'text-sm sm:text-base',
               )}
             >
@@ -105,7 +105,7 @@ export function CartLineItem({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-sf-pill border border-sf-edge bg-sf-surface px-2.5 py-1 text-[0.6875rem] text-sf-ink-muted">
+            <span className="inline-flex items-center gap-1.5 rounded-sf-pill border border-sf-edge bg-sf-surface px-2.5 py-1 text-xs text-sf-ink-muted">
               <span
                 aria-hidden="true"
                 className="size-2.5 shrink-0 rounded-sf-pill border border-sf-edge-strong"
@@ -113,7 +113,7 @@ export function CartLineItem({
               />
               رنگ: <span className="text-sf-ink">{line.colorName}</span>
             </span>
-            <span className="inline-flex items-center gap-1 rounded-sf-pill border border-sf-edge bg-sf-surface px-2.5 py-1 text-[0.6875rem] text-sf-ink-muted">
+            <span className="inline-flex items-center gap-1 rounded-sf-pill border border-sf-edge bg-sf-surface px-2.5 py-1 text-xs text-sf-ink-muted">
               اندازه: <span className="sf-code text-sf-ink">{line.size}</span>
             </span>
           </div>

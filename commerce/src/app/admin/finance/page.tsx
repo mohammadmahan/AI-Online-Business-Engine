@@ -125,23 +125,26 @@ export default async function AdminFinancePage({ searchParams }: { searchParams:
         icon={<Wallet aria-hidden="true" size={20} strokeWidth={1.7} />}
       />
 
-      {!commissions.ok ? (
-        <div className="mb-4">
-          <Banner tone="danger" title="خواندن نرخ‌های کمیسیون ممکن نشد">
-            {commissions.message}
-          </Banner>
-        </div>
-      ) : (
-        <SellerCommissionManager rows={commissions.rows} />
-      )}
-
-      {payoutRequestsError === null ? null : (
-        <div className="mb-4">
-          <Banner tone="danger" title="خواندن درخواست‌های پرداخت ممکن نشد">
-            {payoutRequestsError}
-          </Banner>
-        </div>
-      )}
+      <nav aria-label="بخش‌های مالی" className="mb-4 flex flex-wrap items-center gap-2">
+        <a
+          href="#finance-settlements"
+          className={`${buttonClass.neutral} min-h-12`}
+        >
+          تسویه‌ها
+        </a>
+        <a
+          href="#finance-payouts"
+          className={`${buttonClass.neutral} min-h-12`}
+        >
+          درخواست‌های پرداخت
+        </a>
+        <a
+          href="#finance-commissions"
+          className={`${buttonClass.neutral} min-h-12`}
+        >
+          کمیسیون‌ها
+        </a>
+      </nav>
 
       {!settlements.ok ? (
         <div className="mb-4">
@@ -157,7 +160,12 @@ export default async function AdminFinancePage({ searchParams }: { searchParams:
         </div>
       ) : (
         <>
-          <Card className="mb-4">
+          <section
+            id="finance-settlements"
+            aria-label="تسویه‌های فروشندگان"
+            className="flex scroll-mt-24 flex-col gap-4"
+          >
+          <Card>
             <CardHeader
               title="پالایش تسویه‌ها"
               description="وضعیت یا فروشنده را انتخاب کنید؛ فیلتر در نشانی صفحه می‌ماند."
@@ -209,15 +217,43 @@ export default async function AdminFinancePage({ searchParams }: { searchParams:
             </form>
           </Card>
 
-          <PayoutRequestManager rows={payoutRequests} />
-
           <SettlementManager
             rows={settlements.rows}
             filtered={filtered}
             activePayoutSettlementIds={activePayoutSettlementIds}
           />
+          </section>
+
+          <section
+            id="finance-payouts"
+            aria-label="درخواست‌های پرداخت"
+            className="mt-4 scroll-mt-24"
+          >
+            {payoutRequestsError === null ? null : (
+              <div className="mb-4">
+                <Banner tone="danger" title="خواندن درخواست‌های پرداخت ممکن نشد">
+                  {payoutRequestsError}
+                </Banner>
+              </div>
+            )}
+            <PayoutRequestManager rows={payoutRequests} />
+          </section>
         </>
       )}
+
+      <section
+        id="finance-commissions"
+        aria-label="کمیسیون فروشندگان"
+        className="mt-4 scroll-mt-24"
+      >
+        {!commissions.ok ? (
+          <Banner tone="danger" title="خواندن نرخ‌های کمیسیون ممکن نشد">
+            {commissions.message}
+          </Banner>
+        ) : (
+          <SellerCommissionManager rows={commissions.rows} />
+        )}
+      </section>
     </>
   );
 }

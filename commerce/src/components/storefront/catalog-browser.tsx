@@ -94,7 +94,7 @@ function FilterSection({
         <span className="flex items-center gap-2">
           {title}
           {badge ? (
-            <span className="rounded-sf-pill bg-sf-muted px-2 py-0.5 text-[0.6875rem] font-normal text-sf-ink-muted">
+            <span className="rounded-sf-pill bg-sf-muted px-2 py-0.5 text-xs font-normal text-sf-ink-muted">
               {badge}
             </span>
           ) : null}
@@ -128,7 +128,7 @@ function toggleValue(list: string[], value: string): string[] {
  * The filter form fields, shared by the desktop rail and the mobile sheet.
  * `idPrefix` keeps field/label ids unique while both panels exist in the DOM.
  */
-function FilterFields({
+export function FilterFields({
   idPrefix,
   filters,
   categories,
@@ -210,7 +210,7 @@ function FilterFields({
             type="button"
             aria-pressed={filters.category === null}
             className={cn(
-              'flex min-h-11 w-full items-center justify-between gap-2 rounded-sf px-2 text-start text-sf-caption transition-colors duration-200',
+              'flex min-h-12 w-full items-center justify-between gap-2 rounded-sf px-2 text-start text-sf-caption transition-colors duration-200',
               filters.category === null
                 ? 'bg-sf-muted font-semibold text-sf-ink'
                 : 'text-sf-ink-muted hover:bg-sf-muted/60 hover:text-sf-ink',
@@ -228,7 +228,7 @@ function FilterFields({
               همه
             </span>
             {categories.length > 0 ? (
-              <span className="text-[0.6875rem] font-normal text-sf-ink-muted">
+              <span className="text-xs font-normal text-sf-ink-muted">
                 {formatCountFa(allCount)}
               </span>
             ) : null}
@@ -241,7 +241,7 @@ function FilterFields({
                 type="button"
                 aria-pressed={selected}
                 className={cn(
-                  'flex min-h-11 w-full items-center justify-between gap-2 rounded-sf px-2 text-start text-sf-caption transition-colors duration-200',
+                  'flex min-h-12 w-full items-center justify-between gap-2 rounded-sf px-2 text-start text-sf-caption transition-colors duration-200',
                   selected
                     ? 'bg-sf-muted font-semibold text-sf-ink'
                     : 'text-sf-ink-muted hover:bg-sf-muted/60 hover:text-sf-ink',
@@ -258,7 +258,7 @@ function FilterFields({
                   />
                   <span className="break-words">{category.name}</span>
                 </span>
-                <span className="text-[0.6875rem] font-normal text-sf-ink-muted">
+                <span className="text-xs font-normal text-sf-ink-muted">
                   {formatCountFa(category.productCount)}
                 </span>
               </button>
@@ -311,7 +311,7 @@ function FilterFields({
                   <button
                     type="button"
                     aria-pressed={filters.colors.includes(color.name)}
-                    className="flex min-h-11 w-full items-center gap-2 rounded-sf px-1 text-start text-sf-caption transition-colors duration-200 hover:bg-sf-muted/60"
+                    className="flex min-h-12 w-full items-center gap-2 rounded-sf px-1 text-start text-sf-caption transition-colors duration-200 hover:bg-sf-muted/60"
                     onClick={() => onUpdate({ colors: toggleValue(filters.colors, color.name) })}
                   >
                     <span
@@ -359,29 +359,18 @@ function FilterFields({
               <span>از</span>
               <span className="text-sf-ink">{formatToman(minSlider)}</span>
             </label>
-            {idPrefix === '' ? (
-              <input
-                id="catalog-price-min"
-                type="range"
-                name="minPrice"
-                aria-describedby="catalog-price-bounds"
-                {...minProps}
-                onChange={(event) =>
-                  onMinSliderChange(Math.min(Number(event.target.value), maxSlider))
-                }
-              />
-            ) : (
-              <input
-                id={`${idPrefix}price-min`}
-                type="range"
-                name="minPrice"
-                aria-describedby={`${idPrefix}price-bounds`}
-                {...minProps}
-                onChange={(event) =>
-                  onMinSliderChange(Math.min(Number(event.target.value), maxSlider))
-                }
-              />
-            )}
+            <input
+              {...minProps}
+              id={fieldId('price-min')}
+              type="range"
+              name="minPrice"
+              aria-label="حداقل قیمت"
+              aria-valuetext={formatToman(minSlider)}
+              aria-describedby={fieldId('price-bounds')}
+              onChange={(event) =>
+                onMinSliderChange(Math.min(Number(event.target.value), maxSlider))
+              }
+            />
             <label
               htmlFor={fieldId('price-max')}
               className="flex items-center justify-between text-sf-caption text-sf-ink-muted"
@@ -389,30 +378,19 @@ function FilterFields({
               <span>تا</span>
               <span className="text-sf-ink">{formatToman(maxSlider)}</span>
             </label>
-            {idPrefix === '' ? (
-              <input
-                id="catalog-price-max"
-                type="range"
-                name="maxPrice"
-                aria-describedby="catalog-price-bounds"
-                {...maxProps}
-                onChange={(event) =>
-                  onMaxSliderChange(Math.max(Number(event.target.value), minSlider))
-                }
-              />
-            ) : (
-              <input
-                id={`${idPrefix}price-max`}
-                type="range"
-                name="maxPrice"
-                aria-describedby={`${idPrefix}price-bounds`}
-                {...maxProps}
-                onChange={(event) =>
-                  onMaxSliderChange(Math.max(Number(event.target.value), minSlider))
-                }
-              />
-            )}
-            <p id={fieldId('price-bounds')} className="text-[0.6875rem] leading-relaxed text-sf-ink-muted">
+            <input
+              {...maxProps}
+              id={fieldId('price-max')}
+              type="range"
+              name="maxPrice"
+              aria-label="حداکثر قیمت"
+              aria-valuetext={formatToman(maxSlider)}
+              aria-describedby={fieldId('price-bounds')}
+              onChange={(event) =>
+                onMaxSliderChange(Math.max(Number(event.target.value), minSlider))
+              }
+            />
+            <p id={fieldId('price-bounds')} className="text-xs leading-relaxed text-sf-ink-muted">
               کم‌ترین و بیش‌ترین قیمت منتشرشده: {formatToman(facets.minPrice)} تا{' '}
               {formatToman(facets.maxPrice)}
             </p>
@@ -423,7 +401,7 @@ function FilterFields({
       <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 border-t border-sf-edge pt-4">
         <span className="flex flex-col gap-0.5">
           <span className="text-sf-caption font-semibold text-sf-ink">فقط کالاهای موجود</span>
-          <span className="text-[0.6875rem] text-sf-ink-muted">
+          <span className="text-xs text-sf-ink-muted">
             کالاهای ناموجود از فهرست پنهان می‌شوند.
           </span>
         </span>
@@ -665,7 +643,7 @@ export function CatalogBrowser({
             <SlidersHorizontal aria-hidden="true" size={15} />
             فیلترها
             {activeCount > 0 ? (
-              <span className="rounded-sf-pill bg-sf-ink px-2 py-0.5 text-[0.6875rem] text-sf-ink-inverse">
+              <span className="rounded-sf-pill bg-sf-ink px-2 py-0.5 text-xs text-sf-ink-inverse">
                 {formatCountFa(activeCount)}
               </span>
             ) : null}
@@ -801,7 +779,7 @@ export function CatalogBrowser({
               <select
                 id="catalog-sort"
                 name="sort"
-                className={cn(sfField, 'min-h-11 w-40 appearance-none pe-9 text-sf-caption')}
+                className={cn(sfField, 'min-h-12 w-40 appearance-none pe-9 text-sf-caption')}
                 value={filters.sort}
                 autoComplete="off"
                 onChange={(event) => update({ sort: event.target.value as CatalogSort })}
@@ -829,7 +807,7 @@ export function CatalogBrowser({
                   type="button"
                   aria-label={`حذف فیلتر ${tag.label}`}
                   className={cn(
-                    'inline-flex min-h-11 items-center gap-1.5 rounded-sf-pill border border-sf-edge-strong/70 bg-sf-surface px-3 text-[0.75rem] text-sf-ink transition-[transform,opacity,border-color,background-color] duration-150 hover:border-sf-ink hover:bg-sf-muted',
+                    'inline-flex min-h-12 items-center gap-1.5 rounded-sf-pill border border-sf-edge-strong/70 bg-sf-surface px-3 text-[0.75rem] text-sf-ink transition-[transform,opacity,border-color,background-color] duration-150 hover:border-sf-ink hover:bg-sf-muted',
                     dismissing === tag.key && 'scale-90 opacity-0',
                   )}
                   onClick={() => dismissTag(tag)}
@@ -842,7 +820,7 @@ export function CatalogBrowser({
             <li>
               <button
                 type="button"
-                className="inline-flex min-h-11 min-w-12 items-center px-1 text-[0.75rem] text-sf-ink-muted underline underline-offset-4 hover:text-sf-ink"
+                className="inline-flex min-h-12 min-w-12 items-center px-1 text-[0.75rem] text-sf-ink-muted underline underline-offset-4 hover:text-sf-ink"
                 onClick={clearAll}
               >
                 حذف فیلترها

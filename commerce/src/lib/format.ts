@@ -30,10 +30,17 @@ export function formatToman(value: number): string {
 
 /** Persian-calendar date+time for a stored `timestamptz`. */
 export function formatDateTimeFa(value: Date): string {
-  return new Intl.DateTimeFormat('fa-IR', {
-    dateStyle: 'short',
-    timeStyle: 'short',
+  const date = new Intl.DateTimeFormat('fa-IR', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
   }).format(value);
+  const time = new Intl.DateTimeFormat('fa-IR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(value);
+  return `${date}، ساعت ${time}`;
 }
 
 /** Persian-calendar date only (packing slip, coupon expiry). */

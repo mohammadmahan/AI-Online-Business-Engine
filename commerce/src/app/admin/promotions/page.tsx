@@ -25,7 +25,7 @@ export default async function PromotionsPage() {
       <>
         <PageHeader
           eyebrow="فروش و انتشار"
-          title="کدهای تخفیف"
+          title="تخفیف‌ها"
           description="کدهای درصدی و مبلغ ثابت با تاریخ انقضا و حداقل خرید."
           icon={<Percent aria-hidden="true" size={20} strokeWidth={1.7} />}
         />
@@ -40,7 +40,7 @@ export default async function PromotionsPage() {
     <>
       <PageHeader
         eyebrow="فروش و انتشار"
-        title="کدهای تخفیف"
+        title="تخفیف‌ها"
         description="کدهای درصدی و مبلغ ثابت با تاریخ انقضا، حداقل خرید و سقف استفاده."
         icon={<Percent aria-hidden="true" size={20} strokeWidth={1.7} />}
       />

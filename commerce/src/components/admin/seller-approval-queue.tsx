@@ -162,7 +162,7 @@ export function SellerApprovalQueue({ items }: { items: ProductApprovalQueueItem
                   <p className="text-cp-caption text-ink-muted">
                     فروشنده:{' '}
                     {seller === null
-                      ? 'نامشخص'
+                      ? 'محصول فروشگاه (بدون فروشنده)'
                       : `${seller.shopName} — ${seller.phone}`}
                   </p>
                   <p className="text-cp-caption text-ink-muted">

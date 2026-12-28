@@ -87,7 +87,7 @@ export function ProductGallery({
 
         <button
           type="button"
-          className="absolute bottom-3 end-3 inline-flex min-h-11 items-center gap-1.5 rounded-sf-pill border border-sf-ink-inverse/25 bg-sf-ink/80 px-3.5 text-[0.75rem] font-medium text-sf-ink-inverse backdrop-blur-sm transition-colors duration-200 hover:bg-sf-ink"
+          className="absolute bottom-3 end-3 inline-flex min-h-12 items-center gap-1.5 rounded-sf-pill border border-sf-ink-inverse/25 bg-sf-ink/80 px-3.5 text-[0.75rem] font-medium text-sf-ink-inverse backdrop-blur-sm transition-colors duration-200 hover:bg-sf-ink"
           aria-pressed={zoom}
           onClick={() => setZoom((current) => !current)}
         >

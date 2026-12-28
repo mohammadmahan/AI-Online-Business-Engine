@@ -492,6 +492,13 @@ describe('D-205 Phase 2 — submit, approve and reject (CREATE)', () => {
       payload: null,
     });
     assert.ok(approval);
+    // B-02: a PENDING approval on a store-owned product stays visible in the
+    // owner's queue (with no seller) instead of vanishing forever.
+    const queuedStoreApproval = (await listPendingApprovals(repository)).find(
+      (item) => item.approval.id === approval.id,
+    );
+    assert.ok(queuedStoreApproval);
+    assert.equal(queuedStoreApproval.seller, null);
     const approveStore = await approveApproval(repository, approval.id, 'owner');
     assert.ok(!approveStore.ok);
     assert.equal(approveStore.code, 'NOT_SELLER_PRODUCT');

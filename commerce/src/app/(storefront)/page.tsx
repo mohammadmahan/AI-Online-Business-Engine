@@ -28,6 +28,7 @@ import {
   HOME_RAIL_SIZE,
   buildHomeCollections,
   categoryCircleHref,
+  populatedCategories,
 } from '@/lib/storefront-home';
 import { getRepository } from '@/server/db-context';
 import {
@@ -126,7 +127,13 @@ function TrustBadges() {
   );
 }
 
-function PromoBanners() {
+function PromoBanners({
+  promoCategory,
+  hasDiscounts,
+}: {
+  promoCategory: string | null;
+  hasDiscounts: boolean;
+}) {
   return (
     <section aria-labelledby="storefront-promos-title" className="mt-14 sm:mt-20">
       <p className="sf-eyebrow font-medium">پیشنهادهای ویژه</p>
@@ -161,34 +168,38 @@ function PromoBanners() {
               از ثبت ببینید.
             </p>
           </div>
-          <p className="relative z-10">
-            <Link
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-sf border border-sf-ink-inverse/70 bg-transparent px-7 py-3 text-sf-caption font-semibold text-sf-ink-inverse transition-all duration-300 hover:bg-sf-ink-inverse hover:text-sf-inverse"
-              href="/catalog"
-            >
-              دیدن تخفیف‌ها
-              <ArrowLeft aria-hidden="true" size={16} />
-            </Link>
-          </p>
+          {hasDiscounts ? (
+            <p className="relative z-10">
+              <Link
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-sf border border-sf-ink-inverse/70 bg-transparent px-7 py-3 text-sf-caption font-semibold text-sf-ink-inverse transition-all duration-300 hover:bg-sf-ink-inverse hover:text-sf-inverse"
+                href="/catalog"
+              >
+                دیدن تخفیف‌ها
+                <ArrowLeft aria-hidden="true" size={16} />
+              </Link>
+            </p>
+          ) : null}
         </article>
 
         <article className="sf-home-promo-soft relative flex min-h-[20rem] flex-col justify-between gap-6 overflow-hidden rounded-sf-lg p-6 sm:p-9 md:col-span-5">
           <div>
             <p className="sf-eyebrow font-semibold text-sf-accent">کالکشن پاییز ۱۴۰۶</p>
             <h3 className="mt-2 font-display text-2xl font-bold leading-[1.4] text-sf-ink sm:text-3xl">
-              پالتو و مانتوی فصل، برای روزهای سرد
+              منتخب پاییز، برای روزهای سرد
             </h3>
             <p className="mt-3 max-w-md text-sf-caption leading-relaxed text-sf-ink-muted">
               انتخاب‌شده از پارچه‌های گرم و رنگ‌های آرام؛ اندازه را انتخاب کنید و موجودی را پیش از
               ثبت ببینید.
             </p>
           </div>
-          <p>
-            <Link className={SOLID_CTA} href={categoryCircleHref('پالتو')}>
-              دیدن کالکشن پالتو
-              <ArrowLeft aria-hidden="true" size={16} />
-            </Link>
-          </p>
+          {promoCategory === null ? null : (
+            <p>
+              <Link className={SOLID_CTA} href={categoryCircleHref(promoCategory)}>
+                دیدن کالکشن {promoCategory}
+                <ArrowLeft aria-hidden="true" size={16} />
+              </Link>
+            </p>
+          )}
         </article>
       </div>
     </section>
@@ -229,6 +240,9 @@ async function HomeCatalog({ repository }: { repository: StorefrontRepository })
 
   const collections = buildHomeCollections({ cards, bestSellers });
   const curated = selectCurated(cards);
+  const visibleCategories = populatedCategories(categories);
+  const promoCategory = visibleCategories[0]?.name ?? null;
+  const hasDiscounts = collections.discounted.length > 0;
 
   if (collections.isEmpty) {
     return (
@@ -241,7 +255,7 @@ async function HomeCatalog({ repository }: { repository: StorefrontRepository })
 
   return (
     <>
-      {categories.length > 0 ? (
+      {visibleCategories.length > 0 ? (
         <section
           aria-labelledby="storefront-categories-title"
           id="storefront-categories"
@@ -268,7 +282,7 @@ async function HomeCatalog({ repository }: { repository: StorefrontRepository })
           <div aria-hidden="true" className="sf-home-rule mt-5" />
 
           <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
-            {categories.map((category, index) => {
+            {visibleCategories.map((category, index) => {
               const Icon = CATEGORY_ICONS[index % CATEGORY_ICONS.length] ?? Shirt;
               return (
                 <li key={category.slug}>
@@ -307,7 +321,7 @@ async function HomeCatalog({ repository }: { repository: StorefrontRepository })
         ]}
       />
 
-      <PromoBanners />
+      <PromoBanners promoCategory={promoCategory} hasDiscounts={hasDiscounts} />
     </>
   );
 }

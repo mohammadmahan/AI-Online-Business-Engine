@@ -2,7 +2,7 @@
 
 import { Calculator, Check, CheckCircle2, Wallet, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   Badge,
@@ -18,6 +18,7 @@ import {
   buttonClass,
   inputClass,
 } from '@/components/ui/primitives';
+import { firstInvalidFieldId, focusFieldById } from '@/lib/form-focus';
 import { formatCountFa, formatDateTimeFa, formatToman } from '@/lib/format';
 import {
   SELLER_SETTLEMENT_STATUS_LABELS,
@@ -85,6 +86,16 @@ export function SettlementManager({
   const [periodEnd, setPeriodEnd] = useState('');
   const [generating, setGenerating] = useState(false);
   const [generateResult, setGenerateResult] = useState<GenerateOutcome | null>(null);
+  const [periodErrors, setPeriodErrors] = useState<{ start?: string; end?: string }>({});
+  const generateFocusTarget = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!generating && generateResult?.tone === 'danger' && generateFocusTarget.current !== null) {
+      const target = generateFocusTarget.current;
+      generateFocusTarget.current = null;
+      focusFieldById(target);
+    }
+  }, [generateResult, generating]);
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
@@ -96,6 +107,22 @@ export function SettlementManager({
       return;
     }
     if (periodStart === '' || periodEnd === '') {
+      const errors: { start?: string; end?: string } = {};
+      if (periodStart === '') {
+        errors.start = 'شروع بازه را وارد کنید.';
+      }
+      if (periodEnd === '') {
+        errors.end = 'پایان بازه را وارد کنید.';
+      }
+      setPeriodErrors(errors);
+      const issues = [
+        ...(errors.start !== undefined ? [{ field: 'start', message: errors.start }] : []),
+        ...(errors.end !== undefined ? [{ field: 'end', message: errors.end }] : []),
+      ];
+      generateFocusTarget.current = firstInvalidFieldId(issues, {
+        start: 'finance-period-start',
+        end: 'finance-period-end',
+      });
       setGenerateResult({
         tone: 'danger',
         title: 'ساخت تسویه انجام نشد',
@@ -106,6 +133,22 @@ export function SettlementManager({
     const start = new Date(periodStart);
     const end = new Date(periodEnd);
     if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
+      const errors: { start?: string; end?: string } = {};
+      if (!Number.isFinite(start.getTime())) {
+        errors.start = 'تاریخ شروع بازه معتبر نیست.';
+      }
+      if (!Number.isFinite(end.getTime())) {
+        errors.end = 'تاریخ پایان بازه معتبر نیست.';
+      }
+      setPeriodErrors(errors);
+      const issues = [
+        ...(errors.start !== undefined ? [{ field: 'start', message: errors.start }] : []),
+        ...(errors.end !== undefined ? [{ field: 'end', message: errors.end }] : []),
+      ];
+      generateFocusTarget.current = firstInvalidFieldId(issues, {
+        start: 'finance-period-start',
+        end: 'finance-period-end',
+      });
       setGenerateResult({
         tone: 'danger',
         title: 'ساخت تسویه انجام نشد',
@@ -114,6 +157,7 @@ export function SettlementManager({
       return;
     }
     setGenerating(true);
+    setPeriodErrors({});
     setGenerateResult(null);
     try {
       const response = await generateSellerSettlementsAction({
@@ -121,6 +165,7 @@ export function SettlementManager({
         periodEnd: end.toISOString(),
       });
       if (!response.ok) {
+        generateFocusTarget.current = 'finance-generate-error';
         setGenerateResult({
           tone: 'danger',
           title: 'ساخت تسویه انجام نشد',
@@ -146,8 +191,11 @@ export function SettlementManager({
       });
       setPeriodStart('');
       setPeriodEnd('');
+      setPeriodErrors({});
+      generateFocusTarget.current = null;
       router.refresh();
     } catch {
+      generateFocusTarget.current = 'finance-generate-error';
       setGenerateResult({
         tone: 'danger',
         title: 'ساخت تسویه انجام نشد',
@@ -209,34 +257,59 @@ export function SettlementManager({
               label="شروع بازه"
               htmlFor="finance-period-start"
               required
-              hint="به وقت محلی مرورگر؛ بازه به‌صورت [شروع، پایان) اعمال می‌شود."
+              hint="میلادی و به وقت محلی مرورگر؛ بازه به‌صورت [شروع، پایان) اعمال می‌شود."
+              error={periodErrors.start}
             >
               <input
                 id="finance-period-start"
                 type="datetime-local"
                 className={inputClass}
                 value={periodStart}
-                onChange={(event) => setPeriodStart(event.target.value)}
+                onChange={(event) => {
+                  setPeriodStart(event.target.value);
+                  if (periodErrors.start !== undefined) {
+                    setPeriodErrors((current) => ({ ...current, start: undefined }));
+                  }
+                }}
                 disabled={generating}
+                aria-describedby={
+                  generateResult?.tone === 'danger' ? 'finance-generate-error' : undefined
+                }
                 data-period-start
               />
             </Field>
-            <Field label="پایان بازه" htmlFor="finance-period-end" required>
+            <Field
+              label="پایان بازه"
+              htmlFor="finance-period-end"
+              required
+              hint="میلادی و به وقت محلی مرورگر."
+              error={periodErrors.end}
+            >
               <input
                 id="finance-period-end"
                 type="datetime-local"
                 className={inputClass}
                 value={periodEnd}
-                onChange={(event) => setPeriodEnd(event.target.value)}
+                onChange={(event) => {
+                  setPeriodEnd(event.target.value);
+                  if (periodErrors.end !== undefined) {
+                    setPeriodErrors((current) => ({ ...current, end: undefined }));
+                  }
+                }}
                 disabled={generating}
+                aria-describedby={
+                  generateResult?.tone === 'danger' ? 'finance-generate-error' : undefined
+                }
                 data-period-end
               />
             </Field>
           </div>
           {generateResult === null ? null : (
-            <Banner tone={generateResult.tone} title={generateResult.title}>
-              {generateResult.text}
-            </Banner>
+            <div id="finance-generate-error" tabIndex={-1}>
+              <Banner tone={generateResult.tone} title={generateResult.title}>
+                {generateResult.text}
+              </Banner>
+            </div>
           )}
           <div className="flex flex-col gap-2 border-t border-edge pt-4 sm:flex-row sm:items-center">
             <button type="submit" className={buttonClass.primary} disabled={generating}>
@@ -282,10 +355,9 @@ export function SettlementManager({
                 <Th>نرخ کمیسیون</Th>
                 <Th>کمیسیون</Th>
                 <Th>سهم فروشنده</Th>
-                <Th>واحد</Th>
                 <Th>وضعیت</Th>
                 <Th>زمان‌ها</Th>
-                <Th>عملیات</Th>
+                <Th className="sticky end-0 z-10 bg-surface-muted">عملیات</Th>
               </tr>
             }
           >
@@ -322,12 +394,6 @@ export function SettlementManager({
                   <Td className="whitespace-nowrap font-semibold tabular-nums text-success-ink">
                     {formatToman(row.payableAmount)}
                   </Td>
-                  <Td className="whitespace-nowrap">
-                    <span className="flex flex-col gap-0.5 text-cp-caption text-ink-muted">
-                      <span>تومان</span>
-                      <Code>{row.currency}</Code>
-                    </span>
-                  </Td>
                   <Td>
                     <span className="flex flex-col items-start gap-1">
                       <Badge tone={STATUS_TONES[row.status]}>
@@ -350,7 +416,7 @@ export function SettlementManager({
                       <span>پرداخت: {row.paidAt === null ? '—' : formatDateTimeFa(row.paidAt)}</span>
                     </span>
                   </Td>
-                  <Td className="min-w-56">
+                  <Td className="sticky end-0 z-10 min-w-44 bg-surface sm:min-w-56">
                     {row.status === 'PENDING' ? (
                       <div className="flex flex-col gap-2">
                         <button

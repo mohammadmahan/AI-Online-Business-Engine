@@ -72,7 +72,7 @@ export default async function SellerOrdersPage() {
       ) : listed.rows.length === 0 ? (
         <Card>
           <p className="text-cp-label font-semibold text-ink">هنوز سفارشی ندارید</p>
-          <p className="mt-1 text-cp-caption leading-5 text-ink-muted">
+          <p className="mt-1 text-cp-caption leading-6 text-ink-muted">
             سفارش‌هایی که قلمی از محصولات شما داشته باشند اینجا نمایش داده می‌شوند.
           </p>
         </Card>
@@ -93,7 +93,7 @@ export default async function SellerOrdersPage() {
                     <span className="cp-code">{row.status}</span>
                   </Badge>
                 </div>
-                <p className="mt-1 text-cp-caption leading-5 text-ink-muted">
+                <p className="mt-1 text-cp-caption leading-6 text-ink-muted">
                   {formatDateTimeFa(row.createdAt)} · {formatCountFa(row.itemCount)} قلم از شما
                 </p>
                 <p className="mt-1 break-words text-cp-caption text-ink-muted">

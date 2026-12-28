@@ -13,6 +13,7 @@ import {
 } from '../services/seller-settlements';
 import {
   completeSellerPayoutRequest,
+  getSellerPayoutRequestForAdminActionView,
   rejectSellerPayoutRequest,
 } from '../services/seller-payout-requests';
 import {
@@ -175,6 +176,39 @@ export async function completeSellerPayoutRequestAction(
     revalidateFinance();
     revalidatePath('/seller/finance');
   }
+  return result;
+}
+
+/**
+ * Owner-only: fetch the FULL IBAN for ONE REQUESTED payout request when the
+ * admin explicitly opens its action view. The finance list payload never
+ * carries the full IBAN — only this on-demand call returns it, and only for a
+ * request that is still REQUESTED (terminal requests answer NOT_FOUND).
+ */
+export async function getSellerPayoutRequestIbanAction(
+  requestId: string,
+): Promise<CommerceActionResult<{ requestId: string; iban: string }>> {
+  const actor = await adminActor();
+  if (actor === null) {
+    return { ok: false, code: 'UNAUTHORIZED', message: ADMIN_REQUIRED_MESSAGE };
+  }
+  const result = await withRepository(async (repository) => {
+    const outcome = await getSellerPayoutRequestForAdminActionView(repository, {
+      requestId: typeof requestId === 'string' ? requestId : '',
+    });
+    if (!outcome.ok) {
+      return {
+        ok: false as const,
+        code: outcome.code,
+        message: outcome.message,
+        ...(outcome.field === undefined ? {} : { field: outcome.field }),
+      };
+    }
+    return {
+      ok: true as const,
+      data: { requestId: outcome.request.id, iban: outcome.request.iban },
+    };
+  });
   return result;
 }
 

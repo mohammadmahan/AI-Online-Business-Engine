@@ -42,7 +42,7 @@ export function SellerDashboardSocialEntry() {
         <Send aria-hidden="true" size={18} strokeWidth={1.6} />
         <h2 className="text-cp-label font-semibold text-ink">{SELLER_SOCIAL_PAGE_TITLE}</h2>
       </div>
-      <p className="mt-1 text-cp-caption leading-5 text-ink-muted">
+      <p className="mt-1 text-cp-caption leading-6 text-ink-muted">
         درخواست انتشار محصولات منتشرشدهٔ خود را برای کانال تلگرام ثبت کنید و وضعیت آن را
         پیگیری کنید.
       </p>
@@ -78,7 +78,7 @@ export function SellerProductSocialEntry({
   return (
     <Card className="p-3 sm:p-4">
       <p className="text-cp-label font-semibold text-ink">{SELLER_SOCIAL_PAGE_TITLE}</p>
-      <p className="mt-1 text-cp-caption leading-5 text-ink-muted">
+      <p className="mt-1 text-cp-caption leading-6 text-ink-muted">
         برای این محصول می‌توانید درخواست انتشار در کانال تلگرام فروشگاه را ثبت کنید.
       </p>
       <SocialEntryLink />

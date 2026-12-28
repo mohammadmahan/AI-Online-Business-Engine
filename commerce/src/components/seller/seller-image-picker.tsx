@@ -152,7 +152,7 @@ export function SellerImagePicker({
                 alt={`تصویر ${index + 1} محصول`}
                 className="h-16 w-16 shrink-0 rounded-cp border border-edge object-cover"
               />
-              <span className="min-w-0 flex-1 text-cp-caption leading-5 text-ink-muted">
+              <span className="min-w-0 flex-1 text-cp-caption leading-6 text-ink-muted">
                 {index === 0 ? 'تصویر اصلی' : `تصویر ${index + 1}`}
               </span>
               <button
@@ -186,11 +186,12 @@ export function SellerImagePicker({
         disabled={disabled || busy || !uploadAllowed}
         onChange={(event) => void handleFiles(event.target.files)}
       />
-      <p className="text-cp-caption leading-5 text-ink-muted">
-        تصویر در همین مرورگر فشرده (بلندترین ضلع حداکثر ۱٬۶۰۰ پیکسل) و سپس در انبار محلی
-        رسانه ذخیره می‌شود. حداکثر ۸ تصویر؛ تصویر اول تصویر اصلی است.
-      </p>
-      {uploadAllowed ? null : (
+      {uploadAllowed ? (
+        <p className="text-cp-caption leading-6 text-ink-muted">
+          تصویر در همین مرورگر فشرده (بلندترین ضلع حداکثر ۱٬۶۰۰ پیکسل) و سپس در انبار محلی
+          رسانه ذخیره می‌شود. حداکثر ۸ تصویر؛ تصویر اول تصویر اصلی است.
+        </p>
+      ) : (
         <Banner tone="warning" title="بارگذاری تصویر در این نصب فعال نیست">
           ذخیره‌سازی محلی رسانه تنظیم نشده یا این یک بیلد تولیدی است؛ محصول بدون تصویر
           ذخیره می‌شود.

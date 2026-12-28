@@ -37,6 +37,7 @@ describe('format — Persian numerals (§2)', () => {
     const value = new Date('2026-10-10T09:30:00.000Z');
     assert.match(formatDateFa(value), /[۰-۹]/);
     assert.match(formatDateTimeFa(value), /[۰-۹]/);
+    assert.match(formatDateTimeFa(value), /[۰-۹]{4}\/[۰-۹]{2}\/[۰-۹]{2}، ساعت [۰-۹]{2}:[۰-۹]{2}/);
   });
 
   it('emits a datetime-local value that round-trips the wall clock', () => {

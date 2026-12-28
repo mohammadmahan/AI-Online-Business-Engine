@@ -1,10 +1,12 @@
-import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
 import { CartDrawer } from '@/components/storefront/cart-drawer';
 import { CartProvider } from '@/components/storefront/cart-provider';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { StorefrontHeader } from '@/components/storefront/storefront-header';
+import { populatedCategories } from '@/lib/storefront-home';
+import { getRepository } from '@/server/db-context';
+import { listStorefrontCategories } from '@/server/services/storefront';
 
 /**
  * D-172 §3 — the customer storefront's chrome.
@@ -19,14 +21,22 @@ import { StorefrontHeader } from '@/components/storefront/storefront-header';
  * untouched, and no storefront utility leaks into an admin page.
  */
 
-export const metadata: Metadata = {
-  title: {
-    default: 'فروشگاه پوشاک',
-    template: '%s · فروشگاه پوشاک',
-  },
-};
+export const dynamic = 'force-dynamic';
 
-export default function StorefrontLayout({ children }: { children: ReactNode }) {
+export default async function StorefrontLayout({ children }: { children: ReactNode }) {
+  const repository = getRepository();
+  let footerCategories: Array<{ name: string }> = [];
+  if (repository !== null) {
+    try {
+      const categories = await listStorefrontCategories(repository);
+      footerCategories = populatedCategories(categories).map((category) => ({
+        name: category.name,
+      }));
+    } catch {
+      footerCategories = [];
+    }
+  }
+
   return (
     <CartProvider>
       <div
@@ -41,7 +51,7 @@ export default function StorefrontLayout({ children }: { children: ReactNode }) 
         >
           {children}
         </main>
-        <StorefrontFooter />
+        <StorefrontFooter categories={footerCategories} />
         <CartDrawer />
       </div>
     </CartProvider>

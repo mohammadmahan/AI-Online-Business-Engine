@@ -83,12 +83,15 @@ export function SpinUploader({
   slug,
   initialFrames = [],
   uploadBlocked = false,
+  showBlockedBanner = true,
   onFramesChange,
 }: {
   productId?: string;
   slug?: string;
   initialFrames?: readonly string[];
   uploadBlocked?: boolean;
+  /** F-22 — the create form already shows one upload warning above. */
+  showBlockedBanner?: boolean;
   onFramesChange?: (frames: string[]) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -207,10 +210,14 @@ export function SpinUploader({
       <p className="text-cp-label text-ink-muted">
         دنبالهٔ مرتب ۱۲ تا ۳۶ تصویر JPEG یا WebP با نسبت ۴:۵ (مثلاً ۱۲۰۰×۱۵۰۰). ترتیب بر اساس نام
         پرونده (عددی) تعیین می‌شود؛ هر تصویر به {SPIN_FRAME_WIDTH}×{SPIN_FRAME_HEIGHT} برش داده
-        می‌شود و در <span className="cp-code">seed-media/spin/&lt;slug&gt;/</span> ذخیره می‌گردد.
+        می‌شود{uploadBlocked ? '.' : (
+          <>
+            {' '}و در <span className="cp-code">seed-media/spin/&lt;slug&gt;/</span> ذخیره می‌گردد.
+          </>
+        )}
       </p>
 
-      {uploadBlocked ? (
+      {uploadBlocked && showBlockedBanner ? (
         <Banner tone="warning" title="بارگذاری فایل تصویر در این نصب فعال نیست">
           ذخیره‌سازی محلی رسانه پیکربندی نشده است یا این یک بیلد تولیدی است. بارگذاری تصویرهای چرخش
           ممکن نیست.

@@ -90,6 +90,13 @@ describe('D-172 §3 storefront visual system', () => {
     assert.deepEqual(failures, [], `contrast below AA:\n${failures.join('\n')}`);
   });
 
+  it('keeps form-control boundaries at WCAG 1.4.11 non-text contrast (F-05)', () => {
+    const onSurface = contrast(token('sf-edge-strong'), token('sf-surface'));
+    const onCanvas = contrast(token('sf-edge-strong'), token('sf-canvas'));
+    assert.ok(onSurface >= 3, `--sf-edge-strong on --sf-surface = ${onSurface.toFixed(2)}:1 (< 3:1)`);
+    assert.ok(onCanvas >= 3, `--sf-edge-strong on --sf-canvas = ${onCanvas.toFixed(2)}:1 (< 3:1)`);
+  });
+
   it('leaves the D-171 merchant tokens untouched', () => {
     // Measured values recorded in D-171 §3; the storefront restyle must not move
     // them (control-plane/scripts/check-contrast.mjs measures the same palette).
@@ -206,7 +213,7 @@ describe('D-172 §3 storefront visual system', () => {
   });
 
   it('keeps the catalog on the storefront layer, with no admin token or primitive left', () => {
-    const page = readFileSync(resolve(process.cwd(), 'src/app/(storefront)/catalog/page.tsx'), 'utf8');
+    const page = readFileSync(resolve(process.cwd(), 'src/app/(storefront)/catalog/(listing)/page.tsx'), 'utf8');
     const browser = readFileSync(
       resolve(process.cwd(), 'src/components/storefront/catalog-browser.tsx'),
       'utf8',
@@ -283,7 +290,7 @@ describe('D-172 §3 storefront visual system', () => {
     assert.match(browser, /aria-pressed=\{filters\.colors\.includes\(color\.name\)\}/);
     assert.match(browser, /role="status"/);
     assert.match(browser, /aria-label="فیلترهای فهرست محصولات"/);
-    assert.match(browser, /aria-describedby="catalog-price-bounds"/);
+    assert.match(browser, /aria-describedby=\{fieldId\('price-bounds'\)\}/);
     // Filtering still runs in the browser over the published cards.
     assert.match(browser, /applyFilters\(cards, filters, popularSlugs\)/);
   });
@@ -460,7 +467,7 @@ describe('D-172 §3 storefront visual system', () => {
     assert.match(form, /id="checkout-result-title"/, 'the inline order result is labelled');
   });
 
-  it('keeps the checkout shell skeleton, required fields and 44px shipping controls', () => {
+  it('keeps the checkout shell skeleton, required fields and 48px shipping controls', () => {
     const page = readFileSync(resolve(process.cwd(), 'src/app/(storefront)/checkout/page.tsx'), 'utf8');
     const loading = readFileSync(
       resolve(process.cwd(), 'src/app/(storefront)/checkout/loading.tsx'),
@@ -492,10 +499,10 @@ describe('D-172 §3 storefront visual system', () => {
     assert.match(skeleton, /sm:grid-cols-2/, 'the paired field layout is reserved');
     assert.match(form, /CheckoutFormSkeleton/, 'the pre-hydration form shows the shared skeleton');
     assert.match(form, /aria-required="true"/, 'required fields announce their state without native blocking');
-    assert.match(form, /sf-radio/, 'shipping radios keep a real 44px control');
+    assert.match(form, /sf-radio/, 'shipping radios keep a real 48px control');
     assert.match(form, /grid-cols-1 gap-6 sm:grid-cols-2/, 'fields pair on tablet and desktop');
     assert.match(css, /\.sf-radio\s*\{/, 'the radio control uses the storefront token CSS');
-    assert.match(css, /width: 2\.75rem;[\s\S]*height: 2\.75rem;/, 'the radio target is 44px');
+    assert.match(css, /width: 3rem;[\s\S]*height: 3rem;/, 'the radio target is 48px');
     assert.match(form, /PAYMENT_STATUS_LABELS\[result\.payment\.status\]/, 'fail-closed payment reporting is untouched');
     assert.match(form, /submitCheckout\(/, 'the submission pipeline is untouched');
   });

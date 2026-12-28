@@ -27,7 +27,7 @@ export function CheckoutPageHeader() {
           <li>
             <Link
               href="/cart"
-              className="sf-link inline-flex min-h-11 items-center gap-2 rounded-sf text-sf-ink-muted hover:text-sf-ink"
+              className="sf-link inline-flex min-h-12 items-center gap-2 rounded-sf text-sf-ink-muted hover:text-sf-ink"
             >
               <span
                 aria-hidden="true"
@@ -39,20 +39,20 @@ export function CheckoutPageHeader() {
             </Link>
           </li>
           <li aria-hidden="true" className="h-px w-6 bg-sf-edge-strong sm:w-10" />
-          <li aria-current="step" className="inline-flex min-h-11 items-center gap-2">
+          <li aria-current="step" className="inline-flex min-h-12 items-center gap-2">
             <span
               aria-hidden="true"
-              className="flex size-6 shrink-0 items-center justify-center rounded-sf-pill border border-sf-ink bg-sf-ink font-display text-[0.6875rem] font-semibold text-sf-ink-inverse"
+              className="flex size-6 shrink-0 items-center justify-center rounded-sf-pill border border-sf-ink bg-sf-ink font-display text-xs font-semibold text-sf-ink-inverse"
             >
               ۲
             </span>
             <span className="font-display font-semibold text-sf-ink">اطلاعات ارسال</span>
           </li>
           <li aria-hidden="true" className="h-px w-6 bg-sf-edge sm:w-10" />
-          <li className="inline-flex min-h-11 items-center gap-2 text-sf-ink-muted">
+          <li className="inline-flex min-h-12 items-center gap-2 text-sf-ink-muted">
             <span
               aria-hidden="true"
-              className="flex size-6 shrink-0 items-center justify-center rounded-sf-pill border border-sf-edge-strong bg-sf-surface font-display text-[0.6875rem] font-medium"
+              className="flex size-6 shrink-0 items-center justify-center rounded-sf-pill border border-sf-edge-strong bg-sf-surface font-display text-xs font-medium"
             >
               ۳
             </span>

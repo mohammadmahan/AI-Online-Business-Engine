@@ -13,8 +13,6 @@ const QUICK_LINKS = [
   { href: '/cart', label: 'سبد خرید' },
 ] as const;
 
-const CATEGORY_LINKS = ['مانتو', 'شومیز', 'پالتو', 'شال و روسری'] as const;
-
 const SERVICE_FACTS = [
   { icon: Truck, label: 'ارسال سریع به سراسر ایران' },
   { icon: ShieldCheck, label: 'پرداخت امن' },
@@ -28,8 +26,17 @@ const SERVICE_FACTS = [
  * Only the product detail page has a phone purchase bar fixed to the bottom
  * edge, so only there does the footer reserve space (`pb-28`). Every other page
  * keeps the ordinary rhythm.
+ *
+ * F-12 — the category column is built from the real categories that carry at
+ * least one published product (passed by the layout), never from hardcoded
+ * names that could lead to an empty catalog. Every link keeps a 48px target.
  */
-export function StorefrontFooter() {
+export function StorefrontFooter({
+  categories = [],
+}: {
+  /** Real categories with at least one published product (F-12). */
+  categories?: Array<{ name: string }>;
+}) {
   const pathname = usePathname();
   const isProductDetail = pathname?.startsWith('/products/') ?? false;
 
@@ -42,7 +49,7 @@ export function StorefrontFooter() {
       >
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-4">
           <div className="col-span-2 md:col-span-1">
-            <Link href="/" className="inline-flex items-center gap-2.5">
+            <Link href="/" className="inline-flex min-h-12 items-center gap-2.5">
               <span
                 aria-hidden="true"
                 className="flex size-10 items-center justify-center rounded-sf bg-sf-inverse font-display text-lg font-bold text-sf-ink-inverse"
@@ -65,7 +72,7 @@ export function StorefrontFooter() {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    className="inline-flex min-h-9 items-center text-sf-caption text-sf-ink-muted transition-colors hover:text-sf-ink"
+                    className="inline-flex min-h-12 items-center px-1 text-sf-caption text-sf-ink-muted transition-colors hover:text-sf-ink"
                   >
                     {item.label}
                   </Link>
@@ -74,23 +81,25 @@ export function StorefrontFooter() {
             </ul>
           </nav>
 
-          <nav aria-labelledby="footer-categories">
-            <h2 id="footer-categories" className="text-sm font-bold text-sf-ink">
-              دسته‌بندی‌ها
-            </h2>
-            <ul className="mt-3 flex flex-col gap-1">
-              {CATEGORY_LINKS.map((name) => (
-                <li key={name}>
-                  <Link
-                    href={categoryCircleHref(name)}
-                    className="inline-flex min-h-9 items-center text-sf-caption text-sf-ink-muted transition-colors hover:text-sf-ink"
-                  >
-                    {name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          {categories.length > 0 ? (
+            <nav aria-labelledby="footer-categories">
+              <h2 id="footer-categories" className="text-sm font-bold text-sf-ink">
+                دسته‌بندی‌ها
+              </h2>
+              <ul className="mt-3 flex flex-col gap-1">
+                {categories.map((category) => (
+                  <li key={category.name}>
+                    <Link
+                      href={categoryCircleHref(category.name)}
+                      className="inline-flex min-h-12 items-center px-1 text-sf-caption text-sf-ink-muted transition-colors hover:text-sf-ink"
+                    >
+                      {category.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
 
           <div>
             <h2 className="text-sm font-bold text-sf-ink">خدمات مشتریان</h2>

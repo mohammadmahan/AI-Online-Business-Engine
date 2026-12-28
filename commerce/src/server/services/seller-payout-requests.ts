@@ -213,6 +213,57 @@ export async function listAdminSellerPayoutRequests(
   }
 }
 
+/**
+ * Pending (REQUESTED) payout requests for the `/admin/approvals` queue.
+ *
+ * Reuses the admin list read — whose rows carry the masked IBAN only — and
+ * narrows to REQUESTED so COMPLETED / REJECTED requests never count as pending.
+ */
+export async function listPendingAdminSellerPayoutRequests(
+  repository: CommerceRepository,
+): Promise<AdminSellerPayoutRequestsRead> {
+  try {
+    const rows = await repository.listAdminSellerPayoutRequests();
+    return { ok: true, rows: rows.filter((row) => row.status === 'REQUESTED') };
+  } catch {
+    return { ok: false, message: PAYOUT_REQUESTS_READ_FAILED_MESSAGE };
+  }
+}
+
+/* ------------------------------------------------------ admin action view */
+
+export type AdminSellerPayoutRequestDetailRead =
+  | { ok: true; request: SellerPayoutRequestRecord }
+  | SellerPayoutFailure;
+
+/**
+ * Owner-only on-demand read for the admin completion action view.
+ *
+ * The list payload deliberately carries only the masked IBAN; the full value is
+ * fetched only when the owner opens «بررسی و اقدام» for a REQUESTED request.
+ * Anything else (absent, malformed or already decided) is reported as NOT_FOUND
+ * so the full IBAN cannot be pulled for terminal requests.
+ */
+export async function getSellerPayoutRequestForAdminActionView(
+  repository: CommerceRepository,
+  input: { requestId: unknown },
+): Promise<AdminSellerPayoutRequestDetailRead> {
+  const requestId = typeof input?.requestId === 'string' ? input.requestId.trim() : '';
+  if (!isUuid(requestId)) {
+    return failure('NOT_FOUND', PAYOUT_REQUEST_NOT_FOUND_MESSAGE);
+  }
+  let request: SellerPayoutRequestRecord | null;
+  try {
+    request = await repository.getSellerPayoutRequestById(requestId);
+  } catch {
+    return failure('UNEXPECTED', PAYOUT_REQUEST_ACTION_FAILED_MESSAGE);
+  }
+  if (request === null || request.status !== 'REQUESTED') {
+    return failure('NOT_FOUND', PAYOUT_REQUEST_NOT_FOUND_MESSAGE);
+  }
+  return { ok: true, request };
+}
+
 /* ----------------------------------------------------------- admin complete */
 
 export interface CompleteSellerPayoutRequestInput {

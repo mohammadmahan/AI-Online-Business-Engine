@@ -64,7 +64,7 @@ export function HomeProductCard({ card }: { card: StorefrontProductCard }) {
         ) : null}
 
         {!available ? (
-          <span className="absolute top-3 end-3 z-10 rounded-sf-pill bg-sf-inverse/85 px-2 py-0.5 text-[0.625rem] font-semibold text-sf-ink-inverse">
+          <span className="absolute top-3 end-3 z-10 rounded-sf-pill bg-sf-inverse/85 px-2 py-0.5 text-[0.6875rem] font-bold text-sf-ink-inverse">
             ناموجود
           </span>
         ) : null}
@@ -73,12 +73,12 @@ export function HomeProductCard({ card }: { card: StorefrontProductCard }) {
       </div>
 
       <div className="flex flex-1 flex-col gap-1 pt-3">
-        <p className="sf-eyebrow text-[0.6875rem] text-sf-ink-muted">{card.categoryName}</p>
+        <p className="sf-eyebrow text-xs text-sf-ink-muted">{card.categoryName}</p>
 
         <h3 className="break-words text-sm font-semibold leading-6 text-sf-ink sm:text-base">
           <Link
             href={`/products/${card.slug}`}
-            className="sf-link -my-2 inline-flex min-h-11 items-center py-2"
+            className="sf-link -my-2 inline-flex min-h-12 items-center py-2"
           >
             {card.title}
           </Link>

@@ -6,8 +6,6 @@ import { useState } from 'react';
 
 import {
   Badge,
-  Card,
-  CardHeader,
   EmptyState,
   Field,
   buttonClass,
@@ -153,18 +151,27 @@ export function SellerCommissionManager({ rows }: { rows: SellerCommissionSettin
   }
 
   return (
-    <div className="mb-4" data-seller-commission-section>
-      <Card>
-        <CardHeader
-          title="نرخ کمیسیون فروشندگان"
-          description={`نرخ پیش‌فرض سراسری ${formatCountFa(DEFAULT_SELLER_COMMISSION_PERCENT)}٪ است و برای فروشندگانی که نرخ اختصاصی ندارند اعمال می‌شود. تغییر نرخ فقط روی تسویه‌های ساخته‌شده پس از تغییر اثر دارد؛ تسویه‌های قبلی دست‌نخورده می‌مانند.`}
-          action={
-            <Badge tone="neutral">
-              <Percent aria-hidden="true" size={13} strokeWidth={1.6} />
-              {formatCountFa(rows.length)} فروشنده
-            </Badge>
-          }
-        />
+    <details
+      className="rounded-cp border border-edge bg-surface p-cp-md shadow-cp sm:p-cp-lg"
+      data-seller-commission-section
+    >
+      <summary className="min-h-12 cursor-pointer">
+        <span className="flex flex-wrap items-start justify-between gap-cp-sm">
+          <span className="block min-w-0">
+            <span className="block text-cp-title font-bold leading-snug text-ink">
+              نرخ کمیسیون فروشندگان
+            </span>
+            <span className="mt-1 block max-w-2xl text-cp-caption leading-relaxed text-ink-muted">
+              {`نرخ پیش‌فرض سراسری ${formatCountFa(DEFAULT_SELLER_COMMISSION_PERCENT)}٪ است و برای فروشندگانی که نرخ اختصاصی ندارند اعمال می‌شود. تغییر نرخ فقط روی تسویه‌های ساخته‌شده پس از تغییر اثر دارد؛ تسویه‌های قبلی دست‌نخورده می‌مانند.`}
+            </span>
+          </span>
+          <Badge tone="neutral">
+            <Percent aria-hidden="true" size={13} strokeWidth={1.6} />
+            {formatCountFa(rows.length)} فروشنده
+          </Badge>
+        </span>
+      </summary>
+      <div className="mt-cp-md border-t border-edge pt-cp-md">
         {rows.length === 0 ? (
           <EmptyState
             icon={<Percent aria-hidden="true" size={20} strokeWidth={1.6} />}
@@ -277,7 +284,7 @@ export function SellerCommissionManager({ rows }: { rows: SellerCommissionSettin
             })}
           </ul>
         )}
-      </Card>
-    </div>
+      </div>
+    </details>
   );
 }

@@ -32,7 +32,7 @@
   --text-cp-title: 1.0625rem;
   --text-cp-body: 1rem;
   --text-cp-label: 0.875rem;
-  --text-cp-caption: 0.75rem;
+  --text-cp-caption: 0.8125rem;
 
   /* Spacing scale on a 4px base. Shared gaps and paddings use these names. */
   --spacing-cp-xs: 0.5rem;
@@ -287,7 +287,7 @@
   --sf-ink: #111827;
   --sf-ink-muted: #4b5563;
   --sf-edge: #e5e7eb;
-  --sf-edge-strong: #9ca3af;
+  --sf-edge-strong: #6b7280;
   /* Soft discount accent: warm amber-brown, AA at 4.76:1 on the page. */
   --sf-accent: #b45309;
   --sf-accent-light: #fcd34d;
@@ -350,7 +350,7 @@
   --text-sf-hero: clamp(2.5rem, 1.1rem + 5.6vw, 6rem);
   --text-sf-mega: clamp(3.25rem, 1.5rem + 8vw, 9rem);
   --text-sf-title: clamp(1.5rem, 1.05rem + 1.6vw, 2.5rem);
-  --text-sf-eyebrow: 0.6875rem;
+  --text-sf-eyebrow: 0.75rem;
   --text-sf-body: 1rem;
   --text-sf-caption: 0.8125rem;
   --tracking-sf-wide: 0.16em;
@@ -716,7 +716,7 @@
     border-radius: var(--radius-sf-pill);
     background-color: color-mix(in srgb, var(--sf-inverse) 45%, transparent);
     color: var(--sf-ink-inverse);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
     transition:
@@ -984,8 +984,8 @@
      keyboard-operable radio. */
   .sf-radio {
     appearance: none;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 3rem;
+    height: 3rem;
     border: 2px solid var(--sf-edge-strong);
     border-radius: var(--radius-sf-pill);
     background-color: var(--sf-surface);
@@ -1011,12 +1011,12 @@
     background-size: 1.25rem 1.25rem;
   }
 
-  /* Editorial checkbox: the same 44px quiet control as the shipping radio. */
+  /* Editorial checkbox: the same 48px quiet control as the shipping radio. */
   .sf-checkbox {
     appearance: none;
     flex: none;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 3rem;
+    height: 3rem;
     border: 2px solid var(--sf-edge-strong);
     border-radius: var(--radius-sf);
     background-color: var(--sf-surface);
@@ -1265,7 +1265,7 @@
     background-color: var(--sf-accent);
     color: var(--sf-ink-inverse);
     padding: 0.15rem 0.55rem;
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     line-height: 1.6;
   }
@@ -1320,7 +1320,7 @@
     background-color: color-mix(in srgb, var(--home-charcoal) 72%, transparent);
     padding: 0.4rem 0.85rem;
     color: var(--sf-ink-inverse);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 600;
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
-import { SellerBottomNav } from '@/components/seller/seller-bottom-nav';
+import { SellerBottomNav, SellerDesktopNav } from '@/components/seller/seller-bottom-nav';
 import { SellerNewProductFab } from '@/components/seller/seller-new-product-fab';
 
 /**
@@ -30,15 +30,16 @@ export default function SellerLayout({ children }: { children: ReactNode }) {
   return (
     <div data-surface="seller" className="flex min-h-dvh flex-col bg-canvas text-ink">
       <header className="border-b border-edge bg-surface">
-        <div className="mx-auto flex w-full max-w-md items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex w-full max-w-md flex-wrap items-center justify-between gap-3 px-4 py-3 lg:max-w-5xl">
           <span className="text-cp-label font-semibold text-ink">پنل فروشنده</span>
+          <SellerDesktopNav />
           <span className="text-cp-caption text-ink-muted">فروشگاه پوشاک</span>
         </div>
       </header>
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-md flex-1 px-4 pb-[calc(8.5rem+env(safe-area-inset-bottom))] pt-5"
+        className="mx-auto w-full max-w-md flex-1 px-4 pb-[calc(8.5rem+env(safe-area-inset-bottom))] pt-5 lg:max-w-4xl lg:pb-10 lg:pt-8"
       >
         {children}
       </main>

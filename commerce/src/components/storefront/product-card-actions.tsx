@@ -9,6 +9,7 @@ import { formatToman } from '@/lib/format';
 import { toggleWishlist, useWishlist } from '@/lib/wishlist-store';
 import { cn } from '@/lib/utils';
 import { Modal } from '@/components/ui/dialog';
+import { useOpenerFocusReturn } from '@/components/ui/use-opener-focus';
 
 import { sfButton } from './storefront-primitives';
 
@@ -21,13 +22,16 @@ import { sfButton } from './storefront-primitives';
  * received, and the wishlist stores product ids in `localStorage`
  * (`@/lib/wishlist-store`).
  *
- * Both controls are real buttons with a 44px target and a name that includes the
+ * Both controls are real buttons with a 48px target and a name that includes the
  * product, so a screen reader hears which piece a heart or an eye belongs to.
+ * The quick-view dialog has no Radix Trigger, so it uses the shared opener focus
+ * hook to return focus to its eye button after Escape/close (F-08).
  */
 export function ProductCardActions({ card }: { card: StorefrontProductCard }) {
   const savedIds = useWishlist();
   const saved = savedIds.includes(card.id);
   const [quickViewOpen, setQuickViewOpen] = useState(false);
+  const quickViewFocus = useOpenerFocusReturn();
 
   return (
     <>
@@ -58,6 +62,8 @@ export function ProductCardActions({ card }: { card: StorefrontProductCard }) {
         title={card.title}
         description={card.categoryName}
         surface="storefront"
+        onOpenAutoFocus={quickViewFocus.onOpenAutoFocus}
+        onCloseAutoFocus={quickViewFocus.onCloseAutoFocus}
       >
         <div className="flex flex-col gap-5">
           <div className="flex justify-center overflow-hidden border border-sf-edge bg-sf-muted">

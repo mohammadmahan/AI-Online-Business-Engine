@@ -343,7 +343,7 @@ export function SellerActiveProductForm({
 
       <section className="flex flex-col gap-4 rounded-cp border border-edge bg-surface p-4">
         <h2 className="text-cp-heading font-bold text-ink">تغییر قیمت</h2>
-        <p className="text-cp-caption leading-5 text-ink-muted">
+        <p className="text-cp-caption leading-6 text-ink-muted">
           قیمت فعلی: {formatToman(initial.basePrice)}. قیمت تازه پس از تأیید مالک در فروشگاه
           اعمال می‌شود.
         </p>
@@ -382,7 +382,7 @@ export function SellerActiveProductForm({
 
       <section className="flex flex-col gap-4 rounded-cp border border-edge bg-surface p-4">
         <h2 className="text-cp-heading font-bold text-ink">تغییر موجودی</h2>
-        <p className="text-cp-caption leading-5 text-ink-muted">
+        <p className="text-cp-caption leading-6 text-ink-muted">
           موجودی تازه فقط برای سطرهایی که تغییر کردهاند ثبت میشود و پس از تأیید مالک اعمال
           میشود.
         </p>
@@ -444,7 +444,7 @@ export function SellerActiveProductForm({
 
       <section className="flex flex-col gap-3 rounded-cp border border-danger/40 bg-danger/5 p-4">
         <h2 className="text-cp-heading font-bold text-ink">حذف محصول</h2>
-        <p className="text-cp-caption leading-5 text-ink-muted">
+        <p className="text-cp-caption leading-6 text-ink-muted">
           با تأیید مالک، محصول از فروشگاه عمومی برداشته میشود (بایگانی)؛ تاریخچهٔ سفارشها
           حفظ میشود. تا تأیید، محصول در فروشگاه میماند.
         </p>

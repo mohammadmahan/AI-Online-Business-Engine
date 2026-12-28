@@ -312,7 +312,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
                   disabled={!sellable}
                   title={sellable ? color.name : 'این رنگ ناموجود است'}
                   className={cn(
-                    'inline-flex size-11 items-center justify-center rounded-sf-pill border transition-all duration-200',
+                    'inline-flex size-12 items-center justify-center rounded-sf-pill border transition-all duration-200',
                     isSelected
                       ? 'border-sf-ink ring-1 ring-sf-ink ring-offset-2 ring-offset-sf-canvas'
                       : 'border-transparent hover:border-sf-edge-strong',
@@ -454,7 +454,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
           <button
             type="button"
             aria-pressed={saved}
-            className="inline-flex min-h-11 items-center gap-2 rounded-sf-pill border border-sf-edge-strong bg-transparent px-4 text-sf-caption font-medium text-sf-ink transition-colors duration-200 hover:border-sf-ink hover:bg-sf-surface"
+            className="inline-flex min-h-12 items-center gap-2 rounded-sf-pill border border-sf-edge-strong bg-transparent px-4 text-sf-caption font-medium text-sf-ink transition-colors duration-200 hover:border-sf-ink hover:bg-sf-surface"
             onClick={() => toggleWishlist(product.id)}
           >
             <Heart aria-hidden="true" size={15} fill={saved ? 'currentColor' : 'none'} />
@@ -462,7 +462,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
           </button>
           <button
             type="button"
-            className="inline-flex min-h-11 items-center gap-2 rounded-sf-pill border border-sf-edge-strong bg-transparent px-4 text-sf-caption font-medium text-sf-ink transition-colors duration-200 hover:border-sf-ink hover:bg-sf-surface"
+            className="inline-flex min-h-12 items-center gap-2 rounded-sf-pill border border-sf-edge-strong bg-transparent px-4 text-sf-caption font-medium text-sf-ink transition-colors duration-200 hover:border-sf-ink hover:bg-sf-surface"
             onClick={() => void shareProduct()}
           >
             <Share2 aria-hidden="true" size={15} />

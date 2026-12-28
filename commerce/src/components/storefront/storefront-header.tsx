@@ -29,21 +29,21 @@ export function StorefrontHeader() {
 
   return (
     <>
-      {/* Slim announcement bar (not sticky). */}
-      <div className="border-b border-sf-edge bg-sf-surface">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-2 text-[0.6875rem] text-sf-ink-muted sm:px-8">
+      {/* Slim announcement bar (not sticky). F-16: its own named landmark so
+          content outside the masthead still belongs to a region. */}
+      <section aria-label="اطلاعیه" className="border-b border-sf-edge bg-sf-surface">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-2 text-xs text-sf-ink-muted sm:px-8">
           <p className="font-medium">کالکشن پاییز ۱۴۰۶ — ارسال به سراسر ایران</p>
           <p className="hidden md:block">
             اندازه و رنگ را انتخاب کنید؛ موجودی پیش از ثبت بررسی می‌شود.
           </p>
         </div>
-      </div>
+      </section>
 
       <header className="sticky top-0 z-40 border-b border-sf-edge bg-sf-surface/95 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-4 px-4 sm:px-8 lg:h-20 lg:flex-nowrap lg:gap-x-6">
           <Link
             href="/"
-            aria-label="فروشگاه پوشاک"
             className="group inline-flex h-16 shrink-0 items-center gap-2 sm:gap-2.5 lg:h-20"
           >
             <span
@@ -56,7 +56,7 @@ export function StorefrontHeader() {
               <span className="font-display text-base font-bold leading-none text-sf-ink sm:text-xl">
                 فروشگاه پوشاک
               </span>
-              <span className="sf-eyebrow-latin hidden text-[0.5625rem] font-semibold text-sf-accent sm:block">
+              <span className="sf-eyebrow-latin hidden text-xs font-semibold text-sf-accent sm:block">
                 Wardrobe Edit
               </span>
             </span>
@@ -91,7 +91,7 @@ export function StorefrontHeader() {
             role="search"
             action="/catalog"
             method="get"
-            className="order-last w-full border-b border-sf-edge transition-colors duration-200 focus-within:border-sf-ink lg:order-none lg:mx-auto lg:max-w-md lg:flex-1"
+            className="order-last w-full border-b border-sf-edge-strong transition-colors duration-200 focus-within:border-sf-ink lg:order-none lg:mx-auto lg:max-w-md lg:flex-1"
           >
             <label htmlFor="storefront-header-search" className="sr-only">
               جست‌وجوی محصولات
@@ -106,12 +106,12 @@ export function StorefrontHeader() {
                 autoComplete="off"
                 placeholder="جست‌وجوی محصولات…"
                 aria-label="جست‌وجوی محصولات"
-                className="min-h-11 w-full border-0 bg-transparent pe-11 ps-1 text-sm text-sf-ink outline-none placeholder:text-sf-ink-muted"
+                className="min-h-12 w-full border-0 bg-transparent pe-12 ps-1 text-sm text-sf-ink outline-none placeholder:text-sf-ink-muted"
               />
               <button
                 type="submit"
                 aria-label="جست‌وجو"
-                className="absolute inset-y-0 end-0 inline-flex size-11 items-center justify-center text-sf-ink transition-colors duration-200 hover:text-sf-accent"
+                className="absolute inset-y-0 end-0 inline-flex size-12 items-center justify-center text-sf-ink transition-colors duration-200 hover:text-sf-accent"
               >
                 <Search aria-hidden="true" size={18} strokeWidth={1.5} />
               </button>
@@ -133,7 +133,7 @@ export function StorefrontHeader() {
               {savedCount > 0 ? (
                 <span
                   aria-hidden="true"
-                  className="sf-code absolute top-1.5 end-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-sf-pill bg-sf-accent px-1 text-[0.625rem] font-bold leading-none text-sf-ink-inverse"
+                  className="sf-code absolute top-1.5 end-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-sf-pill bg-sf-accent px-1 text-[0.6875rem] font-bold leading-none text-sf-ink-inverse"
                 >
                   {formatCountFa(savedCount)}
                 </span>
@@ -154,7 +154,7 @@ export function StorefrontHeader() {
               {hydrated && count > 0 ? (
                 <span
                   aria-hidden="true"
-                  className="sf-code absolute top-1.5 end-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-sf-pill bg-sf-accent px-1 text-[0.625rem] font-bold leading-none text-sf-ink-inverse"
+                  className="sf-code absolute top-1.5 end-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-sf-pill bg-sf-accent px-1 text-[0.6875rem] font-bold leading-none text-sf-ink-inverse"
                 >
                   {formatCountFa(count)}
                 </span>

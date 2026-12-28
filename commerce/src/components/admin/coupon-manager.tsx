@@ -189,6 +189,7 @@ export function CouponManager({ coupons }: { coupons: CouponView[] }) {
         />
         <form
           className="grid gap-4"
+          noValidate
           onSubmit={(event) => {
             event.preventDefault();
             void submit();

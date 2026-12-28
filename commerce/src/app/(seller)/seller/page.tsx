@@ -62,14 +62,18 @@ export default async function SellerHomePage() {
 
   return (
     <div className="flex w-full flex-col gap-4">
-      <PageHeader title={session.shopName} description="خلاصهٔ امروز فروشگاه شما" />
+      <PageHeader
+        title="داشبورد"
+        eyebrow={session.shopName}
+        description="خلاصهٔ امروز فروشگاه شما"
+      />
 
       {!dashboard.ok ? (
         <Banner tone="danger" title="خواندن آمار ممکن نشد">
           {dashboard.message}
         </Banner>
       ) : (
-        <div className="flex flex-col gap-3" aria-label="آمار امروز فروشگاه">
+        <section className="flex flex-col gap-3" aria-label="آمار امروز فروشگاه">
           <Card>
             <div className="flex items-center gap-2 text-cp-label font-medium text-ink-muted">
               <TrendingUp aria-hidden="true" size={18} strokeWidth={1.6} />
@@ -81,7 +85,7 @@ export default async function SellerHomePage() {
             >
               {formatToman(dashboard.stats.todaySales)}
             </p>
-            <p className="mt-1 text-cp-caption leading-5 text-ink-muted">
+            <p className="mt-1 text-cp-caption leading-6 text-ink-muted">
               جمع فروش اقلام شما در سفارش‌های پرداخت‌شده، در حال پردازش، ارسال‌شده یا
               تحویل‌شده از ابتدای امروز (به وقت تهران). کمیسیون فروشگاه هنوز کسر نشده
               است.
@@ -99,7 +103,7 @@ export default async function SellerHomePage() {
             >
               {formatCountFa(dashboard.stats.newOrders)}
             </p>
-            <p className="mt-1 text-cp-caption leading-5 text-ink-muted">
+            <p className="mt-1 text-cp-caption leading-6 text-ink-muted">
               سفارش‌های دارای قلم شما که هنوز آماده‌سازی نشده‌اند (در انتظار پرداخت یا
               پرداخت‌شده).
             </p>
@@ -116,17 +120,17 @@ export default async function SellerHomePage() {
             >
               {formatCountFa(dashboard.stats.outOfStockProducts)}
             </p>
-            <p className="mt-1 text-cp-caption leading-5 text-ink-muted">
+            <p className="mt-1 text-cp-caption leading-6 text-ink-muted">
               محصولات منتشرشدهٔ شما که هیچ گونهٔ فعالِ دارای موجودی ندارند.
             </p>
           </Card>
-        </div>
+        </section>
       )}
 
       {profileIncomplete ? (
         <Card>
           <p className="text-cp-label font-semibold text-ink">پروفایل فروشگاه کامل نشده است</p>
-          <p className="mt-1 text-cp-caption leading-5 text-ink-muted">
+          <p className="mt-1 text-cp-caption leading-6 text-ink-muted">
             نشانی، توضیحات و تصویر فروشگاه خود را در پروفایل تکمیل کنید.
           </p>
           <Link

@@ -12,25 +12,31 @@ import { usePathname } from 'next/navigation';
  * makes sense; hidden on the login screen, on the create form itself and on a
  * product's edit page (the button would point at the page it is already on).
  * At least 48px tall and kept clear of the phone's bottom safe area.
+ *
+ * F-16 — the fixed action lives in its own labelled landmark so it is never an
+ * orphan in the accessibility tree (axe `region`).
  */
 export function SellerNewProductFab() {
   const pathname = usePathname();
-  if (pathname === '/seller/login') {
-    return null;
-  }
-  if (pathname === '/seller/products/new') {
-    return null;
-  }
-  if (pathname.startsWith('/seller/products/')) {
+  // F-11 — shown only on the product list (the list page owns "add a product").
+  // Other seller pages keep their primary CTAs unobstructed; F-10 hides it on
+  // desktop, where the list header carries the same action.
+  if (pathname !== '/seller/products') {
     return null;
   }
   return (
-    <Link
-      href={'/seller/products/new' as Route}
-      className="seller-target fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] start-4 z-30 inline-flex min-h-12 items-center gap-2 rounded-full border border-primary bg-primary px-4 text-cp-label font-semibold text-on-primary shadow-md"
+    <aside
+      aria-label="اقدام سریع"
+      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] start-4 z-30 lg:hidden"
     >
-      <Plus aria-hidden="true" size={18} strokeWidth={2} />
-      <span>محصول جدید</span>
-    </Link>
+      <Link
+        href={'/seller/products/new' as Route}
+        data-seller-new-product-fab
+        className="seller-target inline-flex min-h-12 items-center gap-2 rounded-full border border-primary bg-primary px-4 text-cp-label font-semibold text-on-primary shadow-md"
+      >
+        <Plus aria-hidden="true" size={18} strokeWidth={2} />
+        <span>محصول جدید</span>
+      </Link>
+    </aside>
   );
 }

@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+
+import { focusFieldById } from '@/lib/form-focus';
 
 import { Banner, Field, buttonClass, inputClass } from '@/components/ui/primitives';
 import { sellerDevLoginAction, sellerLoginAction } from '@/server/actions/seller-auth';
@@ -40,6 +42,13 @@ export function SellerLoginForm({
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const focusTarget = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (error !== null && !busy) {
+      focusFieldById(focusTarget.current);
+    }
+  }, [error, busy]);
 
   async function devSubmit() {
     if (busy) {
@@ -47,6 +56,7 @@ export function SellerLoginForm({
     }
     setBusy(true);
     setError(null);
+    focusTarget.current = phone.trim() === '' ? 'seller-phone' : 'seller-login-error';
     try {
       const result = await sellerDevLoginAction();
       if (!result.ok) {
@@ -66,6 +76,12 @@ export function SellerLoginForm({
     }
     setBusy(true);
     setError(null);
+    focusTarget.current =
+      phone.trim() === ''
+        ? 'seller-phone'
+        : password === ''
+          ? 'seller-password'
+          : 'seller-login-error';
     try {
       const result = await sellerLoginAction({ phone, password, next });
       if (!result.ok) {
@@ -85,13 +101,16 @@ export function SellerLoginForm({
   return (
     <form
       method="post"
+      noValidate
       className="flex flex-col gap-4"
       onSubmit={(event) => void submit(event)}
     >
       {error === null ? null : (
-        <Banner tone="danger" title="ورود انجام نشد">
-          {error}
-        </Banner>
+        <div id="seller-login-error" tabIndex={-1}>
+          <Banner tone="danger" title="ورود انجام نشد">
+            {error}
+          </Banner>
+        </div>
       )}
 
       <Field label="شمارهٔ موبایل" htmlFor="seller-phone" required>
@@ -105,6 +124,8 @@ export function SellerLoginForm({
           autoComplete="tel"
           placeholder="09120000000"
           value={phone}
+          aria-invalid={error !== null ? true : undefined}
+          aria-describedby={error !== null ? 'seller-login-error' : undefined}
           onChange={(event) => setPhone(event.target.value)}
         />
       </Field>
@@ -118,6 +139,8 @@ export function SellerLoginForm({
           dir="ltr"
           autoComplete="current-password"
           value={password}
+          aria-invalid={error !== null ? true : undefined}
+          aria-describedby={error !== null ? 'seller-login-error' : undefined}
           onChange={(event) => setPassword(event.target.value)}
         />
       </Field>
@@ -141,7 +164,7 @@ export function SellerLoginForm({
         </button>
       ) : null}
 
-      <p className="text-cp-caption leading-5 text-ink-muted">
+      <p className="text-cp-caption leading-6 text-ink-muted">
         نشست فروشنده پس از ۷ روز منقضی می‌شود.
       </p>
     </form>

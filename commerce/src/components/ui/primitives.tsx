@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react';
+import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
+
+import { TableScrollRegion } from './table-scroll-region';
 
 /**
  * D-172 §2 — shared primitives.
@@ -38,8 +40,9 @@ export function Badge({
     <span
       className={cn(
         // A quiet chip: soft tint, ink text and a leading dot. State reads at a
-        // glance and the label never breaks mid-word inside a narrow table column.
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-cp-caption font-semibold leading-none transition-colors duration-150 before:block before:size-1.5 before:shrink-0 before:rounded-full before:bg-current before:content-['']",
+        // glance. It may wrap inside narrow cards at 200% text (F-09) instead of
+        // forcing horizontal document scroll.
+        "inline-flex max-w-full flex-wrap items-center gap-1.5 whitespace-normal break-words rounded-full border px-2.5 py-1 text-cp-caption font-semibold leading-tight transition-colors duration-150 before:block before:size-1.5 before:shrink-0 before:rounded-full before:bg-current before:content-['']",
         TONE_SURFACE[tone],
         className,
       )}
@@ -215,6 +218,92 @@ export function EmptyState({
   );
 }
 
+type FieldControlElement = ReactElement<Record<string, unknown>>;
+type FieldWrapperElement = ReactElement<{ children?: ReactNode }>;
+
+function fieldControlId(node: ReactNode): string | undefined {
+  let found: string | undefined;
+  Children.forEach(node, (child) => {
+    if (found !== undefined || !isValidElement(child)) {
+      return;
+    }
+    const element = child as FieldControlElement;
+    if (element.type === 'input' || element.type === 'select' || element.type === 'textarea') {
+      if (typeof element.props.id === 'string') {
+        found = element.props.id;
+      }
+      return;
+    }
+    if (element.type === 'span' || element.type === 'div') {
+      const wrapper = child as FieldWrapperElement;
+      found = fieldControlId(wrapper.props.children);
+    }
+  });
+  return found;
+}
+
+/**
+ * F-07 — injects the Field's semantics into the real form control, even when
+ * it sits inside a small layout wrapper (for example the slug input + suggest
+ * button pair). Only the first control receives the attributes; wrappers are
+ * cloned only when that injection actually happened.
+ */
+function withFieldProps(
+  node: ReactNode,
+  extra: {
+    required?: true;
+    invalid?: true;
+    describedBy?: string;
+    hintId?: string;
+    errorId?: string;
+  },
+  state: { applied: boolean },
+): ReactNode {
+  return Children.map(node, (child) => {
+    if (state.applied || !isValidElement(child)) {
+      return child;
+    }
+    const element = child as FieldControlElement;
+    if (element.type === 'input' || element.type === 'select' || element.type === 'textarea') {
+      state.applied = true;
+      const existing = element.props as Record<string, unknown>;
+      const merged: Record<string, unknown> = { ...existing };
+      const describedBy = new Set<string>();
+      for (const value of [existing['aria-describedby'], extra.hintId, extra.errorId]) {
+        if (typeof value !== 'string') {
+          continue;
+        }
+        for (const id of value.split(/\s+/)) {
+          if (id !== '') {
+            describedBy.add(id);
+          }
+        }
+      }
+      if (describedBy.size > 0) {
+        merged['aria-describedby'] = [...describedBy].join(' ');
+      }
+      if (extra.required === true) {
+        merged.required = true;
+        merged['aria-required'] = true;
+      }
+      if (extra.invalid === true) {
+        merged['aria-invalid'] = true;
+      }
+      return cloneElement(element, merged);
+    }
+    if (element.type === 'span' || element.type === 'div') {
+      const wrapper = child as FieldWrapperElement;
+      if (wrapper.props.children !== undefined) {
+        const nextChildren = withFieldProps(wrapper.props.children, extra, state);
+        if (state.applied) {
+          return cloneElement(wrapper, undefined, nextChildren);
+        }
+      }
+    }
+    return child;
+  });
+}
+
 export function Field({
   label,
   hint,
@@ -233,6 +322,26 @@ export function Field({
   children: ReactNode;
   required?: boolean;
 }) {
+  const controlId = htmlFor ?? fieldControlId(children);
+  const baseId = controlId ?? 'field';
+  const hintId = hint !== undefined && hint !== '' ? `${baseId}-hint` : undefined;
+  const resolvedErrorId = error ? (errorId ?? `${baseId}-error`) : undefined;
+  const describedBy = [hintId, resolvedErrorId].filter((id): id is string => id !== undefined).join(' ');
+  const fieldChildren =
+    required === true || error !== undefined || describedBy !== ''
+      ? withFieldProps(
+          children,
+          {
+            ...(required === true ? { required: true as const } : {}),
+            ...(error !== undefined && error !== '' ? { invalid: true as const } : {}),
+            ...(hintId !== undefined ? { hintId } : {}),
+            ...(resolvedErrorId !== undefined ? { errorId: resolvedErrorId } : {}),
+            ...(describedBy !== '' ? { describedBy } : {}),
+          },
+          { applied: false },
+        )
+      : children;
+
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <label
@@ -246,11 +355,15 @@ export function Field({
           </span>
         ) : null}
       </label>
-      {children}
-      {hint ? <p className="text-cp-caption leading-5 text-ink-muted">{hint}</p> : null}
+      {fieldChildren}
+      {hint ? (
+        <p id={hintId} className="text-cp-caption leading-5 text-ink-muted">
+          {hint}
+        </p>
+      ) : null}
       {error ? (
         <p
-          id={errorId}
+          id={resolvedErrorId}
           className="flex items-start gap-1.5 rounded-cp-sm border border-danger-ink/25 bg-danger-soft px-2.5 py-2 text-cp-caption font-medium leading-5 text-danger-ink"
           role="alert"
         >
@@ -294,7 +407,7 @@ export const buttonClass = {
   secondary: secondaryButton,
   neutral: secondaryButton,
   ghost: `${buttonBase} border-transparent bg-transparent text-ink shadow-none hover:bg-surface-muted hover:shadow-none active:bg-surface-muted`,
-  ghostDanger: `${buttonBase} border-transparent bg-transparent text-danger shadow-none hover:bg-danger-soft hover:shadow-none active:bg-danger-soft focus-visible:border-danger focus-visible:ring-danger/25`,
+  ghostDanger: `${buttonBase} border-transparent bg-transparent text-danger-ink shadow-none hover:bg-danger-soft hover:shadow-none active:bg-danger-soft focus-visible:border-danger-ink focus-visible:ring-danger/25`,
   destructive: destructiveButton,
   danger: destructiveButton,
 } as const;
@@ -316,12 +429,9 @@ export function Table({
   compact?: boolean;
 }) {
   return (
-    <div
-      role="region"
-      aria-label={caption}
-      tabIndex={0}
+    <TableScrollRegion
+      label={caption}
       className="cp-scroll w-full min-w-0 overflow-x-auto rounded-cp border border-edge"
-      style={{ contain: 'paint' }}
     >
       <table
         className={cn(
@@ -335,15 +445,26 @@ export function Table({
           {children}
         </tbody>
       </table>
-    </div>
+    </TableScrollRegion>
   );
 }
 
-export function Th({ children, scope = 'col' }: { children: ReactNode; scope?: 'col' | 'row' }) {
+export function Th({
+  children,
+  scope = 'col',
+  className,
+}: {
+  children: ReactNode;
+  scope?: 'col' | 'row';
+  className?: string;
+}) {
   return (
     <th
       scope={scope}
-      className="whitespace-nowrap border-b border-edge px-cp-sm py-cp-xs text-start text-cp-caption font-semibold"
+      className={cn(
+        'whitespace-nowrap border-b border-edge px-cp-sm py-cp-xs text-start text-cp-caption font-semibold',
+        className,
+      )}
     >
       {children}
     </th>

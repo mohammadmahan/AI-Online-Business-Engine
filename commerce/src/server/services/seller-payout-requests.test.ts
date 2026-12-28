@@ -10,7 +10,9 @@ import {
   PAYOUT_SETTLEMENT_NOT_FOUND_MESSAGE,
   completeSellerPayoutRequest,
   createSellerPayoutRequest,
+  getSellerPayoutRequestForAdminActionView,
   listAdminSellerPayoutRequests,
+  listPendingAdminSellerPayoutRequests,
   listSellerOwnPayoutRequests,
   rejectSellerPayoutRequest,
 } from '@/server/services/seller-payout-requests';
@@ -344,6 +346,69 @@ describe('D-205 Phase 6 Step 1 — seller isolation and visibility', () => {
   });
 });
 
+describe('B-02 — pending payout requests for /admin/approvals', () => {
+  it('returns only REQUESTED requests, with masked IBAN and no full-IBAN field', async () => {
+    const h = await harness();
+    const requested = await createSellerPayoutRequest(h.repo, {
+      sellerId: h.sellerA,
+      settlementId: h.approvedA.id,
+      iban: VALID_IBAN_A,
+      note: null,
+    });
+    assert.ok(requested.ok);
+
+    const completedSeed = await createSellerPayoutRequest(h.repo, {
+      sellerId: h.sellerB,
+      settlementId: h.approvedB.id,
+      iban: VALID_IBAN_B,
+      note: null,
+    });
+    assert.ok(completedSeed.ok);
+    const completed = await completeSellerPayoutRequest(h.repo, {
+      requestId: completedSeed.request.id,
+      completedBy: ACTOR,
+    });
+    assert.ok(completed.ok);
+
+    const rejectedSettlement = await createSettlement(h.repo, h.sellerA, 'APPROVED', 400_000);
+    const rejectedSeed = await createSellerPayoutRequest(h.repo, {
+      sellerId: h.sellerA,
+      settlementId: rejectedSettlement.id,
+      iban: VALID_IBAN_A,
+      note: null,
+    });
+    assert.ok(rejectedSeed.ok);
+    const rejected = await rejectSellerPayoutRequest(h.repo, {
+      requestId: rejectedSeed.request.id,
+      reviewedBy: ACTOR,
+      reason: 'دلیل آزمون',
+    });
+    assert.ok(rejected.ok);
+
+    const pending = await listPendingAdminSellerPayoutRequests(h.repo);
+    assert.ok(pending.ok);
+    assert.equal(pending.rows.length, 1);
+    const row = pending.rows[0];
+    assert.ok(row);
+    assert.equal(row.id, requested.request.id);
+    assert.equal(row.status, 'REQUESTED');
+    assert.equal(row.sellerShopName, 'فروشگاه پرداخت a');
+    assert.equal(row.settlementPayableAmount, 900_000);
+    assert.equal(row.ibanMasked, 'IR••••••••••••••••••••9002');
+    assert.equal('iban' in row, false);
+    assert.equal(JSON.stringify(row).includes(VALID_IBAN_A), false);
+    assert.equal(pending.rows.some((entry) => entry.id === completedSeed.request.id), false);
+    assert.equal(pending.rows.some((entry) => entry.id === rejectedSeed.request.id), false);
+  });
+
+  it('returns an empty list when no payout request is pending', async () => {
+    const h = await harness();
+    const pending = await listPendingAdminSellerPayoutRequests(h.repo);
+    assert.ok(pending.ok);
+    assert.deepEqual(pending.rows, []);
+  });
+});
+
 describe('D-205 Phase 6 Step 1 — admin rejects a payout request', () => {
   it('requires a valid reason and leaves the request REQUESTED + settlement APPROVED', async () => {
     const h = await harness();
@@ -642,5 +707,85 @@ describe('D-205 Phase 6 Step 1 — admin completes a payout request', () => {
       assert.equal(result.code, 'NOT_FOUND');
       assert.equal(result.message, PAYOUT_REQUEST_NOT_FOUND_MESSAGE);
     }
+  });
+});
+
+describe('B-01 — admin list rows are masked; full IBAN is on-demand only', () => {
+  it('admin list rows carry ibanMasked and no full iban field', async () => {
+    const h = await harness();
+    const created = await createSellerPayoutRequest(h.repo, {
+      sellerId: h.sellerA,
+      settlementId: h.approvedA.id,
+      iban: VALID_IBAN_A,
+      note: 'یادداشت',
+    });
+    assert.ok(created.ok);
+    const listed = await listAdminSellerPayoutRequests(h.repo, [h.approvedA.id]);
+    assert.ok(listed.ok);
+    assert.equal(listed.rows.length, 1);
+    const row = listed.rows[0];
+    assert.ok(row);
+    assert.equal('iban' in row, false);
+    assert.match(row.ibanMasked, /^IR•+9002$/);
+    assert.equal(JSON.stringify(row).includes(VALID_IBAN_A), false);
+  });
+
+  it('returns the full IBAN for the admin action view only while REQUESTED', async () => {
+    const h = await harness();
+    const created = await createSellerPayoutRequest(h.repo, {
+      sellerId: h.sellerA,
+      settlementId: h.approvedA.id,
+      iban: VALID_IBAN_A,
+      note: 'یادداشت فروشنده',
+    });
+    assert.ok(created.ok);
+
+    const detail = await getSellerPayoutRequestForAdminActionView(h.repo, {
+      requestId: created.request.id,
+    });
+    assert.ok(detail.ok);
+    assert.equal(detail.request.iban, VALID_IBAN_A);
+    assert.equal(detail.request.note, 'یادداشت فروشنده');
+
+    const rejected = await rejectSellerPayoutRequest(h.repo, {
+      requestId: created.request.id,
+      reviewedBy: ACTOR,
+      reason: 'شبا اصلاح شود',
+    });
+    assert.ok(rejected.ok);
+    const afterReject = await getSellerPayoutRequestForAdminActionView(h.repo, {
+      requestId: created.request.id,
+    });
+    assert.equal(afterReject.ok, false);
+    if (!afterReject.ok) {
+      assert.equal(afterReject.code, 'NOT_FOUND');
+      assert.equal(afterReject.message, PAYOUT_REQUEST_NOT_FOUND_MESSAGE);
+    }
+    for (const requestId of ['nope', null, undefined, '00000000-0000-4000-8000-000000000000']) {
+      const bad = await getSellerPayoutRequestForAdminActionView(h.repo, { requestId });
+      assert.equal(bad.ok, false);
+      if (!bad.ok) assert.equal(bad.code, 'NOT_FOUND');
+    }
+  });
+
+  it('refuses the full IBAN once the request is COMPLETED', async () => {
+    const h = await harness();
+    const created = await createSellerPayoutRequest(h.repo, {
+      sellerId: h.sellerA,
+      settlementId: h.approvedA.id,
+      iban: VALID_IBAN_A,
+      note: null,
+    });
+    assert.ok(created.ok);
+    const completed = await completeSellerPayoutRequest(h.repo, {
+      requestId: created.request.id,
+      completedBy: ACTOR,
+    });
+    assert.ok(completed.ok);
+    const detail = await getSellerPayoutRequestForAdminActionView(h.repo, {
+      requestId: created.request.id,
+    });
+    assert.equal(detail.ok, false);
+    if (!detail.ok) assert.equal(detail.code, 'NOT_FOUND');
   });
 });

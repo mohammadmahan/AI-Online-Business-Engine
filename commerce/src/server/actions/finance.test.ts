@@ -12,6 +12,7 @@ import {
 import {
   approveSellerSettlementAction,
   generateSellerSettlementsAction,
+  getSellerPayoutRequestIbanAction,
   markSellerSettlementPaidAction,
   rejectSellerSettlementAction,
 } from '@/server/actions/finance';
@@ -141,6 +142,16 @@ describe('admin finance actions — anonymous denial before validation', () => {
   it('mark-paid refuses with UNAUTHORIZED before validating the id', async () => {
     for (const id of ['00000000-0000-4000-8000-000000000000', 'not-a-uuid', null]) {
       const result = await markSellerSettlementPaidAction(id as never);
+      assert.equal(result.ok, false);
+      if (result.ok) continue;
+      assert.equal(result.code, 'UNAUTHORIZED');
+      assert.equal(result.message, ADMIN_REQUIRED_MESSAGE);
+    }
+  });
+
+  it('B-01: the on-demand full-IBAN action refuses anonymous callers first', async () => {
+    for (const id of ['912bf2f4-5299-47f8-bc74-5f90ab347a5a', 'not-a-uuid', null, undefined, 7]) {
+      const result = await getSellerPayoutRequestIbanAction(id as never);
       assert.equal(result.ok, false);
       if (result.ok) continue;
       assert.equal(result.code, 'UNAUTHORIZED');

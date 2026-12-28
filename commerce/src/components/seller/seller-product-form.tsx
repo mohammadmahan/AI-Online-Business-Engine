@@ -202,6 +202,7 @@ export function SellerProductForm({
   return (
     <form
       method="post"
+      noValidate
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();

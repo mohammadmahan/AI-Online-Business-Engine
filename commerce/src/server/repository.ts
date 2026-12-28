@@ -30,6 +30,7 @@ import {
   SETTLEMENT_ELIGIBLE_ORDER_STATUSES,
   type SellerSettlementCurrency,
 } from '@/lib/seller-settlements';
+import { maskIranianIban } from '@/lib/seller-payout-requests';
 import {
   parsePriceChangePayload,
   parseStockChangePayload,
@@ -782,7 +783,10 @@ export interface SellerPayoutRequestRecord extends NewSellerPayoutRequest {
 }
 
 /** One payout request joined with its settlement + seller shop, for /admin/finance. */
-export interface AdminSellerPayoutRequestRow extends SellerPayoutRequestRecord {
+export interface AdminSellerPayoutRequestRow
+  extends Omit<SellerPayoutRequestRecord, 'iban'> {
+  /** Masked display form (last four digits); the full IBAN is never in the list payload. */
+  ibanMasked: string;
   sellerShopName: string;
   settlementPeriodStart: Date;
   settlementPeriodEnd: Date;
@@ -4945,15 +4949,19 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
             : inArray(sellerPayoutRequests.settlementId, settlementIds),
         )
         .orderBy(desc(sellerPayoutRequests.createdAt));
-      return rows.map((row) => ({
-        ...toSellerPayoutRequestRecord(row),
-        sellerShopName: row.sellerShopName,
-        settlementPeriodStart: row.settlementPeriodStart,
-        settlementPeriodEnd: row.settlementPeriodEnd,
-        settlementPayableAmount: Number(row.settlementPayableAmount),
-        settlementCurrency: row.settlementCurrency as SellerSettlementCurrency,
-        settlementStatus: row.settlementStatus,
-      }));
+      return rows.map((row) => {
+        const { iban, ...record } = toSellerPayoutRequestRecord(row);
+        return {
+          ...record,
+          ibanMasked: maskIranianIban(iban),
+          sellerShopName: row.sellerShopName,
+          settlementPeriodStart: row.settlementPeriodStart,
+          settlementPeriodEnd: row.settlementPeriodEnd,
+          settlementPayableAmount: Number(row.settlementPayableAmount),
+          settlementCurrency: row.settlementCurrency as SellerSettlementCurrency,
+          settlementStatus: row.settlementStatus,
+        };
+      });
     },
 
     async rejectSellerPayoutRequest(requestId, reviewedBy, reviewedAt, rejectionReason) {
@@ -5499,10 +5507,11 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
       const items: ProductApprovalQueueItem[] = [];
       for (const approvalRow of approvalRows) {
         const product = productRows.find((row) => row.id === approvalRow.productId);
-        // The queue is the owner's SELLER-product queue: a store-owned product
-        // (`seller_id IS NULL`) is not a seller submission (and approving one
-        // answers NOT_SELLER_PRODUCT).
-        if (!product || product.sellerId === null) {
+        // Every PENDING approval must be visible in the owner's queue, store-
+        // owned products included (their seller is reported as null). Hiding
+        // them left such rows orphaned forever; the decision endpoints still
+        // answer NOT_SELLER_PRODUCT for a store-owned product.
+        if (!product) {
           continue;
         }
         const seller =

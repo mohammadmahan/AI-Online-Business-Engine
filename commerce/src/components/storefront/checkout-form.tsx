@@ -695,7 +695,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
                 سبد خرید
               </h2>
             </div>
-            <span className="mt-1 shrink-0 rounded-sf-pill border border-sf-edge bg-sf-canvas px-2.5 py-1 text-[0.6875rem] text-sf-ink-muted">
+            <span className="mt-1 shrink-0 rounded-sf-pill border border-sf-edge bg-sf-canvas px-2.5 py-1 text-xs text-sf-ink-muted">
               تعداد: <span className="sf-code text-sf-ink">{formatCountFa(totalQuantity)}</span>
             </span>
           </header>
@@ -777,7 +777,6 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
             className={cn(sfButton.primary, 'mt-5 w-full disabled:opacity-60')}
             disabled={busy || eligible.length === 0}
             aria-busy={busy}
-            aria-label="ثبت سفارش"
           >
             {busy ? (
               'در حال ثبت سفارش…'

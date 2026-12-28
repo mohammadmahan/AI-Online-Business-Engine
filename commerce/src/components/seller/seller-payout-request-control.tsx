@@ -124,9 +124,9 @@ export function SellerPayoutRequestControl({
               {SELLER_PAYOUT_REQUEST_STATUS_LABELS[displayRequest.status]}
             </Badge>
           </div>
-          <p className="mt-2 text-cp-caption leading-5 text-ink-muted">
+          <p className="mt-2 text-cp-caption leading-6 text-ink-muted">
             شبا:{' '}
-            <span dir="ltr" className="cp-code" data-seller-payout-iban-masked>
+            <span dir="ltr" className="cp-code break-all" data-seller-payout-iban-masked>
               {displayRequest.ibanMasked}
             </span>
           </p>
@@ -141,18 +141,18 @@ export function SellerPayoutRequestControl({
             </p>
           ) : null}
           {displayRequest.status === 'REQUESTED' ? (
-            <p className="mt-2 text-cp-caption leading-5 text-ink-muted">
+            <p className="mt-2 text-cp-caption leading-6 text-ink-muted">
               درخواست شما در انتظار بررسی فروشگاه است.
             </p>
           ) : null}
           {displayRequest.status === 'COMPLETED' ? (
-            <p className="mt-2 text-cp-caption leading-5 text-success-ink">
+            <p className="mt-2 text-cp-caption leading-6 text-success-ink">
               درخواست تکمیل شده و تسویه به وضعیت پرداخت‌شده درآمده است.
             </p>
           ) : null}
           {displayRequest.status === 'REJECTED' && displayRequest.rejectionReason !== null ? (
             <div
-              className="mt-2 rounded-cp border border-danger-ink/25 bg-danger-soft px-3 py-2 text-cp-caption leading-5 text-danger-ink"
+              className="mt-2 rounded-cp border border-danger-ink/25 bg-danger-soft px-3 py-2 text-cp-caption leading-6 text-danger-ink"
               data-seller-payout-rejection-reason
             >
               <span className="font-semibold">دلیل رد درخواست: </span>

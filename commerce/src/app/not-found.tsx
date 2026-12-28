@@ -12,7 +12,11 @@ import { buttonClass } from '@/components/ui/primitives';
  */
 export default function NotFound() {
   return (
-    <div className="mx-auto flex min-h-dvh max-w-2xl flex-col items-start justify-center gap-4 p-6">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="mx-auto flex min-h-dvh max-w-2xl flex-col items-start justify-center gap-4 p-6"
+    >
       <p className="cp-code text-cp-caption text-ink-muted">404</p>
       <h1 className="text-cp-display font-bold text-ink">این صفحه پیدا نشد</h1>
       <p className="text-cp-body text-ink-muted">
@@ -26,6 +30,6 @@ export default function NotFound() {
           فهرست محصولات
         </Link>
       </p>
-    </div>
+    </main>
   );
 }

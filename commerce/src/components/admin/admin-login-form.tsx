@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+
+import { focusFieldById } from '@/lib/form-focus';
 
 import { buttonClass, inputClass, Field, Banner } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
@@ -26,6 +28,13 @@ export function AdminLoginForm({
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const focusTarget = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (error !== null && !busy) {
+      focusFieldById(focusTarget.current);
+    }
+  }, [error, busy]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,6 +43,12 @@ export function AdminLoginForm({
     }
     setBusy(true);
     setError(null);
+    focusTarget.current =
+      username.trim() === ''
+        ? 'admin-username'
+        : password === ''
+          ? 'admin-password'
+          : 'admin-login-error';
     try {
       const result = await loginAction({ username, password, next });
       if (!result.ok) {
@@ -56,6 +71,7 @@ export function AdminLoginForm({
     }
     setBusy(true);
     setError(null);
+    focusTarget.current = username.trim() === '' ? 'admin-username' : 'admin-login-error';
     try {
       const result = await quickLoginAction();
       if (!result.ok) {
@@ -71,13 +87,16 @@ export function AdminLoginForm({
   return (
     <form
       method="post"
+      noValidate
       className="flex flex-col gap-4"
       onSubmit={(event) => void submit(event)}
     >
       {error === null ? null : (
-        <Banner tone="danger" title="ورود انجام نشد">
-          {error}
-        </Banner>
+        <div id="admin-login-error" tabIndex={-1}>
+          <Banner tone="danger" title="ورود انجام نشد">
+            {error}
+          </Banner>
+        </div>
       )}
 
       <Field label="نام کاربری" htmlFor="admin-username" required>
@@ -88,6 +107,8 @@ export function AdminLoginForm({
           dir="ltr"
           autoComplete="username"
           value={username}
+          aria-invalid={error !== null ? true : undefined}
+          aria-describedby={error !== null ? 'admin-login-error' : undefined}
           onChange={(event) => setUsername(event.target.value)}
         />
       </Field>
@@ -101,6 +122,8 @@ export function AdminLoginForm({
           dir="ltr"
           autoComplete="current-password"
           value={password}
+          aria-invalid={error !== null ? true : undefined}
+          aria-describedby={error !== null ? 'admin-login-error' : undefined}
           onChange={(event) => setPassword(event.target.value)}
         />
       </Field>

@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ProductRail } from '@/components/storefront/product-rail';
 import type { StorefrontProductCard } from '@/contracts/storefront';
 import { DOCUMENT_DIRECTION, DOCUMENT_LANGUAGE } from '@/lib/document';
-import { HOME_RAIL_SIZE, buildHomeCollections, categoryCircleHref } from '@/lib/storefront-home';
+import { HOME_RAIL_SIZE, buildHomeCollections, categoryCircleHref, populatedCategories } from '@/lib/storefront-home';
 
 /**
  * D-172 §3.1 — homepage collections.
@@ -119,6 +119,22 @@ describe('category circles (§3.1)', () => {
   it('trims surrounding whitespace and falls back to the whole catalog when blank', () => {
     assert.deepEqual(categoryCircleHref('  شومیز  '), categoryCircleHref('شومیز'));
     assert.deepEqual(categoryCircleHref('   '), { pathname: '/catalog', query: {} });
+  });
+});
+
+describe('F-12 — populated category destinations', () => {
+  it('keeps only categories that carry at least one published product', () => {
+    const categories = [
+      { name: 'مانتو', productCount: 5 },
+      { name: 'پالتو', productCount: 0 },
+      { name: 'شومیز', productCount: 2 },
+    ];
+    assert.deepEqual(populatedCategories(categories), [
+      { name: 'مانتو', productCount: 5 },
+      { name: 'شومیز', productCount: 2 },
+    ]);
+    assert.deepEqual(populatedCategories([]), []);
+    assert.deepEqual(populatedCategories([{ name: 'خالی', productCount: 0 }]), []);
   });
 });
 

@@ -295,7 +295,7 @@ export function AdminShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="cp-no-print sticky top-0 z-30 border-b border-edge bg-surface/95 backdrop-blur-sm">
-          <div className="flex h-16 items-center gap-2 px-3 sm:px-5 lg:px-8">
+          <div className="flex min-h-16 flex-wrap items-center gap-2 px-3 py-2 sm:px-5 lg:px-8">
             {signedIn ? (
               <button
                 ref={toggleRef}
@@ -330,7 +330,7 @@ export function AdminShell({
             <span className="mx-auto" />
 
             {signedIn ? (
-              <div className="hidden items-center gap-1 md:flex" aria-label="دسترسی سریع">
+              <div className="hidden flex-wrap items-center gap-1 md:flex" aria-label="دسترسی سریع">
                 {QUICK_ACTIONS.map((action) => {
                   const Icon = action.icon;
                   return (

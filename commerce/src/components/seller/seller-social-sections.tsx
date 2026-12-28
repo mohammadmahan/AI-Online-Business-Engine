@@ -75,7 +75,7 @@ export function SellerSocialEligibleProducts({
         <p className="text-cp-label font-semibold text-ink">
           محصول منتشرشدهٔ دارای تصویر برای درخواست وجود ندارد
         </p>
-        <p className="mt-1 text-cp-caption leading-5 text-ink-muted">
+        <p className="mt-1 text-cp-caption leading-6 text-ink-muted">
           محصول شما باید منتشرشده و دارای تصویر باشد تا بتوان برای آن درخواست انتشار در
           تلگرام ثبت کرد.
         </p>
@@ -149,7 +149,7 @@ export function SellerSocialRequestsList({
     return (
       <Card>
         <p className="text-cp-label font-semibold text-ink">هنوز درخواستی ثبت نکرده‌اید</p>
-        <p className="mt-1 text-cp-caption leading-5 text-ink-muted">
+        <p className="mt-1 text-cp-caption leading-6 text-ink-muted">
           درخواست‌های انتشار تلگرام شما پس از ثبت اینجا نمایش داده می‌شوند.
         </p>
       </Card>
@@ -174,7 +174,7 @@ export function SellerSocialRequestsList({
                 </h3>
                 <Badge tone={sellerSocialStateTone(request.derived.state)}>{label}</Badge>
               </div>
-              <p className="mt-2 text-cp-caption leading-5 text-ink-muted">
+              <p className="mt-2 text-cp-caption leading-6 text-ink-muted">
                 کانال {SOCIAL_CHANNEL_LABELS[request.channel]} ·{' '}
                 <time dateTime={request.createdAt.toISOString()}>
                   {formatDateTimeFa(request.createdAt)}

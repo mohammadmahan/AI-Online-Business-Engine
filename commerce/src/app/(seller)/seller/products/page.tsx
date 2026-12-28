@@ -58,6 +58,14 @@ export default async function SellerProductsPage() {
       <PageHeader
         title="محصول‌ها"
         description="محصولات فروشگاه شما و وضعیت تأیید آن‌ها. محصول تازه پس از تأیید مالک در فروشگاه عمومی نمایش داده می‌شود."
+        action={
+          <Link
+            href={'/seller/products/new' as Route}
+            className={`${buttonClass.primary} hidden min-h-12 lg:inline-flex`}
+          >
+            افزودن محصول تازه
+          </Link>
+        }
       />
 
       {!listed.ok ? (
@@ -67,7 +75,7 @@ export default async function SellerProductsPage() {
       ) : listed.rows.length === 0 ? (
         <Card>
           <p className="text-cp-label font-semibold text-ink">هنوز محصولی ثبت نکرده‌اید</p>
-          <p className="mt-1 text-cp-caption leading-5 text-ink-muted">
+          <p className="mt-1 text-cp-caption leading-6 text-ink-muted">
             نخستین محصول را با تصویر، قیمت و رنگ و سایز اضافه کنید. محصول تا پیش از تأیید
             مالک در فروشگاه عمومی نمایش داده نمی‌شود.
           </p>
@@ -123,7 +131,7 @@ export default async function SellerProductsPage() {
                       </p>
                     ) : null}
                     {row.state === 'REJECTED' && row.rejectionReason !== null ? (
-                      <p className="text-cp-caption leading-5 text-danger">
+                      <p className="text-cp-caption leading-6 text-danger">
                         دلیل رد مالک: {row.rejectionReason}
                       </p>
                     ) : null}

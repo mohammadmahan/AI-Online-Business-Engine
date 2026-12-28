@@ -543,6 +543,7 @@ export function ProductIngestionForm({
           slug={slug}
           initialFrames={spinFrames}
           uploadBlocked={mediaUploadBlocked}
+          showBlockedBanner={false}
           onFramesChange={setSpinFrames}
         />
         {issueFor('spinFrames') ? (

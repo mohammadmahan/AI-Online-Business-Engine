@@ -324,9 +324,9 @@ export function ProductImageEditor({
       ) : null}
 
       <section>
-        <h3 className="mb-2 text-cp-label font-semibold text-ink">
+        <h2 className="mb-2 text-cp-label font-semibold text-ink">
           گالری فعلی ({formatCountFa(images.length)} تصویر)
-        </h3>
+        </h2>
         {images.length === 0 ? (
           <EmptyState
             icon={<ImageIcon size={20} strokeWidth={1.7} />}

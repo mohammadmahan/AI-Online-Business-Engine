@@ -90,7 +90,7 @@ export default async function SellerSettingsPage() {
 
       <Card>
         <p className="text-cp-label font-semibold text-ink">خروج از حساب</p>
-        <p className="mt-1 text-cp-caption leading-5 text-ink-muted">
+        <p className="mt-1 text-cp-caption leading-6 text-ink-muted">
           با خروج، نشست فروشنده در این مرورگر پاک می‌شود.
         </p>
         <form action={sellerLogoutAction} className="mt-3">

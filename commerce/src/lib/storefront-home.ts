@@ -63,3 +63,14 @@ export function categoryCircleHref(name: string): CategoryCircleHref {
     query: trimmed.length === 0 ? {} : { category: trimmed },
   };
 }
+
+/**
+ * F-12 — categories that actually contain published products. Footer and promo
+ * links are built only from this list, so a category circle can never lead to
+ * an empty catalog while its name has no products behind it.
+ */
+export function populatedCategories<T extends { productCount: number }>(
+  categories: readonly T[],
+): T[] {
+  return categories.filter((category) => category.productCount > 0);
+}

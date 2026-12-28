@@ -163,14 +163,14 @@ export function CartDrawer() {
               <div className="flex items-baseline justify-between gap-4">
                 <dt className="text-sf-ink-muted">
                   جمع کالاها{' '}
-                  <span className="text-[0.6875rem] text-sf-ink-muted">(نمایشی)</span>
+                  <span className="text-xs text-sf-ink-muted">(نمایشی)</span>
                 </dt>
                 <dd className="whitespace-nowrap font-display text-xl font-bold text-sf-ink">
                   {formatToman(subtotal)}
                 </dd>
               </div>
             </dl>
-            <p className="mt-2 text-[0.6875rem] leading-relaxed text-sf-ink-muted">
+            <p className="mt-2 text-xs leading-relaxed text-sf-ink-muted">
               هزینهٔ ارسال و کد تخفیف در مرحلهٔ پرداخت روی سرور بررسی می‌شود.
             </p>
             <Link
@@ -181,12 +181,12 @@ export function CartDrawer() {
               تکمیل خرید
               <ArrowLeft aria-hidden="true" size={16} />
             </Link>
-            <p className="mt-2.5 flex items-center justify-center gap-1.5 text-[0.6875rem] text-sf-ink-muted">
+            <p className="mt-2.5 flex items-center justify-center gap-1.5 text-xs text-sf-ink-muted">
               <ShieldCheck aria-hidden="true" size={13} className="text-sf-accent" />
               ضمانت بازگشت ۷ روزه · پرداخت امن
             </p>
             <Link
-              className="sf-link mt-0.5 inline-flex min-h-11 w-full items-center justify-center text-sf-caption font-medium"
+              className="sf-link mt-0.5 inline-flex min-h-12 w-full items-center justify-center text-sf-caption font-medium"
               href="/cart"
               onClick={closeCart}
             >

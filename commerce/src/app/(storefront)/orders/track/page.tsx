@@ -136,7 +136,7 @@ function OrderProgress({ status }: { status: OrderStatus }) {
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'flex size-8 items-center justify-center rounded-sf-pill border font-display text-[0.6875rem] font-bold transition-colors duration-300',
+                    'flex size-8 items-center justify-center rounded-sf-pill border font-display text-xs font-bold transition-colors duration-300',
                     complete
                       ? 'border-sf-ink bg-sf-ink text-sf-ink-inverse'
                       : current
@@ -148,7 +148,7 @@ function OrderProgress({ status }: { status: OrderStatus }) {
                 </span>
                 <span
                   className={cn(
-                    'mt-2 break-words text-[0.6875rem] leading-5 sm:text-sf-caption',
+                    'mt-2 break-words text-xs leading-5 sm:text-sf-caption',
                     complete || current
                       ? 'font-semibold text-sf-ink'
                       : 'font-medium text-sf-ink-muted',
@@ -156,7 +156,7 @@ function OrderProgress({ status }: { status: OrderStatus }) {
                 >
                   {step.label}
                 </span>
-                <span className="mt-0.5 hidden text-[0.6875rem] leading-5 text-sf-ink-muted sm:block">
+                <span className="mt-0.5 hidden text-xs leading-5 text-sf-ink-muted sm:block">
                   {step.caption}
                 </span>
               </li>

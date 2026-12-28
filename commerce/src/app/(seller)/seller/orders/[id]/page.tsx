@@ -156,7 +156,7 @@ export default async function SellerOrderDetailPage({
             </dd>
           </div>
         </dl>
-        <p className="mt-3 text-cp-caption leading-5 text-ink-muted">
+        <p className="mt-3 text-cp-caption leading-6 text-ink-muted">
           کد رهگیری این سفارش میان فروشندگان مشترک است و در این فاز فقط خواندنی نمایش
           داده می‌شود.
         </p>

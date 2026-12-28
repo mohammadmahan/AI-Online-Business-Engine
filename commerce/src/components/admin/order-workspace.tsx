@@ -187,7 +187,7 @@ export function OrderWorkspace({
               <Th>مبلغ کل</Th>
               <Th>حامل</Th>
               <Th>کد رهگیری</Th>
-              <Th>عملیات</Th>
+              <Th className="sticky end-0 z-10 bg-surface-muted">عملیات</Th>
             </tr>
           }
         >
@@ -247,7 +247,7 @@ export function OrderWorkspace({
                     {formatMachineCode(effectiveTracking)}
                   </span>
                 </Td>
-                <Td>
+                <Td className="sticky end-0 z-10 min-w-48 bg-surface">
                   <div className="flex min-w-48 flex-col gap-1.5">
                     {options.length === 0 ? (
                       <span className="text-cp-caption text-ink-muted">

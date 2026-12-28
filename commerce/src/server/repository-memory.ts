@@ -52,6 +52,7 @@ import {
   parseStockChangePayload,
 } from '@/lib/seller-products';
 import { SETTLEMENT_ELIGIBLE_ORDER_STATUSES } from '@/lib/seller-settlements';
+import { maskIranianIban } from '@/lib/seller-payout-requests';
 
 import {
   toImageRefs,
@@ -2211,7 +2212,9 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       const items: ProductApprovalQueueItem[] = [];
       for (const approval of pending) {
         const product = productsTable.find((entry) => entry.id === approval.productId);
-        if (!product || product.sellerId === null) {
+        // Same rule as the SQL: every PENDING approval is listed, store-owned
+        // products included with a null seller.
+        if (!product) {
           continue;
         }
         const sellerRow =
@@ -2738,9 +2741,11 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
             return [];
           }
           const seller = sellersTable.find((entry) => entry.sellerId === row.sellerId);
+          const { iban, ...record } = cloneSellerPayoutRequest(row);
           return [
             {
-              ...cloneSellerPayoutRequest(row),
+              ...record,
+              ibanMasked: maskIranianIban(iban),
               sellerShopName: seller?.shopName ?? '',
               settlementPeriodStart: new Date(settlement.periodStart),
               settlementPeriodEnd: new Date(settlement.periodEnd),
