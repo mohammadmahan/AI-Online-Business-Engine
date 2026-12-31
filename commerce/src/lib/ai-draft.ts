@@ -4,7 +4,8 @@
  * A draft is DRAFT-only until a human approves or rejects it. The facts are an
  * immutable JSON snapshot (exact display strings loaded from the database) so a
  * later product edit never changes what a draft says it used. APPROVED and
- * REJECTED are terminal; nothing in this module (or the table) publishes.
+ * REJECTED are terminal; approval enqueues one existing social_post_outbox row
+ * (Batch-6) but nothing in this module or table performs an external send.
  */
 
 export const AI_DRAFT_STATUSES = ['DRAFT', 'APPROVED', 'REJECTED'] as const;
@@ -82,6 +83,64 @@ export type AiDraftDecisionResult =
 
 export const AI_DRAFT_TEXT_MAX = 4096;
 export const AI_DRAFT_REJECTION_REASON_MAX = 500;
+
+/** Batch-6 — existing outbox channel supported by v1 approval enqueue. */
+export const AI_DRAFT_OUTBOX_CHANNEL = 'TELEGRAM' as const;
+export const AI_DRAFT_OUTBOX_SOURCE = 'ai_draft' as const;
+
+export interface AiDraftOutboxPayload {
+  source: typeof AI_DRAFT_OUTBOX_SOURCE;
+  channel: typeof AI_DRAFT_OUTBOX_CHANNEL;
+  aiDraftId: string;
+  productId: string;
+  idempotencyKey: string;
+  mode: AiDraftMode;
+  model: string;
+  facts: AiDraftFacts;
+  chars: number;
+  delivery: 'mock';
+  approvedBy: string | null;
+  approvedAt: string | null;
+}
+
+/** Deterministic idempotency key for one approved draft on its channel. */
+export function aiDraftOutboxIdempotencyKey(draftId: string): string {
+  return `ai-draft:${draftId}:${AI_DRAFT_OUTBOX_CHANNEL}`;
+}
+
+/**
+ * The exact outbox payload for an approved AI draft.
+ *
+ * Facts are copied from the draft's immutable snapshot — never re-read from the
+ * live product row. No provider or network field is present; `delivery:'mock'`
+ * mirrors the existing local outbox contract and no send happens here.
+ */
+export function buildAiDraftOutboxPayload(
+  draft: Pick<
+    AiDraftRecord,
+    'id' | 'productId' | 'text' | 'mode' | 'model' | 'facts' | 'approvedBy' | 'approvedAt'
+  >,
+): AiDraftOutboxPayload {
+  return {
+    source: AI_DRAFT_OUTBOX_SOURCE,
+    channel: AI_DRAFT_OUTBOX_CHANNEL,
+    aiDraftId: draft.id,
+    productId: draft.productId,
+    idempotencyKey: aiDraftOutboxIdempotencyKey(draft.id),
+    mode: draft.mode,
+    model: draft.model,
+    facts: {
+      productName: draft.facts.productName,
+      priceText: draft.facts.priceText,
+      stockText: draft.facts.stockText,
+      sku: draft.facts.sku,
+    },
+    chars: draft.text.length,
+    delivery: 'mock',
+    approvedBy: draft.approvedBy,
+    approvedAt: draft.approvedAt === null ? null : draft.approvedAt.toISOString(),
+  };
+}
 
 /**
  * Honest mode labels for the admin UI (exact contract vocabulary, not a claim

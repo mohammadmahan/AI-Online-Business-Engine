@@ -62,13 +62,15 @@ import type {
   SocialDraftContent,
   SocialDraftRecord,
 } from '@/lib/social-draft';
-import type {
-  AiDraftDecisionResult,
-  AiDraftFacts,
-  AiDraftMode,
-  AiDraftRecord,
-  AiDraftStatus,
-  NewAiDraft,
+import {
+  AI_DRAFT_OUTBOX_CHANNEL,
+  buildAiDraftOutboxPayload,
+  type AiDraftDecisionResult,
+  type AiDraftFacts,
+  type AiDraftMode,
+  type AiDraftRecord,
+  type AiDraftStatus,
+  type NewAiDraft,
 } from '@/lib/ai-draft';
 import {
   MAX_SMS_ATTEMPTS,
@@ -2037,9 +2039,17 @@ export interface CommerceRepository {
   getAiDraftById(id: string): Promise<AiDraftRecord | null>;
 
   /**
-   * DRAFT -> APPROVED, conditional on DRAFT. A retry on an already-APPROVED
-   * draft is idempotent (`already: true`, the first approver/time stand); a
-   * REJECTED draft answers NOT_DRAFT. Never writes any publication row.
+   * DRAFT -> APPROVED, conditional on DRAFT, AND atomically enqueues exactly
+   * one existing `social_post_outbox` row (`channel='TELEGRAM'`, status
+   * `QUEUED`, content=draft text, payload includes the draft facts snapshot and
+   * idempotency key `ai-draft:<draftId>:TELEGRAM`) in the SAME transaction.
+   * A retry on an already-APPROVED draft is idempotent (`already: true`, the
+   * first approver/time stand and no second outbox write); a REJECTED draft
+   * answers NOT_DRAFT (no outbox write). The existing outbox unique
+   * `(product_id, channel)` means the row is the current queued post for that
+   * product/channel: a fresh approval inserts it; an existing row for the same
+   * product/channel is updated to the newly approved draft (never duplicated).
+   * No publish job, worker, scheduler or external send is triggered here.
    */
   approveAiDraft(
     id: string,
@@ -3813,28 +3823,64 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
     },
 
     async approveAiDraft(id, actor, now = new Date()) {
-      // Conditional on DRAFT: the first decision wins, and no publication row
-      // is written anywhere in this method.
-      const rows = await db
-        .update(aiDrafts)
-        .set({ status: 'APPROVED', approvedBy: actor, approvedAt: now, updatedAt: now })
-        .where(and(eq(aiDrafts.id, id), eq(aiDrafts.status, 'DRAFT')))
-        .returning(AI_DRAFT_COLUMNS);
-      if (rows[0] !== undefined) {
-        return { ok: true, applied: true, already: false, draft: toAiDraftRecord(rows[0]) };
-      }
-      const [current] = await db
-        .select(AI_DRAFT_COLUMNS)
-        .from(aiDrafts)
-        .where(eq(aiDrafts.id, id))
-        .limit(1);
-      if (current === undefined) {
-        return { ok: false, reason: 'NOT_FOUND' };
-      }
-      if (current.status === 'APPROVED') {
-        return { ok: true, applied: false, already: true, draft: toAiDraftRecord(current) };
-      }
-      return { ok: false, reason: 'NOT_DRAFT' };
+      // Transactional outbox: approval and its single outbox row commit together.
+      // The ai_drafts row is locked FOR UPDATE so concurrent double-approve/retry
+      // serializes: only the DRAFT -> APPROVED transition enqueues; a retry sees
+      // APPROVED and returns `already: true` with no second write.
+      return db.transaction(async (tx) => {
+        const [current] = await tx
+          .select(AI_DRAFT_COLUMNS)
+          .from(aiDrafts)
+          .where(eq(aiDrafts.id, id))
+          .for('update');
+        if (current === undefined) {
+          return { ok: false as const, reason: 'NOT_FOUND' as const };
+        }
+        if (current.status === 'APPROVED') {
+          return {
+            ok: true as const,
+            applied: false,
+            already: true,
+            draft: toAiDraftRecord(current),
+          };
+        }
+        if (current.status !== 'DRAFT') {
+          return { ok: false as const, reason: 'NOT_DRAFT' as const };
+        }
+        const [updated] = await tx
+          .update(aiDrafts)
+          .set({ status: 'APPROVED', approvedBy: actor, approvedAt: now, updatedAt: now })
+          .where(and(eq(aiDrafts.id, id), eq(aiDrafts.status, 'DRAFT')))
+          .returning(AI_DRAFT_COLUMNS);
+        if (updated === undefined) {
+          return { ok: false as const, reason: 'NOT_DRAFT' as const };
+        }
+        const record = toAiDraftRecord(updated);
+        const payload = buildAiDraftOutboxPayload(record);
+        await tx
+          .insert(socialPostOutbox)
+          .values({
+            productId: record.productId,
+            channel: AI_DRAFT_OUTBOX_CHANNEL,
+            status: 'QUEUED',
+            content: record.text,
+            payload,
+            createdAt: now,
+            updatedAt: now,
+            sentAt: null,
+          })
+          .onConflictDoUpdate({
+            target: [socialPostOutbox.productId, socialPostOutbox.channel],
+            set: {
+              status: 'QUEUED',
+              content: record.text,
+              payload,
+              updatedAt: now,
+              sentAt: null,
+            },
+          });
+        return { ok: true as const, applied: true, already: false, draft: record };
+      });
     },
 
     async rejectAiDraft(id, actor, reason, now = new Date()) {

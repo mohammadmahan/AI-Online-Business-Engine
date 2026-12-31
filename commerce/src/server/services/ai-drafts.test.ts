@@ -325,10 +325,15 @@ describe('createAiDraft — facts, deterministic composition, provenance', () =>
     if (!approved.ok) return;
     assert.deepEqual(approved.draft.facts, originalFacts);
     assert.equal(approved.draft.text, originalText);
+    // The outbox row must carry the draft's snapshot facts, not the edited product row.
+    const posts = await repository.listSocialPosts(productId);
+    assert.equal(posts.length, 1);
+    assert.equal(posts[0]?.content, originalText);
+    assert.deepEqual((posts[0]?.payload as { facts?: unknown }).facts, originalFacts);
   });
 });
 
-describe('approveAiDraft / rejectAiDraft — terminal, idempotent, inert', () => {
+describe('approveAiDraft / rejectAiDraft — terminal, idempotent, outbox enqueue', () => {
   async function createOne(): Promise<{
     repository: CommerceRepository;
     productId: string;
@@ -417,7 +422,7 @@ describe('approveAiDraft / rejectAiDraft — terminal, idempotent, inert', () =>
     assert.equal(approveAfterReject.code, 'ILLEGAL_STATE');
   });
 
-  it('approve and reject create zero outbox rows, jobs or scheduler calls', async () => {
+  it('approve enqueues exactly one queued TELEGRAM outbox row; retry keeps one row', async () => {
     const { repository, productId } = await seededRepository();
     const called: string[] = [];
     const tracked = new Proxy(repository, {
@@ -430,27 +435,56 @@ describe('approveAiDraft / rejectAiDraft — terminal, idempotent, inert', () =>
         };
       },
     });
-    const first = await createAiDraft(tracked, { productId }, 'admin', FLAG_OFF_ENV, { now: NOW });
-    assert.equal(first.ok, true);
-    if (!first.ok) return;
-    const second = await createAiDraft(tracked, { productId }, 'admin', FLAG_OFF_ENV, { now: NOW });
-    assert.equal(second.ok, true);
-    if (!second.ok) return;
-    const approved = await approveAiDraft(tracked, first.draft.id, 'admin', LATER);
-    const rejected = await rejectAiDraft(tracked, second.draft.id, 'admin', 'رد', LATER);
+    const created = await createAiDraft(tracked, { productId }, 'admin', FLAG_OFF_ENV, { now: NOW });
+    assert.equal(created.ok, true);
+    if (!created.ok) return;
+    const approved = await approveAiDraft(tracked, created.draft.id, 'admin', LATER);
     assert.equal(approved.ok, true);
-    assert.equal(rejected.ok, true);
+    if (!approved.ok) return;
+    assert.equal(approved.draft.status, 'APPROVED');
+
+    const posts = await repository.listSocialPosts(productId);
+    assert.equal(posts.length, 1);
+    const row = posts[0];
+    assert.ok(row);
+    assert.equal(row.channel, 'TELEGRAM');
+    assert.equal(row.status, 'QUEUED');
+    assert.equal(row.content, created.draft.text);
+    assert.equal(row.sentAt, null);
+    assert.equal(row.payload.source, 'ai_draft');
+    assert.equal(row.payload.channel, 'TELEGRAM');
+    assert.equal(row.payload.aiDraftId, created.draft.id);
+    assert.equal(row.payload.idempotencyKey, `ai-draft:${created.draft.id}:TELEGRAM`);
+    assert.equal(row.payload.mode, 'deterministic');
+    assert.equal(row.payload.model, '');
+    assert.deepEqual(row.payload.facts, created.draft.facts);
+
+    const retry = await approveAiDraft(
+      tracked,
+      created.draft.id,
+      'admin-b',
+      new Date(LATER.getTime() + 60_000),
+    );
+    assert.equal(retry.ok, true);
+    if (!retry.ok) return;
+    assert.equal(retry.already, true);
+    const after = await repository.listSocialPosts(productId);
+    assert.equal(after.length, 1);
+    assert.equal(after[0]?.id, row.id);
+    assert.equal(after[0]?.content, row.content);
+    assert.deepEqual(after[0]?.payload, row.payload);
+    assert.deepEqual(await repository.listSocialPublishJobs(productId, 100), []);
     const forbidden = called.filter((name) =>
-      /SocialPost|SocialPublishJob|Notification|Outbox|dispatch|send|schedule/i.test(name),
+      /queueSocialPosts|createSocialPublishJob|Notification|dispatch|send|schedule/i.test(name),
     );
     assert.deepEqual(forbidden, []);
+  });
+
+  it('reject enqueues no outbox row', async () => {
+    const { repository, productId, draftId } = await createOne();
+    const rejected = await rejectAiDraft(repository, draftId, 'admin', 'رد', LATER);
+    assert.equal(rejected.ok, true);
     assert.deepEqual(await repository.listSocialPosts(productId), []);
     assert.deepEqual(await repository.listSocialPublishJobs(productId, 100), []);
-    const list = await listAiDraftsByProduct(repository, productId);
-    assert.equal(list.ok, true);
-    if (list.ok) {
-      assert.equal(list.drafts.length, 2);
-      assert.deepEqual(new Set(list.drafts.map((d) => d.status)), new Set(['APPROVED', 'REJECTED']));
-    }
   });
 });

@@ -36,9 +36,14 @@ import type { CommerceRepository } from '../repository';
  * renderer's own outputs embed the product title, which is already a fact slot,
  * so reusing them would duplicate a fact; an empty descriptor invents nothing.
  *
- * Approval/rejection only move DRAFT -> APPROVED | REJECTED through guarded
- * repository updates. Neither writes an outbox row, publish job or scheduler
- * claim, and approval never recalculates the stored facts snapshot.
+ * Approval/rejection move DRAFT -> APPROVED | REJECTED through guarded
+ * repository updates. Approval also atomically enqueues exactly one existing
+ * `social_post_outbox` row for TELEGRAM (`QUEUED`, content=stored draft text,
+ * payload carries the immutable facts snapshot and the draft+channel
+ * idempotency key) in the SAME transaction; a retry on APPROVED returns
+ * `already: true` without another write. Rejection writes no outbox row.
+ * Neither creates a social_publish_job, worker claim or external send, and
+ * approval never recalculates the stored facts snapshot.
  */
 
 export type AiDraftFailureCode = 'NOT_FOUND' | 'VALIDATION_ERROR' | 'ILLEGAL_STATE' | 'UNEXPECTED';
@@ -271,6 +276,11 @@ export async function getAiDraftById(
   return { ok: true, draft: toAiDraftView(record, record.facts.productName) };
 }
 
+/**
+ * Approve a DRAFT (DRAFT -> APPROVED with actor/time). The repository performs
+ * the approval transition and its single outbox enqueue in one transaction;
+ * a retry on APPROVED is idempotent and adds no second outbox row.
+ */
 export async function approveAiDraft(
   repository: CommerceRepository,
   id: unknown,

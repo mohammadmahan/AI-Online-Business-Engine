@@ -40,7 +40,12 @@ import type {
   SocialPublishJobStatus,
 } from '@/lib/social-schedule';
 import type { SocialDraftRecord } from '@/lib/social-draft';
-import type { AiDraftDecisionResult, AiDraftRecord } from '@/lib/ai-draft';
+import {
+  AI_DRAFT_OUTBOX_CHANNEL,
+  buildAiDraftOutboxPayload,
+  type AiDraftDecisionResult,
+  type AiDraftRecord,
+} from '@/lib/ai-draft';
 import {
   estimateParcel,
   quoteShipping,
@@ -1524,11 +1529,49 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       if (row.status !== 'DRAFT') {
         return { ok: false, reason: 'NOT_DRAFT' };
       }
+      const approvedAt = new Date(now.getTime());
+      const approved: AiDraftRecord = {
+        ...row,
+        status: 'APPROVED',
+        approvedBy: actor,
+        approvedAt,
+        updatedAt: approvedAt,
+      };
+      const payload = buildAiDraftOutboxPayload(approved);
+      const existing = socialPostOutboxTable.find(
+        (entry) =>
+          entry.productId === approved.productId &&
+          entry.channel === AI_DRAFT_OUTBOX_CHANNEL,
+      );
+      if (existing === undefined) {
+        socialPostOutboxTable.push({
+          id: nextId(),
+          productId: approved.productId,
+          channel: AI_DRAFT_OUTBOX_CHANNEL,
+          status: 'QUEUED',
+          content: approved.text,
+          payload: { ...payload, facts: { ...payload.facts } },
+          createdAt: approvedAt,
+          updatedAt: approvedAt,
+          sentAt: null,
+        });
+      } else {
+        existing.status = 'QUEUED';
+        existing.content = approved.text;
+        existing.payload = { ...payload, facts: { ...payload.facts } };
+        existing.updatedAt = approvedAt;
+        existing.sentAt = null;
+      }
       row.status = 'APPROVED';
       row.approvedBy = actor;
-      row.approvedAt = new Date(now.getTime());
-      row.updatedAt = new Date(now.getTime());
-      return { ok: true, applied: true, already: false, draft: cloneAiDraft(row) };
+      row.approvedAt = approvedAt;
+      row.updatedAt = approvedAt;
+      return {
+        ok: true,
+        applied: true,
+        already: false,
+        draft: cloneAiDraft(row),
+      };
     },
 
     async rejectAiDraft(
