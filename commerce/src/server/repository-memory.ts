@@ -40,6 +40,7 @@ import type {
   SocialPublishJobStatus,
 } from '@/lib/social-schedule';
 import type { SocialDraftRecord } from '@/lib/social-draft';
+import type { AiDraftDecisionResult, AiDraftRecord } from '@/lib/ai-draft';
 import {
   estimateParcel,
   quoteShipping,
@@ -645,6 +646,9 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
    */
   const socialDraftsTable: SocialDraftRecord[] = [];
 
+  /** Batch-5b — offline-AI drafts; DRAFT -> APPROVED | REJECTED once, inert. */
+  const aiDraftsTable: AiDraftRecord[] = [];
+
   /**
    * D-205 Phase 4 — the seller's Telegram publish requests.
    *
@@ -682,6 +686,17 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       imageIds: [...row.imageIds],
       stagedSlot: row.stagedSlot === null ? null : new Date(row.stagedSlot.getTime()),
       approvedAt: row.approvedAt === null ? null : new Date(row.approvedAt.getTime()),
+      createdAt: new Date(row.createdAt.getTime()),
+      updatedAt: new Date(row.updatedAt.getTime()),
+    };
+  }
+
+  function cloneAiDraft(row: AiDraftRecord): AiDraftRecord {
+    return {
+      ...row,
+      facts: { ...row.facts },
+      approvedAt: row.approvedAt === null ? null : new Date(row.approvedAt.getTime()),
+      rejectedAt: row.rejectedAt === null ? null : new Date(row.rejectedAt.getTime()),
       createdAt: new Date(row.createdAt.getTime()),
       updatedAt: new Date(row.updatedAt.getTime()),
     };
@@ -1336,8 +1351,7 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       return true;
     },
 
-    async createSocialDraft(input) {
-      if (
+    async createSocialDraft(input) {      if (
         socialDraftsTable.some(
           (row) => row.productId === input.productId && row.channel === input.channel,
         )
@@ -1456,6 +1470,89 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
       }
       socialDraftsTable.splice(index, 1);
       return true;
+    },
+
+    /* ---------------------------------------------- Batch-5b — AI drafts */
+
+    async createAiDraft(input) {
+      const row: AiDraftRecord = {
+        id: input.id,
+        productId: input.productId,
+        text: input.text,
+        mode: input.mode,
+        facts: { ...input.facts },
+        model: input.model,
+        status: 'DRAFT',
+        createdBy: input.createdBy,
+        approvedBy: null,
+        approvedAt: null,
+        rejectedBy: null,
+        rejectedAt: null,
+        rejectionReason: null,
+        createdAt: new Date(input.createdAt.getTime()),
+        updatedAt: new Date(input.updatedAt.getTime()),
+      };
+      aiDraftsTable.push(row);
+      return cloneAiDraft(row);
+    },
+
+    async listAiDraftsByProduct(productId) {
+      return aiDraftsTable
+        .filter((row) => row.productId === productId)
+        .slice()
+        .sort(
+          (left, right) =>
+            right.createdAt.getTime() - left.createdAt.getTime() ||
+            right.id.localeCompare(left.id),
+        )
+        .map(cloneAiDraft);
+    },
+
+    async getAiDraftById(id) {
+      const row = aiDraftsTable.find((entry) => entry.id === id);
+      return row === undefined ? null : cloneAiDraft(row);
+    },
+
+    async approveAiDraft(id, actor, now = new Date()): Promise<AiDraftDecisionResult> {
+      const row = aiDraftsTable.find((entry) => entry.id === id);
+      if (row === undefined) {
+        return { ok: false, reason: 'NOT_FOUND' };
+      }
+      if (row.status === 'APPROVED') {
+        return { ok: true, applied: false, already: true, draft: cloneAiDraft(row) };
+      }
+      if (row.status !== 'DRAFT') {
+        return { ok: false, reason: 'NOT_DRAFT' };
+      }
+      row.status = 'APPROVED';
+      row.approvedBy = actor;
+      row.approvedAt = new Date(now.getTime());
+      row.updatedAt = new Date(now.getTime());
+      return { ok: true, applied: true, already: false, draft: cloneAiDraft(row) };
+    },
+
+    async rejectAiDraft(
+      id,
+      actor,
+      reason,
+      now = new Date(),
+    ): Promise<AiDraftDecisionResult> {
+      const row = aiDraftsTable.find((entry) => entry.id === id);
+      if (row === undefined) {
+        return { ok: false, reason: 'NOT_FOUND' };
+      }
+      if (row.status === 'REJECTED') {
+        return { ok: true, applied: false, already: true, draft: cloneAiDraft(row) };
+      }
+      if (row.status !== 'DRAFT') {
+        return { ok: false, reason: 'NOT_DRAFT' };
+      }
+      row.status = 'REJECTED';
+      row.rejectedBy = actor;
+      row.rejectedAt = new Date(now.getTime());
+      row.rejectionReason = reason;
+      row.updatedAt = new Date(now.getTime());
+      return { ok: true, applied: true, already: false, draft: cloneAiDraft(row) };
     },
 
     /* ---------------------------------------- D-205 Phase 4 — seller requests */
@@ -2117,6 +2214,12 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
         const entry = approvalsTable[i];
         if (entry !== undefined && entry.productId === productId) {
           approvalsTable.splice(i, 1);
+        }
+      }
+      for (let i = aiDraftsTable.length - 1; i >= 0; i -= 1) {
+        const entry = aiDraftsTable[i];
+        if (entry !== undefined && entry.productId === productId) {
+          aiDraftsTable.splice(i, 1);
         }
       }
       return true;
@@ -2821,6 +2924,19 @@ export function createMemoryRepository(seed: MemoryRepositorySeed = {}): Commerc
           .reduce((sum, row) => sum + row.stockQuantity, 0);
       }
       return totals;
+    },
+
+    async getProductPrimaryVariantSku(productId) {
+      const match = variantsTable
+        .filter((row) => row.productId === productId && row.isActive)
+        .slice()
+        .sort(
+          (left, right) =>
+            left.colorName.localeCompare(right.colorName) ||
+            left.size.localeCompare(right.size) ||
+            left.sku.localeCompare(right.sku),
+        )[0];
+      return match?.sku ?? null;
     },
 
     async countInventory() {

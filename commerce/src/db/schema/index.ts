@@ -29,6 +29,8 @@ export {
   productApprovalStatus,
   orderItemSellerStatus,
   sellerSocialRequestStatus,
+  aiDraftStatus,
+  aiDraftMode,
 } from './enums';
 export type {
   ProductStatus,
@@ -55,6 +57,8 @@ export type {
   ProductApprovalStatus,
   OrderItemSellerStatus,
   SellerSocialRequestStatus,
+  AiDraftStatus,
+  AiDraftMode,
 } from './enums';
 export { categories, products, productVariants, productImages } from './catalog';
 export { users, sellers, sellerPayouts } from './sellers';
@@ -67,6 +71,7 @@ export { socialPostOutbox } from './social';
 export { socialPublishJobs } from './social-publish-jobs';
 export { socialDrafts } from './social-drafts';
 export { sellerSocialRequests } from './social-requests';
+export { aiDrafts } from './ai-drafts';
 export { operationalAlerts } from './operational-alerts';
 export { stockMovements } from './stock-movements';
 export { coupons } from './promotions';

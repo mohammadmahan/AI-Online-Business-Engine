@@ -325,6 +325,30 @@ export const sellerSocialRequestStatus = commerce.enum('seller_social_request_st
   'REJECTED',
 ]);
 
+/**
+ * Batch-5b — the offline-AI draft lifecycle. A human approves or rejects a
+ * draft once; both decisions are terminal and no publication consumer reads
+ * this table (APPROVED is deliberately inert).
+ */
+export const aiDraftStatus = commerce.enum('ai_draft_status', [
+  'DRAFT',
+  'APPROVED',
+  'REJECTED',
+]);
+
+/**
+ * Batch-5b — which path produced the stored text, recorded honestly:
+ *  - `deterministic` — flag off or no model call; `model` is empty;
+ *  - `ai` — the local model's paraphrase passed every deterministic guard;
+ *  - `fallback` — a model call was attempted and rejected/failed; text is the
+ *                  clean deterministic renderer text.
+ */
+export const aiDraftMode = commerce.enum('ai_draft_mode', [
+  'deterministic',
+  'ai',
+  'fallback',
+]);
+
 export type ProductStatus = (typeof productStatus.enumValues)[number];
 export type OrderStatus = (typeof orderStatus.enumValues)[number];
 export type OrderPaymentMethod = (typeof orderPaymentMethod.enumValues)[number];
@@ -350,3 +374,5 @@ export type ProductApprovalAction = (typeof productApprovalAction.enumValues)[nu
 export type ProductApprovalStatus = (typeof productApprovalStatus.enumValues)[number];
 export type OrderItemSellerStatus = (typeof orderItemSellerStatus.enumValues)[number];
 export type SellerSocialRequestStatus = (typeof sellerSocialRequestStatus.enumValues)[number];
+export type AiDraftStatus = (typeof aiDraftStatus.enumValues)[number];
+export type AiDraftMode = (typeof aiDraftMode.enumValues)[number];

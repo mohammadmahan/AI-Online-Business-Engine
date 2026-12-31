@@ -62,6 +62,14 @@ import type {
   SocialDraftContent,
   SocialDraftRecord,
 } from '@/lib/social-draft';
+import type {
+  AiDraftDecisionResult,
+  AiDraftFacts,
+  AiDraftMode,
+  AiDraftRecord,
+  AiDraftStatus,
+  NewAiDraft,
+} from '@/lib/ai-draft';
 import {
   MAX_SMS_ATTEMPTS,
   NOTIFICATION_LEASE_MS,
@@ -98,6 +106,7 @@ import {
   socialPostOutbox,
   socialPublishJobs,
   sellerSocialRequests,
+  aiDrafts,
   stockMovements,
 } from '@/db/schema';
 import type {
@@ -2012,6 +2021,44 @@ export interface CommerceRepository {
   /** Delete one draft; `false` when the id is unknown. */
   deleteSocialDraft(id: string): Promise<boolean>;
 
+  /* ---------------------------------------------- Batch-5b — AI drafts */
+
+  /**
+   * Insert one offline-AI draft (always DRAFT; approval/rejection are separate
+   * guarded transitions). Facts are stored as an immutable snapshot and no
+   * outbox/job row is written here.
+   */
+  createAiDraft(input: NewAiDraft): Promise<AiDraftRecord>;
+
+  /** Drafts for one product, newest first. Scoped by product_id in SQL. */
+  listAiDraftsByProduct(productId: string): Promise<AiDraftRecord[]>;
+
+  /** One draft by id, or `null`. */
+  getAiDraftById(id: string): Promise<AiDraftRecord | null>;
+
+  /**
+   * DRAFT -> APPROVED, conditional on DRAFT. A retry on an already-APPROVED
+   * draft is idempotent (`already: true`, the first approver/time stand); a
+   * REJECTED draft answers NOT_DRAFT. Never writes any publication row.
+   */
+  approveAiDraft(
+    id: string,
+    actor: string,
+    now?: Date,
+  ): Promise<AiDraftDecisionResult>;
+
+  /**
+   * DRAFT -> REJECTED with the required reason, conditional on DRAFT. A retry
+   * on an already-REJECTED draft is idempotent (`already: true`, the first
+   * reviewer/time/reason stand); an APPROVED draft answers NOT_DRAFT.
+   */
+  rejectAiDraft(
+    id: string,
+    actor: string,
+    reason: string,
+    now?: Date,
+  ): Promise<AiDraftDecisionResult>;
+
   /* ---------------------------------------- D-205 Phase 4 — seller requests */
 
   /**
@@ -2122,6 +2169,15 @@ export interface CommerceRepository {
    * variants holding the same quantity. Unknown ids are simply absent.
    */
   listProductStockTotals(productIds: readonly string[]): Promise<Record<string, number>>;
+
+  /**
+   * Batch-5b — the canonical SKU for one product's draft facts.
+   *
+   * Scoped to this product and its ACTIVE variants, ordered deterministically
+   * by (colorName, size, sku) so a multi-variant product always resolves the
+   * same exact SKU. `null` when the product has no active variant.
+   */
+  getProductPrimaryVariantSku(productId: string): Promise<string | null>;
   countInventory(): Promise<number>;
   countOrders(status?: OrderStatus): Promise<number>;
   /** D-198 A9 — quantities sold, from the revenue-bearing orders only. */
@@ -2693,6 +2749,71 @@ function toSocialDraftRecord(row: {
     approvedAt: row.approvedAt,
     approvedBy: row.approvedBy,
     createdBy: row.createdBy,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+const AI_DRAFT_COLUMNS = {
+  id: aiDrafts.id,
+  productId: aiDrafts.productId,
+  text: aiDrafts.text,
+  mode: aiDrafts.mode,
+  facts: aiDrafts.facts,
+  model: aiDrafts.model,
+  status: aiDrafts.status,
+  createdBy: aiDrafts.createdBy,
+  approvedBy: aiDrafts.approvedBy,
+  approvedAt: aiDrafts.approvedAt,
+  rejectedBy: aiDrafts.rejectedBy,
+  rejectedAt: aiDrafts.rejectedAt,
+  rejectionReason: aiDrafts.rejectionReason,
+  createdAt: aiDrafts.createdAt,
+  updatedAt: aiDrafts.updatedAt,
+} as const;
+
+function toAiDraftRecord(row: {
+  id: string;
+  productId: string;
+  text: string;
+  mode: string;
+  facts: unknown;
+  model: string;
+  status: string;
+  createdBy: string;
+  approvedBy: string | null;
+  approvedAt: Date | null;
+  rejectedBy: string | null;
+  rejectedAt: Date | null;
+  rejectionReason: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}): AiDraftRecord {
+  const raw =
+    typeof row.facts === 'object' && row.facts !== null && !Array.isArray(row.facts)
+      ? (row.facts as Record<string, unknown>)
+      : {};
+  const textFact = (key: keyof AiDraftFacts): string =>
+    typeof raw[key] === 'string' ? (raw[key] as string) : '';
+  return {
+    id: row.id,
+    productId: row.productId,
+    text: row.text,
+    mode: row.mode as AiDraftMode,
+    facts: {
+      productName: textFact('productName'),
+      priceText: textFact('priceText'),
+      stockText: textFact('stockText'),
+      sku: textFact('sku'),
+    },
+    model: row.model,
+    status: row.status as AiDraftStatus,
+    createdBy: row.createdBy,
+    approvedBy: row.approvedBy,
+    approvedAt: row.approvedAt,
+    rejectedBy: row.rejectedBy,
+    rejectedAt: row.rejectedAt,
+    rejectionReason: row.rejectionReason,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -3649,6 +3770,102 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
       return rows.length === 1;
     },
 
+    /* ---------------------------------------------- Batch-5b — AI drafts */
+
+    async createAiDraft(input) {
+      const [row] = await db
+        .insert(aiDrafts)
+        .values({
+          id: input.id,
+          productId: input.productId,
+          text: input.text,
+          mode: input.mode,
+          facts: input.facts,
+          model: input.model,
+          status: 'DRAFT',
+          createdBy: input.createdBy,
+          createdAt: input.createdAt,
+          updatedAt: input.updatedAt,
+        })
+        .returning(AI_DRAFT_COLUMNS);
+      if (row === undefined) {
+        throw new Error('ai draft insert returned no row');
+      }
+      return toAiDraftRecord(row);
+    },
+
+    async listAiDraftsByProduct(productId) {
+      const rows = await db
+        .select(AI_DRAFT_COLUMNS)
+        .from(aiDrafts)
+        .where(eq(aiDrafts.productId, productId))
+        .orderBy(desc(aiDrafts.createdAt), desc(aiDrafts.id));
+      return rows.map(toAiDraftRecord);
+    },
+
+    async getAiDraftById(id) {
+      const [row] = await db
+        .select(AI_DRAFT_COLUMNS)
+        .from(aiDrafts)
+        .where(eq(aiDrafts.id, id))
+        .limit(1);
+      return row === undefined ? null : toAiDraftRecord(row);
+    },
+
+    async approveAiDraft(id, actor, now = new Date()) {
+      // Conditional on DRAFT: the first decision wins, and no publication row
+      // is written anywhere in this method.
+      const rows = await db
+        .update(aiDrafts)
+        .set({ status: 'APPROVED', approvedBy: actor, approvedAt: now, updatedAt: now })
+        .where(and(eq(aiDrafts.id, id), eq(aiDrafts.status, 'DRAFT')))
+        .returning(AI_DRAFT_COLUMNS);
+      if (rows[0] !== undefined) {
+        return { ok: true, applied: true, already: false, draft: toAiDraftRecord(rows[0]) };
+      }
+      const [current] = await db
+        .select(AI_DRAFT_COLUMNS)
+        .from(aiDrafts)
+        .where(eq(aiDrafts.id, id))
+        .limit(1);
+      if (current === undefined) {
+        return { ok: false, reason: 'NOT_FOUND' };
+      }
+      if (current.status === 'APPROVED') {
+        return { ok: true, applied: false, already: true, draft: toAiDraftRecord(current) };
+      }
+      return { ok: false, reason: 'NOT_DRAFT' };
+    },
+
+    async rejectAiDraft(id, actor, reason, now = new Date()) {
+      const rows = await db
+        .update(aiDrafts)
+        .set({
+          status: 'REJECTED',
+          rejectedBy: actor,
+          rejectedAt: now,
+          rejectionReason: reason,
+          updatedAt: now,
+        })
+        .where(and(eq(aiDrafts.id, id), eq(aiDrafts.status, 'DRAFT')))
+        .returning(AI_DRAFT_COLUMNS);
+      if (rows[0] !== undefined) {
+        return { ok: true, applied: true, already: false, draft: toAiDraftRecord(rows[0]) };
+      }
+      const [current] = await db
+        .select(AI_DRAFT_COLUMNS)
+        .from(aiDrafts)
+        .where(eq(aiDrafts.id, id))
+        .limit(1);
+      if (current === undefined) {
+        return { ok: false, reason: 'NOT_FOUND' };
+      }
+      if (current.status === 'REJECTED') {
+        return { ok: true, applied: false, already: true, draft: toAiDraftRecord(current) };
+      }
+      return { ok: false, reason: 'NOT_DRAFT' };
+    },
+
     /* ---------------------------------------- D-205 Phase 4 — seller requests */
 
     async createSellerSocialRequest(input) {
@@ -4149,6 +4366,20 @@ export function createPostgresRepository(db: CommerceDb): CommerceRepository {
         totals[row.productId] = Number(row.total);
       }
       return totals;
+    },
+
+    async getProductPrimaryVariantSku(productId) {
+      const [row] = await db
+        .select({ sku: productVariants.sku })
+        .from(productVariants)
+        .where(and(eq(productVariants.productId, productId), eq(productVariants.isActive, true)))
+        .orderBy(
+          asc(productVariants.colorName),
+          asc(productVariants.size),
+          asc(productVariants.sku),
+        )
+        .limit(1);
+      return row?.sku ?? null;
     },
 
     async countInventory() {
