@@ -23,7 +23,8 @@ export type ShellNavIcon =
   | 'social'
   | 'approvals'
   | 'finance'
-  | 'assistant';
+  | 'assistant'
+  | 'ai-drafts';
 
 export interface ShellNavItem {
   href: Route;
@@ -65,6 +66,7 @@ export const PANEL_SECTIONS: ReadonlyArray<{ title: string | null; items: readon
       { href: '/admin/social', label: 'انتشار شبکه‌های اجتماعی', icon: 'social' },
       { href: '/admin/jobs', label: 'گزارش کارها', icon: 'jobs' },
       { href: '/admin/assistant', label: 'دستیار هوش مصنوعی', icon: 'assistant' },
+      { href: '/admin/ai-drafts' as Route, label: 'پیش‌نویس‌های هوش مصنوعی', icon: 'ai-drafts' },
     ],
   },
 ];

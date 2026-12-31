@@ -13,6 +13,7 @@ import {
   Percent,
   PlusSquare,
   Share2,
+  Sparkles,
   Tags,
   Wallet,
   X,
@@ -63,6 +64,7 @@ const ICONS = {
   approvals: ClipboardCheck,
   finance: Wallet,
   assistant: Bot,
+  'ai-drafts': Sparkles,
 } as const;
 
 /** The quick actions in the top bar: the three a merchant reaches for daily. */
