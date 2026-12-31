@@ -111,6 +111,8 @@ describe('Step 4 High fixes — seller and admin surfaces', () => {
     assert.match(SELLER_FAB, /lg:hidden/);
     assert.match(SELLER_PRODUCTS, /min-h-12 max-lg:hidden/);
     assert.match(SELLER_FAB, /data-seller-new-product-fab/);
+    assert.match(SELLER_FAB, /rounded-cp-sm/, 'the FAB uses the 10px control radius');
+    assert.doesNotMatch(SELLER_FAB, /rounded-full/, 'the FAB is not a pill');
   });
 
   it('F-12: footer/promo links come from real populated categories, dead links removed', () => {

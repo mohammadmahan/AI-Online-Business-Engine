@@ -127,7 +127,6 @@ export function JobLogTable({ rows }: { rows: readonly SocialJobLogRow[] }) {
                     {jobStatusLabel(row.status, row.deliveryMode ?? null)}
                   </Badge>
                 </span>
-                <Code>{row.status}</Code>
                 {hasDiagnostic(row) ? (
                   <DiagnosticDetails stack={stack} error={row.lastError} />
                 ) : null}

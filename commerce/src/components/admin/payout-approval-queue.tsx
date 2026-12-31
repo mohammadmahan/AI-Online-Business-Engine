@@ -2,7 +2,7 @@ import { Wallet } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 
-import { Badge, Card, Code, EmptyState, buttonClass } from '@/components/ui/primitives';
+import { Badge, Card, EmptyState, buttonClass } from '@/components/ui/primitives';
 import { formatDateTimeFa, formatToman } from '@/lib/format';
 import { SELLER_PAYOUT_REQUEST_STATUS_LABELS } from '@/lib/seller-payout-requests';
 import type { AdminSellerPayoutRequestRow } from '@/server/repository';
@@ -48,7 +48,6 @@ export function PayoutApprovalQueue({ rows }: { rows: AdminSellerPayoutRequestRo
                     <Badge tone="warning">
                       {SELLER_PAYOUT_REQUEST_STATUS_LABELS[row.status]}
                     </Badge>
-                    <Code>{row.status}</Code>
                   </span>
                   <span className="text-cp-caption text-ink-muted">
                     {formatDateTimeFa(row.createdAt)}

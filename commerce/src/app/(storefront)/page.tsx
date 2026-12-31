@@ -21,6 +21,7 @@ import Link from 'next/link';
 import { FashionHero } from '@/components/storefront/fashion-hero';
 import { HomeCatalogSkeleton } from '@/components/storefront/home-catalog-skeleton';
 import { HomeFeaturedTabs } from '@/components/storefront/home-featured-tabs';
+import { sfButton } from '@/components/storefront/storefront-primitives';
 import { StorefrontUnavailable } from '@/components/storefront/storefront-unavailable';
 import type { StorefrontProductCard } from '@/contracts/storefront';
 import { formatCountFa } from '@/lib/format';
@@ -75,9 +76,6 @@ const CURATED_SLUGS = [
 ] as const;
 
 const CURATED_SIZE = 4;
-
-const SOLID_CTA =
-  'inline-flex min-h-12 items-center justify-center gap-2 rounded-sf bg-sf-primary px-7 py-3 text-sf-caption font-semibold text-sf-primary-ink shadow-sf-soft transition-all duration-300 hover:bg-sf-primary/90 active:scale-[0.98]';
 
 const TRUST_BADGES = [
   { icon: Truck, title: 'ارسال سریع', note: 'به سراسر ایران' },
@@ -194,7 +192,7 @@ function PromoBanners({
           </div>
           {promoCategory === null ? null : (
             <p>
-              <Link className={SOLID_CTA} href={categoryCircleHref(promoCategory)}>
+              <Link className={sfButton.primary} href={categoryCircleHref(promoCategory)}>
                 دیدن کالکشن {promoCategory}
                 <ArrowLeft aria-hidden="true" size={16} />
               </Link>

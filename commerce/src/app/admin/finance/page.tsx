@@ -125,22 +125,22 @@ export default async function AdminFinancePage({ searchParams }: { searchParams:
         icon={<Wallet aria-hidden="true" size={20} strokeWidth={1.7} />}
       />
 
-      <nav aria-label="بخش‌های مالی" className="mb-4 flex flex-wrap items-center gap-2">
+      <nav aria-label="بخش‌های مالی" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1">
         <a
           href="#finance-settlements"
-          className={`${buttonClass.neutral} min-h-12`}
+          className="inline-flex min-h-12 items-center text-cp-label font-semibold text-ink underline underline-offset-4"
         >
           تسویه‌ها
         </a>
         <a
           href="#finance-payouts"
-          className={`${buttonClass.neutral} min-h-12`}
+          className="inline-flex min-h-12 items-center text-cp-label font-semibold text-ink underline underline-offset-4"
         >
           درخواست‌های پرداخت
         </a>
         <a
           href="#finance-commissions"
-          className={`${buttonClass.neutral} min-h-12`}
+          className="inline-flex min-h-12 items-center text-cp-label font-semibold text-ink underline underline-offset-4"
         >
           کمیسیون‌ها
         </a>

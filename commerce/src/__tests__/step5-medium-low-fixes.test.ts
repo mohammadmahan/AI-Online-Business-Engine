@@ -144,6 +144,7 @@ describe('Step 5 — F-20 finance information architecture', () => {
     assert.match(manager, /<summary className="min-h-12 cursor-pointer">/);
     assert.doesNotMatch(SETTLEMENT, /<Th>واحد<\/Th>/);
     assert.doesNotMatch(SETTLEMENT, /<Code>\{row\.currency\}<\/Code>/);
+    assert.doesNotMatch(SETTLEMENT, /<Code>\{row\.status\}<\/Code>/);
   });
 });
 

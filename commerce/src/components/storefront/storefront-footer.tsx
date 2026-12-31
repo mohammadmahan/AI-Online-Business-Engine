@@ -64,9 +64,9 @@ export function StorefrontFooter({
           </div>
 
           <nav aria-labelledby="footer-quick-links">
-            <h2 id="footer-quick-links" className="text-sm font-bold text-sf-ink">
+            <h3 id="footer-quick-links" className="text-sm font-bold text-sf-ink">
               دسترسی سریع
-            </h2>
+            </h3>
             <ul className="mt-3 flex flex-col gap-1">
               {QUICK_LINKS.map((item) => (
                 <li key={item.href}>
@@ -83,9 +83,9 @@ export function StorefrontFooter({
 
           {categories.length > 0 ? (
             <nav aria-labelledby="footer-categories">
-              <h2 id="footer-categories" className="text-sm font-bold text-sf-ink">
+              <h3 id="footer-categories" className="text-sm font-bold text-sf-ink">
                 دسته‌بندی‌ها
-              </h2>
+              </h3>
               <ul className="mt-3 flex flex-col gap-1">
                 {categories.map((category) => (
                   <li key={category.name}>
@@ -102,7 +102,7 @@ export function StorefrontFooter({
           ) : null}
 
           <div>
-            <h2 className="text-sm font-bold text-sf-ink">خدمات مشتریان</h2>
+            <h3 className="text-sm font-bold text-sf-ink">خدمات مشتریان</h3>
             <ul className="mt-3 flex flex-col gap-2">
               {SERVICE_FACTS.map((fact) => (
                 <li

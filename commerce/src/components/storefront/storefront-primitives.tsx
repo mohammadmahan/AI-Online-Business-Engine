@@ -16,7 +16,7 @@
 export const sfButton = {
   /** Primary action: the ONE shared --primary-action token (F-25). */
   primary:
-    'inline-flex min-h-12 items-center justify-center gap-2 rounded-sf border border-sf-primary bg-sf-primary px-7 py-3 text-sf-caption font-semibold text-sf-primary-ink shadow-sf-soft transition-[background-color,border-color,transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-sf-primary hover:bg-sf-primary/90 hover:shadow-sf-card active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50',
+    'inline-flex min-h-12 items-center justify-center gap-2 rounded-sf border border-sf-primary bg-sf-primary px-6 py-3 text-sf-caption font-semibold text-sf-primary-ink shadow-sf-soft transition-[background-color,border-color,transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-sf-primary hover:bg-sf-primary/90 hover:shadow-sf-card active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50',
   /** The same action on a dark editorial field (the hero). */
   invert:
     'inline-flex min-h-12 items-center justify-center gap-2 rounded-sf border border-sf-ink-inverse bg-sf-ink-inverse px-7 py-3 text-sf-caption font-semibold text-sf-inverse shadow-sf-card transition-[background-color,transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-sf-surface hover:text-sf-ink hover:shadow-sf-float active:translate-y-0 active:scale-[0.98]',

@@ -9,7 +9,6 @@ import {
   Banner,
   Card,
   CardHeader,
-  Code,
   EmptyState,
   Field,
   Table,
@@ -410,7 +409,6 @@ export function SettlementManager({
                       <Badge tone={STATUS_TONES[row.status]}>
                         {SELLER_SETTLEMENT_STATUS_LABELS[row.status]}
                       </Badge>
-                      <Code>{row.status}</Code>
                       {row.rejectionReason === null ? null : (
                         <span className="max-w-56 whitespace-normal break-words text-cp-caption leading-5 text-danger-ink">
                           دلیل رد: {row.rejectionReason}

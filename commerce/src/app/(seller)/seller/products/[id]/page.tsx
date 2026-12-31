@@ -117,7 +117,6 @@ export default async function SellerProductEditPage({
     <div className="flex w-full flex-col gap-4">
       <PageHeader
         title={editor.title}
-        description={`وضعیت: ${SELLER_PRODUCT_STATE_LABELS[state]}`}
         action={
           <Link
             href={'/seller/products' as Route}

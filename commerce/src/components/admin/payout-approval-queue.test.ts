@@ -56,7 +56,11 @@ describe('PayoutApprovalQueue — pending payout requests on /admin/approvals', 
     const html = markup([row()]);
     assert.equal(html.includes('درخواست پرداخت'), true);
     assert.equal(html.includes('در انتظار بررسی'), true);
-    assert.equal(html.includes('REQUESTED'), true);
+    assert.equal(
+      html.includes('REQUESTED'),
+      false,
+      'the raw Latin status code is not repeated beside the Persian badge',
+    );
     assert.equal(html.includes('فروشگاه الف'), true);
     assert.equal(html.includes(formatToman(1_350_000)), true);
     assert.equal(html.includes(IBAN_MASKED), true);

@@ -8,7 +8,6 @@ import {
   Badge,
   Card,
   CardHeader,
-  Code,
   Field,
   buttonClass,
   inputClass,
@@ -206,7 +205,6 @@ export function PayoutRequestManager({ rows }: { rows: AdminSellerPayoutRequestR
                     <Badge tone={STATUS_TONES[row.status]}>
                       {SELLER_PAYOUT_REQUEST_STATUS_LABELS[row.status]}
                     </Badge>
-                    <Code>{row.status}</Code>
                   </span>
                 </div>
 

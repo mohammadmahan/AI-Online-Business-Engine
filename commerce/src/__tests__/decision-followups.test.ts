@@ -15,6 +15,10 @@ const SELLER_DETAIL = source('src/app/(seller)/seller/orders/[id]/page.tsx');
 const ADMIN_WORKSPACE = source('src/components/admin/order-workspace.tsx');
 const ADMIN_ORDERS = source('src/app/admin/orders/page.tsx');
 const ADMIN_SLIP = source('src/components/admin/packing-slip.tsx');
+const SETTLEMENT_MANAGER = source('src/components/admin/settlement-manager.tsx');
+const PAYOUT_REQUEST_MANAGER = source('src/components/admin/payout-request-manager.tsx');
+const PAYOUT_APPROVAL_QUEUE = source('src/components/admin/payout-approval-queue.tsx');
+const JOB_LOG_TABLE = source('src/components/admin/job-log-table.tsx');
 const SELLER_SERVICE = source('src/server/services/seller-orders.ts');
 
 describe('F-18 — Persian order-status labels across seller and admin', () => {
@@ -42,6 +46,18 @@ describe('F-18 — Persian order-status labels across seller and admin', () => {
     assert.doesNotMatch(ADMIN_WORKSPACE, /\{pendingChange\.status\}<\/span>/);
     assert.doesNotMatch(ADMIN_ORDERS, /cp-code[\s\S]{0,160}\{row\.status\}/);
     assert.doesNotMatch(ADMIN_SLIP, /\{order\.status\}<\/span>/);
+    for (const [name, text] of [
+      ['settlement-manager', SETTLEMENT_MANAGER],
+      ['payout-request-manager', PAYOUT_REQUEST_MANAGER],
+      ['payout-approval-queue', PAYOUT_APPROVAL_QUEUE],
+      ['job-log-table', JOB_LOG_TABLE],
+    ] as const) {
+      assert.doesNotMatch(
+        text,
+        /<Code>\{row\.status\}<\/Code>/,
+        `${name} repeats no raw Latin status beside its badge`,
+      );
+    }
     assert.match(SELLER_SERVICE, /SELLER_ORDER_ITEM_STATUS_LABELS\[item\.sellerStatus\]/);
     assert.match(SELLER_SERVICE, /SELLER_ORDER_ITEM_STATUS_LABELS\[to\]/);
   });
@@ -64,15 +80,20 @@ describe('F-25 — unified primary-action token', () => {
     assert.match(primaryLine, /bg-sf-primary/);
     assert.match(primaryLine, /text-sf-primary-ink/);
     assert.doesNotMatch(primaryLine, /bg-sf-ink|text-sf-ink-inverse/);
+    assert.match(primaryLine, /px-6 py-3/, 'the shared primary CTA keeps the locked 12/24 padding');
     for (const file of [
       'src/components/storefront/fashion-hero.tsx',
       'src/app/(storefront)/page.tsx',
-      'src/app/(storefront)/not-found.tsx',
     ]) {
       const text = source(file);
-      const cta = text.match(/bg-sf-primary[^\n]*text-sf-primary-ink/);
-      assert.ok(cta, `${file} primary CTA uses the unified token`);
+      assert.match(text, /sfButton\.primary/, `${file} primary CTA uses the shared primary button`);
+      assert.doesNotMatch(text, /SOLID_CTA/, `${file} carries no local primary CTA copy`);
     }
+    assert.match(
+      source('src/app/(storefront)/not-found.tsx'),
+      /bg-sf-primary[^\n]*text-sf-primary-ink/,
+      'the not-found primary CTA uses the unified token',
+    );
     assert.match(source('src/components/ui/primitives.tsx'), /primary: `\$\{buttonBase\} border-primary bg-primary text-on-primary/);
     assert.match(
       source('src/components/seller/seller-new-product-fab.tsx'),

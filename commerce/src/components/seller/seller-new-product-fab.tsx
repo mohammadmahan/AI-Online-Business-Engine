@@ -32,7 +32,7 @@ export function SellerNewProductFab() {
       <Link
         href={'/seller/products/new' as Route}
         data-seller-new-product-fab
-        className="seller-target inline-flex min-h-12 items-center gap-2 rounded-full border border-primary bg-primary px-4 text-cp-label font-semibold text-on-primary shadow-md"
+        className="seller-target inline-flex min-h-12 items-center gap-2 rounded-cp-sm border border-primary bg-primary px-4 text-cp-label font-semibold text-on-primary shadow-md"
       >
         <Plus aria-hidden="true" size={18} strokeWidth={2} />
         <span>محصول جدید</span>

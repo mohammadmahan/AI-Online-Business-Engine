@@ -1,6 +1,8 @@
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 
+import { sfButton } from './storefront-primitives';
+
 /**
  * eShop One homepage hero: a full-bleed high-fashion campaign banner.
  *
@@ -12,9 +14,6 @@ import Link from 'next/link';
  * the primary CTA keeps the exact accessible name it clicks. One primary CTA
  * only, pointed at the existing catalog route.
  */
-const SOLID_CTA =
-  'inline-flex min-h-12 items-center justify-center gap-2 rounded-sf bg-sf-primary px-8 py-3 text-sf-caption font-semibold text-sf-primary-ink shadow-sf-soft transition-all duration-300 hover:bg-sf-primary/90 active:scale-[0.98]';
-
 export function FashionHero() {
   return (
     <section
@@ -48,7 +47,7 @@ export function FashionHero() {
             کنید.
           </p>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Link className={SOLID_CTA} href="/catalog">
+            <Link className={sfButton.primary} href="/catalog">
               دیدن همهٔ محصولات
               <ArrowLeft aria-hidden="true" size={16} />
             </Link>
