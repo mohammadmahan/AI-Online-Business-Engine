@@ -43,13 +43,13 @@ export function StorefrontFooter({
   return (
     <footer className="mt-16 border-t border-sf-edge bg-sf-surface">
       <div
-        className={`mx-auto w-full max-w-6xl px-5 pt-12 sm:px-8 ${
+        className={`mx-auto w-full max-w-6xl px-4 pt-12 sm:px-8 ${
           isProductDetail ? 'pb-28 lg:pb-10' : 'pb-10'
         }`}
       >
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-4">
           <div className="col-span-2 md:col-span-1">
-            <Link href="/" className="inline-flex min-h-12 items-center gap-2.5">
+            <Link href="/" className="inline-flex min-h-12 items-center gap-3">
               <span
                 aria-hidden="true"
                 className="flex size-10 items-center justify-center rounded-sf bg-sf-inverse font-display text-lg font-bold text-sf-ink-inverse"
@@ -109,7 +109,7 @@ export function StorefrontFooter({
                   key={fact.label}
                   className="flex items-start gap-2 text-sf-caption leading-relaxed text-sf-ink-muted"
                 >
-                  <fact.icon aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-sf-accent" />
+                  <fact.icon aria-hidden="true" size={16} className="mt-1 shrink-0 text-sf-accent" />
                   {fact.label}
                 </li>
               ))}
@@ -117,7 +117,7 @@ export function StorefrontFooter({
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col gap-2 border-t border-sf-edge pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-10 flex flex-col gap-2 border-t border-sf-edge pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[0.75rem] text-sf-ink-muted">© فروشگاه پوشاک — همهٔ حقوق محفوظ است.</p>
           <p className="max-w-xl text-[0.75rem] leading-relaxed text-sf-ink-muted">
             پرداخت آنلاین هنوز متصل نیست؛ سفارش‌ها با وضعیت «در انتظار پرداخت» ثبت می‌شوند و توسط

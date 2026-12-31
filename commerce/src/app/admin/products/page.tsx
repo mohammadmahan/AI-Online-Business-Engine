@@ -65,10 +65,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
 
       <form
         method="get"
-        className="mb-4 grid grid-cols-2 gap-3 rounded-cp border border-edge bg-surface p-cp-md shadow-cp sm:p-cp-lg sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,0.5fr)_auto] lg:items-end"
+        className="mb-4 grid grid-cols-2 gap-3 rounded-cp border border-edge bg-surface p-cp-md shadow-elevation-2 sm:p-cp-lg sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,0.5fr)_auto] lg:items-end"
         aria-label="پالایش فهرست محصولات"
       >
-        <label className="grid min-w-0 gap-1.5 text-cp-label font-semibold text-ink col-span-2 lg:col-span-1">
+        <label className="grid min-w-0 gap-2 text-cp-label font-semibold text-ink col-span-2 lg:col-span-1">
           جست‌وجو
           <input
             type="search"
@@ -79,7 +79,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
             data-product-search
           />
         </label>
-        <label className="grid min-w-0 gap-1.5 text-cp-label font-semibold text-ink">
+        <label className="grid min-w-0 gap-2 text-cp-label font-semibold text-ink">
           وضعیت
           <select name="status" defaultValue={filter.status ?? ''} className={inputClass}>
             <option value="">همهٔ وضعیت‌ها</option>
@@ -90,7 +90,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
             ))}
           </select>
         </label>
-        <label className="grid min-w-0 gap-1.5 text-cp-label font-semibold text-ink">
+        <label className="grid min-w-0 gap-2 text-cp-label font-semibold text-ink">
           اندازهٔ صفحه
           <select name="pageSize" defaultValue={String(request.pageSize)} className={inputClass}>
             <option value="10">۱۰</option>

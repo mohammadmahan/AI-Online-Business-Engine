@@ -8,7 +8,7 @@ export function StorefrontNotFound() {
   return (
     <section className="mx-auto flex max-w-2xl flex-col items-start gap-4 py-10">
       <p className="sf-eyebrow sf-code">404</p>
-      <h1 className="font-display text-sf-title font-bold text-sf-ink">این صفحه پیدا نشد</h1>
+      <h1 className="font-display text-sf-title font-bold leading-[1.25] text-sf-ink">این صفحه پیدا نشد</h1>
       <p className="text-sf-body leading-8 text-sf-ink-muted">
         نشانی وارد‌شده وجود ندارد یا محصول مورد نظر دیگر در فروشگاه منتشر نشده است.
       </p>

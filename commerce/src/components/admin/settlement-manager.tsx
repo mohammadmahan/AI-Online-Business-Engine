@@ -375,7 +375,7 @@ export function SettlementManager({
                     </span>
                   </Td>
                   <Td label="بازه">
-                    <span className="flex flex-col gap-0.5 text-cp-caption tabular-nums text-ink-muted">
+                    <span className="flex flex-col gap-1 text-cp-caption tabular-nums text-ink-muted">
                       <span className="whitespace-nowrap">از {formatDateTimeFa(row.periodStart)}</span>
                       <span className="whitespace-nowrap">تا {formatDateTimeFa(row.periodEnd)}</span>
                       <span className="sr-only">زمان‌ها</span>
@@ -392,7 +392,7 @@ export function SettlementManager({
                     {formatToman(row.grossAmount)}
                   </Td>
                   <Td label="کمیسیون">
-                    <span className="flex flex-col gap-0.5">
+                    <span className="flex flex-col gap-1">
                       <span className="whitespace-nowrap tabular-nums text-ink">
                         {formatToman(row.commissionAmount)}
                       </span>

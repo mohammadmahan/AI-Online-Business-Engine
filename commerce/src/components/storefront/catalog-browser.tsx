@@ -205,7 +205,7 @@ export function FilterFields({
         open={sections.category}
         onToggle={() => onToggleSection('category')}
       >
-        <div className="flex flex-col gap-0.5">
+        <div className="flex flex-col gap-1">
           <button
             type="button"
             aria-pressed={filters.category === null}
@@ -221,7 +221,7 @@ export function FilterFields({
               <span
                 aria-hidden="true"
                 className={cn(
-                  'inline-block size-1.5 shrink-0 rounded-sf-pill transition-colors duration-200',
+                  'inline-block size-1.5 shrink-0 rounded-pill transition-colors duration-200',
                   filters.category === null ? 'bg-sf-accent' : 'bg-sf-edge',
                 )}
               />
@@ -252,7 +252,7 @@ export function FilterFields({
                   <span
                     aria-hidden="true"
                     className={cn(
-                      'inline-block size-1.5 shrink-0 rounded-sf-pill transition-colors duration-200',
+                      'inline-block size-1.5 shrink-0 rounded-pill transition-colors duration-200',
                       selected ? 'bg-sf-accent' : 'bg-sf-edge',
                     )}
                   />
@@ -317,14 +317,14 @@ export function FilterFields({
                     <span
                       aria-hidden="true"
                       className={cn(
-                        'inline-flex size-8 shrink-0 items-center justify-center rounded-sf-pill border transition-all duration-200',
+                        'inline-flex size-8 shrink-0 items-center justify-center rounded-pill border transition-all duration-200',
                         selected
                           ? 'border-sf-ink ring-1 ring-sf-ink ring-offset-2 ring-offset-sf-surface'
                           : 'border-sf-edge-strong hover:border-sf-ink',
                       )}
                     >
                       <span
-                        className="block size-5 rounded-sf-pill"
+                        className="block size-5 rounded-pill"
                         style={{ backgroundColor: color.hex }}
                       />
                     </span>
@@ -399,7 +399,7 @@ export function FilterFields({
       ) : null}
 
       <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 border-t border-sf-edge pt-4">
-        <span className="flex flex-col gap-0.5">
+        <span className="flex flex-col gap-1">
           <span className="text-sf-caption font-semibold text-sf-ink">فقط کالاهای موجود</span>
           <span className="text-xs text-sf-ink-muted">
             کالاهای ناموجود از فهرست پنهان می‌شوند.
@@ -667,7 +667,7 @@ export function CatalogBrowser({
 
       <form
         aria-label="فیلترهای فهرست محصولات"
-        className="sf-scroll hidden w-full flex-col gap-5 overscroll-contain lg:sticky lg:top-28 lg:flex lg:max-h-[calc(100dvh-8rem)] lg:w-72 lg:shrink-0 lg:self-start lg:overflow-y-auto lg:rounded-sf-lg lg:border lg:border-sf-edge lg:bg-sf-surface lg:p-5 lg:shadow-sf-soft"
+        className="sf-scroll hidden w-full flex-col gap-4 overscroll-contain lg:sticky lg:top-28 lg:flex lg:max-h-[calc(100dvh-8rem)] lg:w-72 lg:shrink-0 lg:self-start lg:overflow-y-auto lg:rounded-sf-lg lg:border lg:border-sf-edge lg:bg-sf-surface lg:p-6 lg:shadow-sf-soft"
         onSubmit={(event) => event.preventDefault()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -721,7 +721,7 @@ export function CatalogBrowser({
         <form
           id={filterPanelId}
           aria-label="فیلترهای فهرست محصولات"
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-4"
           onSubmit={(event) => event.preventDefault()}
         >
           <FilterFields
@@ -741,7 +741,7 @@ export function CatalogBrowser({
             onMinSliderChange={changeMinSlider}
             onMaxSliderChange={changeMaxSlider}
           />
-          <div className="sticky bottom-0 z-10 -mx-5 border-t border-sf-edge bg-sf-surface px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 sm:-mx-6 sm:px-6">
+          <div className="sticky bottom-0 z-10 -mx-4 border-t border-sf-edge bg-sf-surface px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 sm:-mx-6 sm:px-6">
             <div className="flex items-center gap-3">
               <p className="shrink-0 text-sf-caption text-sf-ink-muted">
                 {formatCountFa(visible.total)} محصول
@@ -764,11 +764,11 @@ export function CatalogBrowser({
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-sf-edge pb-4">
           <div className="min-w-0">
             <p className="text-[0.75rem] text-sf-ink-muted">دستهٔ فعال</p>
-            <p className="mt-0.5 break-words text-sm font-semibold text-sf-ink">
+            <p className="mt-1 break-words text-sm font-semibold text-sf-ink">
               {filters.category ?? 'همهٔ دسته‌ها'}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <p role="status" className="text-sf-caption text-sf-ink-muted">
               {statusText}
             </p>
@@ -779,7 +779,7 @@ export function CatalogBrowser({
               <select
                 id="catalog-sort"
                 name="sort"
-                className={cn(sfField, 'min-h-12 w-40 appearance-none pe-9 text-sf-caption')}
+                className={cn(sfField, 'min-h-12 w-40 appearance-none pe-8 text-sf-caption')}
                 value={filters.sort}
                 autoComplete="off"
                 onChange={(event) => update({ sort: event.target.value as CatalogSort })}
@@ -807,7 +807,7 @@ export function CatalogBrowser({
                   type="button"
                   aria-label={`حذف فیلتر ${tag.label}`}
                   className={cn(
-                    'inline-flex min-h-12 items-center gap-1.5 rounded-sf-pill border border-sf-edge-strong/70 bg-sf-surface px-3 text-[0.75rem] text-sf-ink transition-[transform,opacity,border-color,background-color] duration-150 hover:border-sf-ink hover:bg-sf-muted',
+                    'inline-flex min-h-12 items-center gap-2 rounded-pill border border-sf-edge-strong/70 bg-sf-surface px-3 text-[0.75rem] text-sf-ink transition-[transform,opacity,border-color,background-color] duration-150 hover:border-sf-ink hover:bg-sf-muted',
                     dismissing === tag.key && 'scale-90 opacity-0',
                   )}
                   onClick={() => dismissTag(tag)}
@@ -838,7 +838,7 @@ export function CatalogBrowser({
           <div className="mt-8 flex flex-col items-center rounded-sf-lg border border-sf-edge bg-sf-surface px-6 py-14 text-center">
             <span
               aria-hidden="true"
-              className="flex size-16 items-center justify-center rounded-sf-pill bg-sf-muted text-sf-ink-muted"
+              className="flex size-16 items-center justify-center rounded-pill bg-sf-muted text-sf-ink-muted"
             >
               <SearchX size={26} strokeWidth={1.25} />
             </span>

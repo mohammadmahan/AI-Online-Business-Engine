@@ -59,7 +59,7 @@ export function PaginationBar({
         {' · صفحهٔ '}
         {formatCountFa(page.page)} از {formatCountFa(page.pageCount)}
       </p>
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         {page.hasPrevious ? (
           <Link className={linkClass(false)} href={href(page.page - 1)} rel="prev" data-page-prev>
             صفحهٔ قبل
@@ -73,7 +73,7 @@ export function PaginationBar({
           const previous = numbers[index - 1];
           const gap = previous !== undefined && target - previous > 1;
           return (
-            <span key={`${target}-${index}`} className="flex items-center gap-1.5">
+            <span key={`${target}-${index}`} className="flex items-center gap-2">
               {gap ? <span className="px-1 text-cp-caption text-ink-muted">…</span> : null}
               {target === page.page ? (
                 <span

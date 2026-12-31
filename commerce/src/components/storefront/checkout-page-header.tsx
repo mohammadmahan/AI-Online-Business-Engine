@@ -13,7 +13,7 @@ import { SectionEyebrow } from '@/components/storefront/storefront-primitives';
  */
 export function CheckoutPageHeader() {
   return (
-    <header className="border-b border-sf-edge pb-7">
+    <header className="border-b border-sf-edge pb-8">
       <SectionEyebrow>فروشگاه پوشاک · تسویه</SectionEyebrow>
       <h1 className="mt-2 break-words font-display text-sf-title font-bold leading-[1.25] text-sf-ink">
         تسویهٔ خرید
@@ -31,7 +31,7 @@ export function CheckoutPageHeader() {
             >
               <span
                 aria-hidden="true"
-                className="flex size-6 shrink-0 items-center justify-center rounded-sf-pill border border-sf-ink bg-sf-ink text-sf-ink-inverse"
+                className="flex size-6 shrink-0 items-center justify-center rounded-pill border border-sf-ink bg-sf-ink text-sf-ink-inverse"
               >
                 <Check size={13} strokeWidth={2.5} />
               </span>
@@ -42,7 +42,7 @@ export function CheckoutPageHeader() {
           <li aria-current="step" className="inline-flex min-h-12 items-center gap-2">
             <span
               aria-hidden="true"
-              className="flex size-6 shrink-0 items-center justify-center rounded-sf-pill border border-sf-ink bg-sf-ink font-display text-xs font-semibold text-sf-ink-inverse"
+              className="flex size-6 shrink-0 items-center justify-center rounded-pill border border-sf-ink bg-sf-ink font-display text-xs font-semibold text-sf-ink-inverse"
             >
               ۲
             </span>
@@ -52,7 +52,7 @@ export function CheckoutPageHeader() {
           <li className="inline-flex min-h-12 items-center gap-2 text-sf-ink-muted">
             <span
               aria-hidden="true"
-              className="flex size-6 shrink-0 items-center justify-center rounded-sf-pill border border-sf-edge-strong bg-sf-surface font-display text-xs font-medium"
+              className="flex size-6 shrink-0 items-center justify-center rounded-pill border border-sf-edge-strong bg-sf-surface font-display text-xs font-medium"
             >
               ۳
             </span>

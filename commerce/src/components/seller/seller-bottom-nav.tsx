@@ -97,7 +97,7 @@ export function SellerBottomNav() {
                 href={item.href as Route}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex min-h-12 seller-target flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-cp-caption transition-colors duration-150',
+                  'flex min-h-12 seller-target flex-col items-center justify-center gap-1 px-1 py-2 text-cp-caption transition-colors duration-150',
                   active ? 'font-semibold text-primary' : 'text-ink-muted hover:text-ink',
                 )}
               >

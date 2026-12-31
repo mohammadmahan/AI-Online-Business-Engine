@@ -85,13 +85,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
       />
 
       <section
-        className="mb-4 rounded-cp border border-edge bg-surface p-cp-md shadow-cp sm:p-cp-lg"
+        className="mb-4 rounded-cp border border-edge bg-surface p-cp-md shadow-elevation-2 sm:p-cp-lg"
         aria-label="پالایش سفارش‌ها"
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-edge pb-3">
           <div className="min-w-0">
             <p className="text-panel-section font-bold text-ink">وضعیت سفارش</p>
-            <p className="mt-0.5 text-cp-caption text-ink-muted">
+            <p className="mt-1 text-cp-caption text-ink-muted">
               {formatCountFa(page.total)} سفارش
               {status === undefined ? ' در همهٔ وضعیت‌ها' : ` با وضعیت «${ORDER_STATUS_LABELS[status]}»`}
             </p>

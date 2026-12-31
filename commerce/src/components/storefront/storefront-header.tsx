@@ -33,7 +33,7 @@ export function StorefrontHeader() {
       {/* Slim announcement bar (not sticky). F-16: its own named landmark so
           content outside the masthead still belongs to a region. */}
       <section aria-label="اطلاعیه" className="border-b border-sf-edge bg-sf-surface">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-2 text-xs text-sf-ink-muted sm:px-8">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-2 text-xs text-sf-ink-muted sm:px-8">
           <p className="font-medium">کالکشن پاییز ۱۴۰۶ — ارسال به سراسر ایران</p>
           <p className="hidden md:block">
             اندازه و رنگ را انتخاب کنید؛ موجودی پیش از ثبت بررسی می‌شود.
@@ -45,7 +45,7 @@ export function StorefrontHeader() {
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-4 px-4 sm:px-8 lg:h-20 lg:flex-nowrap lg:gap-x-6">
           <Link
             href="/"
-            className="group inline-flex h-16 shrink-0 items-center gap-2 sm:gap-2.5 lg:h-20"
+            className="group inline-flex h-16 shrink-0 items-center gap-2 sm:gap-3 lg:h-20"
           >
             <span
               aria-hidden="true"
@@ -53,7 +53,7 @@ export function StorefrontHeader() {
             >
               پ
             </span>
-            <span className="flex flex-col gap-0.5">
+            <span className="flex flex-col gap-1">
               <span className="font-display text-base font-bold leading-none text-sf-ink sm:text-xl">
                 فروشگاه پوشاک
               </span>
@@ -65,7 +65,7 @@ export function StorefrontHeader() {
 
           <nav
             aria-label="بخش‌های فروشگاه"
-            className="hidden items-center gap-7 lg:flex"
+            className="hidden items-center gap-8 lg:flex"
           >
             <Link
               href="/"

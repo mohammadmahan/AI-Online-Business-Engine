@@ -16,10 +16,10 @@ export function AdminLoading({
   variant?: 'page' | 'list' | 'form';
 }) {
   return (
-    <div className="grid gap-5" aria-busy="true" role="status" aria-live="polite">
+    <div className="grid gap-4" aria-busy="true" role="status" aria-live="polite">
       <p className="text-cp-caption text-ink-muted">{label}</p>
 
-      <div className="border-b border-edge pb-5">
+      <div className="border-b border-edge pb-4">
         <Skeleton className="h-3 w-16" />
         <Skeleton className="mt-2 h-8 w-48 max-w-[70%]" />
         <Skeleton className="mt-3 h-4 w-full max-w-xl" />
@@ -28,7 +28,7 @@ export function AdminLoading({
       {variant === 'form' ? (
         <Card>
           <Skeleton className="h-5 w-40" />
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {Array.from({ length: 6 }).map((_, index) => (
               <div key={index} className="grid gap-2">
                 <Skeleton className="h-3.5 w-24" />
@@ -40,7 +40,7 @@ export function AdminLoading({
       ) : (
         <>
           {variant === 'list' ? (
-            <div className="flex flex-wrap gap-2 rounded-cp border border-edge bg-surface p-cp-md shadow-cp sm:p-cp-lg">
+            <div className="flex flex-wrap gap-2 rounded-cp border border-edge bg-surface p-cp-md shadow-elevation-2 sm:p-cp-lg">
               <Skeleton className="h-12 w-full max-w-xs" />
               <Skeleton className="h-12 w-36" />
               <Skeleton className="h-12 w-28" />

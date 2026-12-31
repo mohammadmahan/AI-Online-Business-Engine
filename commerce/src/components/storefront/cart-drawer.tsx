@@ -119,11 +119,11 @@ export function CartDrawer() {
         <div data-cart-empty className="flex flex-col items-center gap-4 px-2 py-10 text-center">
           <span
             aria-hidden="true"
-            className="flex size-16 items-center justify-center rounded-sf-pill bg-sf-muted text-sf-ink-muted"
+            className="flex size-16 items-center justify-center rounded-pill bg-sf-muted text-sf-ink-muted"
           >
             <ShoppingBag size={26} strokeWidth={1.25} />
           </span>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <p className="font-display text-lg font-bold text-sf-ink">سبد خرید خالی است</p>
             <p className="max-w-xs text-sf-caption leading-relaxed text-sf-ink-muted">
               از فهرست محصولات یک رنگ و اندازه انتخاب کنید تا اینجا دیده شود.
@@ -152,7 +152,7 @@ export function CartDrawer() {
 
           {/* Pinned summary footer: full-bleed inside the drawer's side padding,
               clear of the home indicator via the safe-area inset. */}
-          <div className="-mx-6 -mb-[calc(1.5rem+env(safe-area-inset-bottom))] mt-4 shrink-0 border-t border-sf-edge bg-sf-surface px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:-mx-7 sm:-mb-[calc(1.75rem+env(safe-area-inset-bottom))] sm:px-7 sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+          <div className="-mx-6 -mb-[calc(1.5rem+env(safe-area-inset-bottom))] mt-4 shrink-0 border-t border-sf-edge bg-sf-surface px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:-mx-6 sm:-mb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
             <dl className="flex flex-col gap-2 text-sf-caption">
               <div className="flex items-center justify-between gap-4">
                 <dt className="text-sf-ink-muted">تعداد اقلام</dt>
@@ -181,12 +181,12 @@ export function CartDrawer() {
               تکمیل خرید
               <ArrowLeft aria-hidden="true" size={16} />
             </Link>
-            <p className="mt-2.5 flex items-center justify-center gap-1.5 text-xs text-sf-ink-muted">
+            <p className="mt-3 flex items-center justify-center gap-2 text-xs text-sf-ink-muted">
               <ShieldCheck aria-hidden="true" size={13} className="text-sf-accent" />
               ضمانت بازگشت ۷ روزه · پرداخت امن
             </p>
             <Link
-              className="sf-link mt-0.5 inline-flex min-h-12 w-full items-center justify-center text-sf-caption font-medium"
+              className="sf-link mt-1 inline-flex min-h-12 w-full items-center justify-center text-sf-caption font-medium"
               href="/cart"
               onClick={closeCart}
             >

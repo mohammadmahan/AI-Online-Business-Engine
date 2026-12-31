@@ -187,7 +187,7 @@ export function PayoutRequestManager({ rows }: { rows: AdminSellerPayoutRequestR
             return (
               <li
                 key={row.id}
-                className="rounded-cp border border-edge bg-surface-muted/40 p-3 sm:p-4"
+                className="flex flex-col gap-2 rounded-cp-sm border border-edge bg-surface-muted p-3"
                 data-admin-payout-row={row.id}
                 data-admin-payout-status={row.status}
               >
@@ -201,14 +201,14 @@ export function PayoutRequestManager({ rows }: { rows: AdminSellerPayoutRequestR
                       {formatDateTimeFa(row.settlementPeriodEnd)}
                     </p>
                   </div>
-                  <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="flex flex-wrap items-center gap-2">
                     <Badge tone={STATUS_TONES[row.status]}>
                       {SELLER_PAYOUT_REQUEST_STATUS_LABELS[row.status]}
                     </Badge>
                   </span>
                 </div>
 
-                <dl className="mt-3 grid gap-2">
+                <dl className="grid gap-2">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <dt className="text-cp-caption text-ink-muted">مبلغ قابل پرداخت</dt>
                     <dd className="min-w-0 break-words text-cp-label font-semibold tabular-nums text-success-ink">
@@ -225,7 +225,7 @@ export function PayoutRequestManager({ rows }: { rows: AdminSellerPayoutRequestR
                   </div>
                 </dl>
 
-                <p className="mt-2 text-cp-caption tabular-nums text-ink-muted">
+                <p className="text-cp-caption tabular-nums text-ink-muted">
                   زمان ثبت: {formatDateTimeFa(row.createdAt)}
                   {row.reviewedAt === null
                     ? null
@@ -237,7 +237,7 @@ export function PayoutRequestManager({ rows }: { rows: AdminSellerPayoutRequestR
 
                 {row.status === 'REJECTED' && row.rejectionReason !== null ? (
                   <div
-                    className="mt-2 rounded-cp border border-danger-ink/25 bg-danger-soft px-3 py-2 text-cp-caption leading-5 text-danger-ink"
+                    className="rounded-cp border border-danger-ink/25 bg-danger-soft px-3 py-2 text-cp-caption leading-5 text-danger-ink"
                     data-admin-payout-rejection-reason
                   >
                     <span className="font-semibold">دلیل رد: </span>
@@ -246,7 +246,7 @@ export function PayoutRequestManager({ rows }: { rows: AdminSellerPayoutRequestR
                 ) : null}
 
                 {row.status === 'REQUESTED' ? (
-                  <div className="mt-3">
+                  <div>
                     <button
                       type="button"
                       className={cn(buttonClass.secondary, 'min-h-12 w-full')}
@@ -279,7 +279,7 @@ export function PayoutRequestManager({ rows }: { rows: AdminSellerPayoutRequestR
                           ) : null}
                           {ibanErrors[row.id] === undefined ? null : (
                             <p
-                              className="mt-1 rounded-cp-sm border border-danger-ink/25 bg-danger-soft px-2.5 py-2 text-cp-caption font-medium leading-5 text-danger-ink"
+                              className="mt-1 rounded-cp-sm border border-danger-ink/25 bg-danger-soft px-3 py-2 text-cp-caption font-medium leading-5 text-danger-ink"
                               role="alert"
                             >
                               {ibanErrors[row.id]}
@@ -378,7 +378,7 @@ export function PayoutRequestManager({ rows }: { rows: AdminSellerPayoutRequestR
                   <span
                     role="status"
                     className={cn(
-                      'mt-2 block text-cp-caption font-medium',
+                      'block text-cp-caption font-medium',
                       outcome.tone === 'success' ? 'text-success-ink' : 'text-danger-ink',
                     )}
                   >

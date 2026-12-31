@@ -32,7 +32,7 @@ function CartLineSkeleton({ layout }: { layout: 'drawer' | 'page' }) {
           : 'border-b border-sf-edge py-4 first:pt-0 last:border-b-0',
       )}
     >
-      <div className={cn('flex gap-3', isPage && 'gap-4 sm:gap-5')}>
+      <div className={cn('flex gap-3', isPage && 'gap-4 sm:gap-6')}>
         <Block
           className={cn(
             'aspect-[4/5] shrink-0 self-start',
@@ -42,14 +42,14 @@ function CartLineSkeleton({ layout }: { layout: 'drawer' | 'page' }) {
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex items-start justify-between gap-3">
             <Block className="h-5 w-2/3" />
-            <Block className="size-8 shrink-0 rounded-sf-pill" />
+            <Block className="size-8 shrink-0 rounded-pill" />
           </div>
-          <div className="flex gap-1.5">
-            <Block className="h-6 w-20 rounded-sf-pill" />
-            <Block className="h-6 w-16 rounded-sf-pill" />
+          <div className="flex gap-2">
+            <Block className="h-6 w-20 rounded-pill" />
+            <Block className="h-6 w-16 rounded-pill" />
           </div>
           <div className="mt-1 flex items-center justify-between gap-3">
-            <Block className="h-12 w-32 rounded-sf-pill" />
+            <Block className="h-12 w-32 rounded-pill" />
             <Block className="h-5 w-20" />
           </div>
         </div>
@@ -71,7 +71,7 @@ export function CartDrawerSkeleton() {
       </ul>
       <div
         aria-hidden="true"
-        className="-mx-6 -mb-[calc(1.5rem+env(safe-area-inset-bottom))] mt-auto border-t border-sf-edge bg-sf-surface px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:-mx-7 sm:-mb-[calc(1.75rem+env(safe-area-inset-bottom))] sm:px-7 sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+        className="-mx-6 -mb-[calc(1.5rem+env(safe-area-inset-bottom))] mt-auto border-t border-sf-edge bg-sf-surface px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:-mx-6 sm:-mb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
       >
         <div className="flex items-center justify-between gap-4">
           <Block className="h-4 w-20" />
@@ -112,7 +112,7 @@ export function CartPageSkeleton() {
         <div
           className={cn(
             'flex min-w-0 flex-col gap-3 rounded-sf-lg border border-sf-edge',
-            'bg-sf-surface p-5 shadow-sf-soft sm:p-7',
+            'bg-sf-surface p-4 shadow-sf-soft sm:p-6',
           )}
         >
           <Block className="h-3 w-24" />

@@ -83,7 +83,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       <>
         <header className="border-b border-sf-edge pb-8">
           <SectionEyebrow>فروشگاه پوشاک · محصول</SectionEyebrow>
-          <h1 className="mt-2 font-display text-sf-title font-semibold text-sf-ink">
+          <h1 className="mt-2 font-display text-sf-title font-bold leading-[1.25] text-sf-ink">
             صفحهٔ محصول
           </h1>
         </header>
@@ -127,7 +127,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     <article>
       <nav
         aria-label="مسیر صفحه"
-        className="flex flex-wrap items-center gap-x-0.5 text-sf-caption text-sf-ink-muted"
+        className="flex flex-wrap items-center gap-x-1 text-sf-caption text-sf-ink-muted"
       >
         <Link href="/" className="sf-link inline-flex min-h-12 items-center px-1">
           خانه

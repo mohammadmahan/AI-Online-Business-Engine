@@ -48,7 +48,7 @@ export function CartLineItem({
           : 'border-b border-sf-edge py-4 first:pt-0 last:border-b-0',
       )}
     >
-      <div className={cn('flex gap-3', isPage && 'items-start gap-4 sm:gap-5')}>
+      <div className={cn('flex gap-3', isPage && 'items-start gap-4 sm:gap-6')}>
         {line.imageUrl ? (
           <Link
             href={`/products/${line.productSlug}`}
@@ -97,7 +97,7 @@ export function CartLineItem({
             </Link>
             <button
               type="button"
-              className="-me-2 inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-sf-pill text-sf-ink-muted transition-colors duration-200 hover:bg-sf-muted hover:text-sf-ink"
+              className="-me-2 inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-pill text-sf-ink-muted transition-colors duration-200 hover:bg-sf-muted hover:text-sf-ink"
               aria-label={`حذف ${line.productTitle} از سبد خرید`}
               onClick={() => remove(line.variantId)}
             >
@@ -105,11 +105,11 @@ export function CartLineItem({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <span className={cn(sfBadge.sm, 'border border-sf-edge bg-sf-surface text-sf-ink-muted')}>
               <span
                 aria-hidden="true"
-                className="size-2.5 shrink-0 rounded-sf-pill border border-sf-edge-strong"
+                className="size-2.5 shrink-0 rounded-pill border border-sf-edge-strong"
                 style={{ backgroundColor: line.colorHex }}
               />
               رنگ: <span className="text-sf-ink">{line.colorName}</span>

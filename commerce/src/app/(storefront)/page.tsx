@@ -141,10 +141,10 @@ function PromoBanners({
       >
         پیشنهادهای فصلی
       </h2>
-      <div aria-hidden="true" className="sf-home-rule mt-5" />
+      <div aria-hidden="true" className="sf-home-rule mt-4" />
 
-      <div className="mt-6 grid gap-4 md:grid-cols-12 md:gap-5">
-        <article className="sf-home-on-dark relative flex min-h-[20rem] flex-col justify-end gap-5 overflow-hidden rounded-sf-lg p-6 sm:p-9 md:col-span-7">
+      <div className="mt-6 grid gap-4 md:grid-cols-12 md:gap-6">
+        <article className="sf-home-on-dark relative flex min-h-[20rem] flex-col justify-end gap-4 overflow-hidden rounded-sf-lg p-6 sm:gap-6 sm:p-8 md:col-span-7">
           {/* eslint-disable-next-line @next/next/no-img-element -- local static editorial photo; next/image would add a second loader for one asset. */}
           <img
             src="/editorial/lookbook.jpg"
@@ -169,7 +169,7 @@ function PromoBanners({
           {hasDiscounts ? (
             <p className="relative z-10">
               <Link
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-sf border border-sf-ink-inverse/70 bg-transparent px-7 py-3 text-sf-caption font-semibold text-sf-ink-inverse transition-all duration-300 hover:bg-sf-ink-inverse hover:text-sf-inverse"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-sf border border-sf-ink-inverse/70 bg-transparent px-6 py-3 text-sf-caption font-semibold text-sf-ink-inverse transition-all duration-300 hover:bg-sf-ink-inverse hover:text-sf-inverse"
                 href="/catalog"
               >
                 دیدن تخفیف‌ها
@@ -179,7 +179,7 @@ function PromoBanners({
           ) : null}
         </article>
 
-        <article className="sf-home-promo-soft relative flex min-h-[20rem] flex-col justify-between gap-6 overflow-hidden rounded-sf-lg p-6 sm:p-9 md:col-span-5">
+        <article className="sf-home-promo-soft relative flex min-h-[20rem] flex-col justify-between gap-6 overflow-hidden rounded-sf-lg p-6 sm:p-8 md:col-span-5">
           <div>
             <p className="sf-eyebrow font-semibold text-sf-accent">کالکشن پاییز ۱۴۰۶</p>
             <h3 className="mt-2 font-display text-sf-feature font-bold leading-[1.35] text-sf-ink">
@@ -270,14 +270,14 @@ async function HomeCatalog({ repository }: { repository: StorefrontRepository })
               </h2>
             </div>
             <Link
-              className="sf-link inline-flex min-h-12 items-center gap-1.5 text-sf-caption"
+              className="sf-link inline-flex min-h-12 items-center gap-2 text-sf-caption"
               href="/catalog"
             >
               همهٔ مجموعه‌ها
               <ArrowUpRight aria-hidden="true" size={14} />
             </Link>
           </div>
-          <div aria-hidden="true" className="sf-home-rule mt-5" />
+          <div aria-hidden="true" className="sf-home-rule mt-4" />
 
           <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
             {visibleCategories.map((category, index) => {
@@ -290,11 +290,11 @@ async function HomeCatalog({ repository }: { repository: StorefrontRepository })
                   >
                     <span
                       aria-hidden="true"
-                      className="flex size-16 shrink-0 items-center justify-center rounded-sf-pill bg-sf-muted text-sf-ink transition-colors duration-300 group-hover:bg-sf-inverse group-hover:text-sf-ink-inverse"
+                      className="flex size-16 shrink-0 items-center justify-center rounded-pill bg-sf-muted text-sf-ink transition-colors duration-300 group-hover:bg-sf-inverse group-hover:text-sf-ink-inverse"
                     >
                       <Icon size={24} strokeWidth={1.25} />
                     </span>
-                    <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="flex min-w-0 flex-col gap-1">
                       <span className="break-words text-sm font-medium leading-6 text-sf-ink">
                         {category.name}
                       </span>

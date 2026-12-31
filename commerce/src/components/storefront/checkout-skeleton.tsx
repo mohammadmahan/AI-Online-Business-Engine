@@ -33,8 +33,8 @@ export function CheckoutFormSkeleton() {
         aria-hidden="true"
         className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-10"
       >
-        <div className="min-w-0 flex flex-col gap-6 rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-soft sm:p-8">
-          <div className="flex flex-col gap-2 border-b border-sf-edge pb-5">
+        <div className="min-w-0 flex flex-col gap-6 rounded-sf-lg border border-sf-edge bg-sf-surface p-4 shadow-sf-soft sm:p-6">
+          <div className="flex flex-col gap-2 border-b border-sf-edge pb-4">
             <Block className="h-3 w-24" />
             <Block className="h-8 w-40" />
             <Block className="h-4 w-full max-w-md" />
@@ -92,7 +92,7 @@ export function CheckoutFormSkeleton() {
         </div>
 
         <div className="min-w-0 flex flex-col gap-6">
-          <div className="flex flex-col gap-3 rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-card sm:p-6">
+          <div className="flex flex-col gap-3 rounded-sf-lg border border-sf-edge bg-sf-surface p-4 shadow-sf-card sm:p-6">
             <Block className="h-3 w-24" />
             <Block className="h-8 w-40" />
             <div className="mt-2 flex flex-col gap-3 border-t border-sf-edge pt-4">

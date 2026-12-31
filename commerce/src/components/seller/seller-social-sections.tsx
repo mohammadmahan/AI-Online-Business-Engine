@@ -102,7 +102,7 @@ export function SellerSocialEligibleProducts({
                   alt={`تصویر ${product.title}`}
                   className="h-20 w-16 shrink-0 rounded-cp border border-edge object-cover"
                 />
-                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <h3 className="min-w-0 break-words text-cp-label font-semibold text-ink">
                     {product.title}
                   </h3>

@@ -202,11 +202,11 @@ export function SellerApprovalQueue({ items }: { items: ProductApprovalQueueItem
                       <p className="text-cp-caption text-ink-muted">
                         رنگ‌ها، سایزها و موجودی
                       </p>
-                      <ul className="flex flex-col gap-1.5">
+                      <ul className="flex flex-col gap-2">
                         {variants.map((variant) => (
                           <li
                             key={variant.id}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-cp-sm bg-surface-muted/70 px-3 py-2.5 text-cp-label text-ink"
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-cp-sm border border-edge bg-surface-muted p-3 text-cp-label text-ink"
                           >
                             <span>
                               {variant.colorName} — {variant.size}
@@ -246,7 +246,7 @@ export function SellerApprovalQueue({ items }: { items: ProductApprovalQueueItem
                           return (
                             <li
                               key={entry.variantId}
-                              className="flex flex-wrap items-center justify-between gap-2 rounded-cp-sm bg-surface px-3 py-2.5 text-cp-label text-ink"
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-cp-sm border border-edge bg-surface-muted p-3 text-cp-label text-ink"
                             >
                               <span>
                                 {variant === undefined

@@ -21,7 +21,7 @@ export default function CartRoute() {
     <article>
       <nav
         aria-label="مسیر صفحه"
-        className="flex flex-wrap items-center gap-x-0.5 text-sf-caption text-sf-ink-muted"
+        className="flex flex-wrap items-center gap-x-1 text-sf-caption text-sf-ink-muted"
       >
         <Link href="/" className="sf-link inline-flex min-h-12 items-center px-1">
           خانه
@@ -38,7 +38,7 @@ export default function CartRoute() {
           سبد خرید
         </h1>
       </header>
-      <div aria-hidden="true" className="sf-rule-gold mt-5" />
+      <div aria-hidden="true" className="sf-rule-gold mt-4" />
 
       <CartPage />
     </article>

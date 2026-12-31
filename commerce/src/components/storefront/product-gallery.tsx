@@ -89,7 +89,7 @@ export function ProductGallery({
 
         <button
           type="button"
-          className="absolute bottom-3 end-3 inline-flex min-h-12 items-center gap-1.5 rounded-sf-pill border border-sf-ink-inverse/25 bg-sf-ink/80 px-3.5 text-[0.75rem] font-medium text-sf-ink-inverse backdrop-blur-sm transition-colors duration-200 hover:bg-sf-ink"
+          className="absolute bottom-3 end-3 inline-flex min-h-12 items-center gap-2 rounded-pill border border-sf-ink-inverse/25 bg-sf-ink/80 px-3 text-[0.75rem] font-medium text-sf-ink-inverse backdrop-blur-sm transition-colors duration-200 hover:bg-sf-ink"
           aria-pressed={zoom}
           onClick={() => setZoom((current) => !current)}
         >
@@ -103,7 +103,7 @@ export function ProductGallery({
       </div>
 
       {images.length > 1 ? (
-        <ul className="grid snap-x snap-mandatory grid-flow-col auto-cols-[4.5rem] gap-2.5 overflow-x-auto pb-2">
+        <ul className="grid snap-x snap-mandatory grid-flow-col auto-cols-[4.5rem] gap-3 overflow-x-auto pb-2">
           {images.map((image, imageIndex) => (
             <li key={`${image.url}-${imageIndex}`} className="snap-start">
               <button

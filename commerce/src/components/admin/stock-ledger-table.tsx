@@ -96,9 +96,9 @@ export function StockLedgerTable({
                 {formatDateTimeFa(row.createdAt)}
               </Td>
               <Td className="min-w-40">
-                <span className="flex flex-col gap-0.5">
+                <span className="flex flex-col gap-1">
                   <span className="font-medium text-ink">{row.productTitle}</span>
-                  <span className="flex flex-wrap items-center gap-1.5 text-cp-caption text-ink-muted">
+                  <span className="flex flex-wrap items-center gap-2 text-cp-caption text-ink-muted">
                     <Code>{row.sku}</Code>
                     <span>
                       {row.size} / {row.colorName}
@@ -131,13 +131,13 @@ export function StockLedgerTable({
                 </span>
               </Td>
               <Td>
-                <span className="flex flex-col gap-0.5">
+                <span className="flex flex-col gap-1">
                   <span className="text-ink">{stockMovementSourceLabel(row.source)}</span>
                   <Code>{row.source}</Code>
                 </span>
               </Td>
               <Td>
-                <span className="flex flex-col gap-0.5">
+                <span className="flex flex-col gap-1">
                   <span className="text-ink">{stockMovementReasonLabel(row.reason)}</span>
                   <Code>{row.reason}</Code>
                 </span>

@@ -39,7 +39,7 @@ export default function AdminError({
             کد خطا: <span className="cp-code">{error.digest}</span>
           </p>
         ) : null}
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           <button type="button" className={buttonClass.primary} onClick={() => reset()}>
             <RotateCcw aria-hidden="true" size={16} strokeWidth={1.7} />
             تلاش دوباره

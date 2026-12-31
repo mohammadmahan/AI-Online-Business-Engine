@@ -25,7 +25,7 @@ function InfoLine({ icon, label, children }: { icon: ReactNode; label: string; c
     <div className="flex items-start gap-2 text-cp-label">
       <span
         aria-hidden="true"
-        className="mt-0.5 flex size-5 shrink-0 items-center justify-center text-ink-muted"
+        className="mt-1 flex size-5 shrink-0 items-center justify-center text-ink-muted"
       >
         {icon}
       </span>
@@ -41,8 +41,8 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
   const totals = computeTotals(order);
 
   return (
-    <article className="cp-slip overflow-hidden rounded-cp border border-edge bg-surface shadow-cp">
-      <header className="border-b border-edge bg-surface-muted/60 p-5 sm:p-6">
+    <article className="cp-slip overflow-hidden rounded-cp border border-edge bg-surface shadow-elevation-2">
+      <header className="border-b border-edge bg-surface-muted/60 p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <span className="inline-flex items-center gap-2 text-cp-caption font-semibold text-primary">
@@ -63,22 +63,22 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
               </div>
             </dl>
           </div>
-          <div className="w-full max-w-64 rounded-cp-sm bg-surface p-4 text-cp-label shadow-xs sm:w-auto sm:min-w-56">
+          <div className="w-full max-w-64 rounded-cp-sm bg-surface p-4 text-cp-label sm:w-auto sm:min-w-56">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-cp-caption text-ink-muted">وضعیت سفارش</span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-edge bg-surface-muted px-2.5 py-1 text-cp-caption font-semibold text-ink">
+              <span className="inline-flex items-center gap-1 rounded-pill border border-edge bg-surface-muted px-3 py-1 text-cp-caption font-semibold leading-tight text-ink">
                 {ORDER_STATUS_LABELS[order.status]}
               </span>
             </div>
             <div className="mt-3 border-t border-edge pt-3">
               <span className="block text-cp-caption text-ink-muted">کد رهگیری</span>
-              <span className="cp-code mt-0.5 block break-words font-semibold text-ink">
+              <span className="cp-code mt-1 block break-words font-semibold text-ink">
                 {formatMachineCode(order.trackingCode)}
               </span>
             </div>
             <div className="mt-3 border-t border-edge pt-3">
               <span className="block text-cp-caption text-ink-muted">مبلغ قابل پرداخت</span>
-              <span className="mt-0.5 block text-cp-body font-bold tabular-nums text-ink">
+              <span className="mt-1 block text-cp-body font-bold tabular-nums text-ink">
                 {formatToman(totals.payable)}
               </span>
             </div>
@@ -86,7 +86,7 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
         </div>
       </header>
 
-      <div className="p-5 sm:p-6">
+      <div className="p-4 sm:p-6">
         {!totals.consistent ? (
           <div className="mb-4">
             <Banner tone="danger" title="مبلغ ثبت‌شدهٔ سفارش با جمع اقلام هم‌خوان نیست">
@@ -102,7 +102,7 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
               <MapPin aria-hidden="true" size={15} strokeWidth={1.6} className="text-primary" />
               <h2 className="text-panel-section font-bold text-ink">گیرنده</h2>
             </div>
-            <div className="grid gap-2.5">
+            <div className="grid gap-3">
               <InfoLine icon={<PackageCheck size={15} strokeWidth={1.6} />} label="نام گیرنده">
                 {order.customerName}
               </InfoLine>
@@ -129,7 +129,7 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
               <CreditCard aria-hidden="true" size={15} strokeWidth={1.6} className="text-primary" />
               <h2 className="text-panel-section font-bold text-ink">پرداخت</h2>
             </div>
-            <div className="grid gap-2.5">
+            <div className="grid gap-3">
               <InfoLine icon={<CreditCard size={15} strokeWidth={1.6} />} label="مرجع پرداخت">
                 <span className="cp-code">{formatMachineCode(order.paymentRefId)}</span>
               </InfoLine>
@@ -153,25 +153,25 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
             <caption className="sr-only">اقلام سفارش</caption>
             <thead className="bg-surface-muted">
               <tr>
-                <th scope="col" className="border-b border-edge px-3 py-2.5 text-start font-semibold">
+                <th scope="col" className="border-b border-edge px-3 py-3 text-start font-semibold">
                   ردیف
                 </th>
-                <th scope="col" className="border-b border-edge px-3 py-2.5 text-start font-semibold">
+                <th scope="col" className="border-b border-edge px-3 py-3 text-start font-semibold">
                   کالا
                 </th>
-                <th scope="col" className="border-b border-edge px-3 py-2.5 text-start font-semibold">
+                <th scope="col" className="border-b border-edge px-3 py-3 text-start font-semibold">
                   کد کالا
                 </th>
-                <th scope="col" className="border-b border-edge px-3 py-2.5 text-start font-semibold">
+                <th scope="col" className="border-b border-edge px-3 py-3 text-start font-semibold">
                   سایز / رنگ
                 </th>
-                <th scope="col" className="border-b border-edge px-3 py-2.5 text-start font-semibold">
+                <th scope="col" className="border-b border-edge px-3 py-3 text-start font-semibold">
                   تعداد
                 </th>
-                <th scope="col" className="border-b border-edge px-3 py-2.5 text-start font-semibold">
+                <th scope="col" className="border-b border-edge px-3 py-3 text-start font-semibold">
                   قیمت واحد
                 </th>
-                <th scope="col" className="border-b border-edge px-3 py-2.5 text-start font-semibold">
+                <th scope="col" className="border-b border-edge px-3 py-3 text-start font-semibold">
                   جمع
                 </th>
               </tr>
@@ -179,21 +179,21 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
             <tbody>
               {order.items.map((item, index) => (
                 <tr key={item.id} className="border-b border-edge last:border-b-0">
-                  <td className="px-3 py-2.5 text-ink-muted">{formatCountFa(index + 1)}</td>
-                  <td className="px-3 py-2.5 font-medium text-ink">{item.productTitle}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5">
+                  <td className="px-3 py-3 text-ink-muted">{formatCountFa(index + 1)}</td>
+                  <td className="px-3 py-3 font-medium text-ink">{item.productTitle}</td>
+                  <td className="whitespace-nowrap px-3 py-3">
                     <span className="cp-code">{item.sku}</span>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2.5">
+                  <td className="whitespace-nowrap px-3 py-3">
                     <span className="cp-code">{item.size}</span> / {item.colorName}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
+                  <td className="whitespace-nowrap px-3 py-3 tabular-nums">
                     {formatCountFa(item.quantity)}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
+                  <td className="whitespace-nowrap px-3 py-3 tabular-nums">
                     {formatToman(item.unitPrice)}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 font-medium tabular-nums text-ink">
+                  <td className="whitespace-nowrap px-3 py-3 font-medium tabular-nums text-ink">
                     {formatToman(item.unitPrice * item.quantity)}
                   </td>
                 </tr>
@@ -202,7 +202,7 @@ export function PackingSlip({ order }: { order: OrderDetail }) {
           </table>
         </div>
 
-        <section className="mt-5 flex justify-end">
+        <section className="mt-4 flex justify-end">
           <dl className="w-full max-w-sm rounded-cp-sm bg-surface-muted/60 p-4 text-cp-label">
             <div className="flex items-center justify-between gap-4 border-b border-edge py-2">
               <dt className="text-ink-muted">جمع اقلام</dt>

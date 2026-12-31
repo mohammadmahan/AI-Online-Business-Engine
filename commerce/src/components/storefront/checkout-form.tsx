@@ -210,7 +210,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
       >
         <span
           aria-hidden="true"
-          className="flex size-14 items-center justify-center rounded-sf-pill bg-sf-surface-muted text-sf-ink-muted"
+          className="flex size-14 items-center justify-center rounded-pill bg-sf-surface-muted text-sf-ink-muted"
         >
           <ShoppingBag size={22} strokeWidth={1.5} />
         </span>
@@ -364,13 +364,13 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
     <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-10">
       <section
         aria-labelledby="checkout-customer-title"
-        className="min-w-0 rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-soft sm:p-8"
+        className="min-w-0 rounded-sf-lg border border-sf-edge bg-sf-surface p-4 shadow-sf-soft sm:p-6"
       >
-        <header className="border-b border-sf-edge pb-5">
+        <header className="border-b border-sf-edge pb-4">
           <SectionEyebrow>مرحلهٔ ۲ از ۳ · اطلاعات ارسال</SectionEyebrow>
           <h2
             id="checkout-customer-title"
-            className="mt-2 font-display text-2xl font-bold leading-[1.35] text-sf-ink"
+            className="mt-2 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
           >
             اطلاعات ارسال
           </h2>
@@ -605,7 +605,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
                     <input
                       type="radio"
                       name="checkout-shipping"
-                      className="sf-radio mt-0.5 shrink-0 cursor-pointer"
+                      className="sf-radio mt-1 shrink-0 cursor-pointer"
                       value={option.carrierId}
                       checked={active}
                       onChange={() => setShippingMethodId(option.carrierId)}
@@ -641,7 +641,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
                   <input
                     type="radio"
                     name="checkout-payment"
-                    className="sf-radio mt-0.5 shrink-0"
+                    className="sf-radio mt-1 shrink-0"
                     value={selected.cashOnDelivery ? 'CASH_ON_DELIVERY' : 'ONLINE'}
                     checked
                     readOnly
@@ -683,19 +683,19 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
       <aside className="min-w-0 flex flex-col gap-6 lg:sticky lg:top-28">
         <section
           aria-labelledby="checkout-summary-title"
-          className="min-w-0 rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-card sm:p-6"
+          className="min-w-0 rounded-sf-lg border border-sf-edge bg-sf-surface p-4 shadow-sf-card sm:p-6"
         >
           <header className="flex items-start justify-between gap-3">
             <div>
               <SectionEyebrow>خلاصهٔ سفارش</SectionEyebrow>
               <h2
                 id="checkout-summary-title"
-                className="mt-2 font-display text-2xl font-bold leading-[1.35] text-sf-ink"
+                className="mt-2 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
               >
                 سبد خرید
               </h2>
             </div>
-            <span className="mt-1 shrink-0 rounded-sf-pill border border-sf-edge bg-sf-canvas px-2.5 py-1 text-xs text-sf-ink-muted">
+            <span className="mt-1 shrink-0 rounded-pill border border-sf-edge bg-sf-canvas px-2 py-1 text-xs text-sf-ink-muted">
               تعداد: <span className="sf-code text-sf-ink">{formatCountFa(totalQuantity)}</span>
             </span>
           </header>
@@ -743,7 +743,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
             ))}
           </ul>
 
-          <dl className="mt-4 flex flex-col gap-2.5 text-sf-caption">
+          <dl className="mt-4 flex flex-col gap-3 text-sf-caption">
             <div className="flex items-center justify-between gap-4">
               <dt className="text-sf-ink-muted">{CHECKOUT_TOTAL_LABELS.subtotal}</dt>
               <dd className="text-sf-ink">{formatToman(preview.subtotal)}</dd>
@@ -774,7 +774,7 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
           <button
             type="submit"
             form="checkout-form"
-            className={cn(sfButton.primary, 'mt-5 w-full disabled:opacity-60')}
+            className={cn(sfButton.primary, 'mt-4 w-full disabled:opacity-60')}
             disabled={busy || eligible.length === 0}
             aria-busy={busy}
           >
@@ -789,15 +789,15 @@ export function CheckoutForm({ shippingConfig }: { shippingConfig: ShippingConfi
           </button>
 
           <ul className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[0.75rem] text-sf-ink-muted">
-            <li className="inline-flex items-center gap-1.5">
+            <li className="inline-flex items-center gap-2">
               <ShieldCheck aria-hidden="true" size={15} strokeWidth={1.5} className="text-sf-accent" />
               پرداخت امن
             </li>
-            <li className="inline-flex items-center gap-1.5">
+            <li className="inline-flex items-center gap-2">
               <Lock aria-hidden="true" size={14} strokeWidth={1.5} className="text-sf-accent" />
               اطلاعات شما محفوظ است
             </li>
-            <li className="inline-flex items-center gap-1.5">
+            <li className="inline-flex items-center gap-2">
               <RotateCcw aria-hidden="true" size={14} strokeWidth={1.5} className="text-sf-accent" />
               بازگشت ۷ روزه
             </li>
@@ -849,7 +849,7 @@ function CheckoutSuccess({ result, phoneNumber }: { result: OrderPlaced; phoneNu
     <section
       role="status"
       aria-labelledby="checkout-result-title"
-      className="relative overflow-hidden rounded-sf-lg border border-sf-ink bg-sf-surface p-5 shadow-sf-float sm:p-8"
+      className="relative overflow-hidden rounded-sf-lg border border-sf-ink bg-sf-surface p-4 shadow-sf-float sm:p-6"
     >
       <span
         aria-hidden="true"
@@ -859,7 +859,7 @@ function CheckoutSuccess({ result, phoneNumber }: { result: OrderPlaced; phoneNu
         <SectionEyebrow>نتیجهٔ سفارش</SectionEyebrow>
         <h2
           id="checkout-result-title"
-          className="mt-2 font-display text-2xl font-bold leading-[1.35] text-sf-ink"
+          className="mt-2 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
         >
           سفارش ثبت شد
         </h2>
@@ -887,8 +887,8 @@ function CheckoutSuccess({ result, phoneNumber }: { result: OrderPlaced; phoneNu
         <div className="flex flex-wrap items-center justify-between gap-2">
           <dt className="text-sf-ink-muted">وضعیت پرداخت</dt>
           <dd>
-            <span className="inline-flex items-center gap-2 rounded-sf-pill border border-sf-edge-strong bg-sf-canvas px-3 py-1 text-sf-caption text-sf-ink">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-sf-accent" />
+            <span className="inline-flex items-center gap-2 rounded-pill border border-sf-edge-strong bg-sf-canvas px-3 py-1 text-sf-caption text-sf-ink">
+              <span aria-hidden="true" className="size-1.5 rounded-pill bg-sf-accent" />
               {PAYMENT_STATUS_LABELS[result.payment.status]}{' '}
               <span className="sf-code">{result.payment.status}</span>
             </span>
@@ -954,7 +954,7 @@ function CheckoutField({
   required?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <label
         htmlFor={htmlFor}
         className="font-display text-sf-caption font-semibold leading-normal text-sf-ink"

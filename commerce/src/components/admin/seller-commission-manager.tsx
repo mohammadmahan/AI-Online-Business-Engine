@@ -152,7 +152,7 @@ export function SellerCommissionManager({ rows }: { rows: SellerCommissionSettin
 
   return (
     <details
-      className="rounded-cp border border-edge bg-surface p-cp-md shadow-cp sm:p-cp-lg"
+      className="rounded-cp border border-edge bg-surface p-cp-md shadow-elevation-2 sm:p-cp-lg"
       data-seller-commission-section
     >
       <summary className="min-h-12 cursor-pointer">

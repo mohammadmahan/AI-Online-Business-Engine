@@ -51,7 +51,7 @@ export function ActivityChart({ window }: { window: ActivityWindow }) {
       </div>
 
       {hasActivity ? (
-        <div className="flex items-end gap-1.5" role="img" aria-label="سفارش‌های روزانهٔ هفت روز گذشته">
+        <div className="flex items-end gap-2" role="img" aria-label="سفارش‌های روزانهٔ هفت روز گذشته">
           {window.days.map((day, index) => {
             const isToday = index === window.days.length - 1;
             return (

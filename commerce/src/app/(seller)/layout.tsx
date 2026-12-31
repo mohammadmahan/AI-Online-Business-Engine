@@ -39,7 +39,7 @@ export default function SellerLayout({ children }: { children: ReactNode }) {
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-md flex-1 px-4 pb-[calc(8.5rem+env(safe-area-inset-bottom))] pt-5 lg:max-w-[var(--shell-max)] lg:px-8 lg:pb-10 lg:pt-8"
+        className="mx-auto w-full max-w-md flex-1 px-4 pb-[calc(8.5rem+env(safe-area-inset-bottom))] pt-4 lg:max-w-[var(--shell-max)] lg:px-8 lg:pb-10 lg:pt-8"
       >
         {children}
       </main>

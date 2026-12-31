@@ -158,10 +158,10 @@ export function CouponManager({ coupons }: { coupons: CouponView[] }) {
 
       <section
         aria-label="خلاصهٔ کدهای تخفیف"
-        className="grid grid-cols-2 gap-px overflow-hidden rounded-cp border border-edge bg-edge shadow-cp sm:grid-cols-4"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-cp border border-edge bg-edge shadow-elevation-2 sm:grid-cols-4"
       >
         {tiles.map((tile) => (
-          <div key={tile.key} className="flex min-w-0 flex-col gap-1 bg-surface p-3.5 sm:p-4">
+          <div key={tile.key} className="flex min-w-0 flex-col gap-1 bg-surface p-3 sm:p-4">
             <span className="flex items-center gap-2 text-cp-caption font-medium leading-5 text-ink-muted">
               <span
                 aria-hidden="true"
@@ -171,7 +171,7 @@ export function CouponManager({ coupons }: { coupons: CouponView[] }) {
               </span>
               {tile.label}
             </span>
-            <span className="cp-stat mt-1.5">{formatCountFa(stateCounts[tile.key])}</span>
+            <span className="cp-stat mt-2">{formatCountFa(stateCounts[tile.key])}</span>
           </div>
         ))}
       </section>
@@ -324,7 +324,7 @@ export function CouponManager({ coupons }: { coupons: CouponView[] }) {
               return (
                 <tr key={coupon.id} aria-busy={rowBusy || undefined}>
                   <Td>
-                    <span className="flex flex-col gap-0.5">
+                    <span className="flex flex-col gap-1">
                       <span className="cp-code font-semibold text-ink">{coupon.code}</span>
                       {coupon.description ? (
                         <span className="text-cp-caption text-ink-muted">

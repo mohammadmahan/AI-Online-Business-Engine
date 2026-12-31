@@ -103,7 +103,7 @@ function NavLink({
         className={cn(
           'flex size-7 shrink-0 items-center justify-center rounded-cp-sm transition-colors duration-150',
           active
-            ? 'bg-surface text-primary-ink shadow-xs'
+            ? 'bg-surface text-primary-ink'
             : 'text-ink-muted group-hover:text-ink',
         )}
       >
@@ -128,13 +128,13 @@ function NavTree({
   onNavigate?: () => void;
 }) {
   return (
-    <nav aria-label="بخش‌های پنل" className="flex flex-col gap-5">
+    <nav aria-label="بخش‌های پنل" className="flex flex-col gap-4">
       {PANEL_SECTIONS.map((section, index) => (
         <div key={section.title ?? `section-${index}`} className="flex flex-col gap-1">
           {section.title === null ? null : (
-            <p className="cp-eyebrow px-3 pb-1.5">{section.title}</p>
+            <p className="cp-eyebrow px-3 pb-2">{section.title}</p>
           )}
-          <ul className="flex flex-col gap-0.5">
+          <ul className="flex flex-col gap-1">
             {section.items.map((item) => (
               <li key={item.href}>
                 <NavLink item={item} pathname={pathname} onNavigate={onNavigate} />
@@ -151,12 +151,12 @@ function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <Link
       href="/admin"
-      className="flex min-h-12 min-w-0 items-center gap-2.5 rounded-cp-sm"
+      className="flex min-h-12 min-w-0 items-center gap-3 rounded-cp-sm"
       aria-label="پنل مدیریت فروشگاه"
     >
       <span
         aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center rounded-cp-sm bg-primary text-cp-label font-bold text-on-primary shadow-xs"
+        className="flex size-9 shrink-0 items-center justify-center rounded-cp-sm bg-primary text-cp-label font-bold text-on-primary shadow-elevation-1"
       >
         پ
       </span>
@@ -179,7 +179,7 @@ function ConnectionBadge({ connected, dotOnly = false }: { connected: boolean; d
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-cp-caption font-semibold leading-none',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-pill border px-3 py-1 text-cp-caption font-semibold leading-tight',
         connected
           ? 'border-success-ink/20 bg-success-soft text-success-ink'
           : 'border-warning-ink/25 bg-warning-soft text-warning-ink',
@@ -187,7 +187,7 @@ function ConnectionBadge({ connected, dotOnly = false }: { connected: boolean; d
       data-connection-badge
       title={connected ? 'پایگاهِ داده متصل' : 'پایگاهِ داده تنظیم‌نشده'}
     >
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+      <span aria-hidden="true" className="size-1.5 rounded-pill bg-current" />
       <span className={dotOnly ? 'sr-only' : undefined}>
         {connected ? 'پایگاهِ داده متصل' : 'پایگاهِ داده تنظیم‌نشده'}
       </span>
@@ -278,9 +278,9 @@ export function AdminShell({
             <NavTree pathname={pathname} />
           </div>
           <div className="shrink-0 border-t border-edge p-3">
-            <div className="flex items-center gap-2 rounded-cp-sm bg-surface-muted px-3 py-2.5">
+            <div className="flex items-center gap-2 rounded-cp-sm bg-surface-muted px-3 py-3">
               <span
-                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-cp-caption font-bold text-primary-ink"
+                className="flex size-8 shrink-0 items-center justify-center rounded-pill bg-primary-soft text-cp-caption font-bold text-primary-ink"
                 aria-hidden="true"
               >
                 {username.slice(0, 1).toUpperCase()}
@@ -295,7 +295,7 @@ export function AdminShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="cp-no-print sticky top-0 z-30 border-b border-edge bg-surface/95 backdrop-blur-sm">
-          <div className="flex min-h-16 flex-wrap items-center gap-2 px-3 py-2 sm:px-5 lg:px-8">
+          <div className="flex min-h-16 flex-wrap items-center gap-2 px-3 py-2 sm:px-6 lg:px-8">
             {signedIn ? (
               <button
                 ref={toggleRef}
@@ -337,7 +337,7 @@ export function AdminShell({
                     <Link
                       key={action.href}
                       href={action.href}
-                      className="cp-target inline-flex items-center gap-1.5 rounded-cp-sm px-3 text-cp-label text-ink-muted transition-colors duration-150 hover:bg-surface-muted hover:text-ink"
+                      className="cp-target inline-flex items-center gap-2 rounded-cp-sm px-3 text-cp-label text-ink-muted transition-colors duration-150 hover:bg-surface-muted hover:text-ink"
                     >
                       <Icon aria-hidden="true" size={16} strokeWidth={1.7} />
                       {action.label}
@@ -391,7 +391,7 @@ export function AdminShell({
               // `start-0` is the RIGHT edge in RTL, matching the sidebar and the
               // toggle that opens it; `end-0` slid the panel in from the far
               // left, a cross-screen jump away from the button (measured at 390).
-              className="absolute inset-y-0 start-0 flex w-[min(20rem,calc(100dvw-3rem))] flex-col overflow-y-auto border-e border-edge bg-surface shadow-cp-lg"
+              className="absolute inset-y-0 start-0 flex w-[min(20rem,calc(100dvw-3rem))] flex-col overflow-y-auto border-e border-edge bg-surface shadow-elevation-3"
             >
               <div className="flex h-16 shrink-0 items-center justify-between border-b border-edge px-4">
                 <Brand compact />
@@ -411,7 +411,7 @@ export function AdminShell({
                 <NavTree pathname={pathname} onNavigate={closeDrawer} />
               </div>
               <div className="border-t border-edge p-3">
-                <div className="mb-2 flex items-center justify-between gap-2 rounded-cp-sm bg-surface-muted px-3 py-2.5">
+                <div className="mb-2 flex items-center justify-between gap-2 rounded-cp-sm bg-surface-muted px-3 py-3">
                   <span className="min-w-0 truncate text-cp-caption text-ink-muted">
                     کاربر: <span className="cp-code text-ink">{username}</span>
                   </span>

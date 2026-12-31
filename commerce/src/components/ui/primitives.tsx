@@ -42,7 +42,7 @@ export function Badge({
         // A quiet chip: soft tint, ink text and a leading dot. State reads at a
         // glance. It may wrap inside narrow cards at 200% text (F-09) instead of
         // forcing horizontal document scroll.
-        "inline-flex max-w-full flex-wrap items-center gap-1.5 whitespace-normal break-words rounded-full border px-2.5 py-1 text-cp-caption font-semibold leading-tight transition-colors duration-150 before:block before:size-1.5 before:shrink-0 before:rounded-full before:bg-current before:content-['']",
+        "inline-flex max-w-full flex-wrap items-center gap-1 whitespace-normal break-words rounded-pill border px-3 py-1 text-cp-caption font-semibold leading-tight transition-colors duration-150 before:block before:size-1.5 before:shrink-0 before:rounded-pill before:bg-current before:content-['']",
         TONE_SURFACE[tone],
         className,
       )}
@@ -67,7 +67,7 @@ export function Card({
         // `min-w-0` lets a card be a grid/flex child narrower than its table:
         // without it the table's min-width stretched the whole admin page to
         // 818px at 390 (measured) instead of scrolling inside its own box.
-        'min-w-0 rounded-cp border p-cp-md shadow-cp sm:p-cp-lg',
+        'min-w-0 rounded-cp border p-cp-md shadow-elevation-2 sm:p-cp-lg',
         tone === 'danger' ? 'border-danger/40 bg-danger-soft' : 'border-edge bg-surface',
         className,
       )}
@@ -122,18 +122,18 @@ export function PageHeader({
         {icon ? (
           <span
             aria-hidden="true"
-            className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-cp bg-primary-soft text-primary-ink sm:size-11"
+            className="mt-1 flex size-10 shrink-0 items-center justify-center rounded-cp bg-primary-soft text-primary-ink sm:size-11"
           >
             {icon}
           </span>
         ) : null}
         <div className="min-w-0">
           {eyebrow ? <p className="cp-eyebrow mb-1">{eyebrow}</p> : null}
-          <h1 className="text-panel-title font-bold leading-[1.4] tracking-[-0.01em] text-ink">
+          <h1 className="text-panel-title font-bold leading-[1.4] text-ink">
             {title}
           </h1>
           {description ? (
-            <p className="mt-1.5 max-w-3xl text-cp-label leading-relaxed text-ink-muted">
+            <p className="mt-2 max-w-3xl text-cp-label leading-relaxed text-ink-muted">
               {description}
             </p>
           ) : null}
@@ -213,7 +213,7 @@ export function EmptyState({
       {icon ? (
         <span
           aria-hidden="true"
-          className="mb-1.5 flex size-11 items-center justify-center rounded-cp border border-edge bg-surface text-ink-muted shadow-xs"
+          className="mb-2 flex size-11 items-center justify-center rounded-cp border border-edge bg-surface text-ink-muted"
         >
           {icon}
         </span>
@@ -352,10 +352,10 @@ export function Field({
       : children;
 
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-2">
       <label
         htmlFor={htmlFor}
-        className="flex items-center gap-1.5 text-cp-label font-semibold leading-5 text-ink"
+        className="flex items-center gap-2 text-cp-label font-semibold leading-5 text-ink"
       >
         {label}
         {required ? (
@@ -373,12 +373,12 @@ export function Field({
       {error ? (
         <p
           id={resolvedErrorId}
-          className="flex items-start gap-1.5 rounded-cp-sm border border-danger-ink/25 bg-danger-soft px-2.5 py-2 text-cp-caption font-medium leading-5 text-danger-ink"
+          className="flex items-start gap-2 rounded-cp-sm border border-danger-ink/25 bg-danger-soft px-3 py-2 text-cp-caption font-medium leading-5 text-danger-ink"
           role="alert"
         >
           <span
             aria-hidden="true"
-            className="mt-1.5 block size-1.5 shrink-0 rounded-full bg-danger-ink"
+            className="mt-2 block size-1.5 shrink-0 rounded-pill bg-danger-ink"
           />
           {error}
         </p>
@@ -392,7 +392,7 @@ export function Field({
  * clear hover/focus/invalid progression, and logical padding for RTL.
  */
 const inputBase =
-  'cp-target min-w-0 rounded-cp-sm border border-edge-strong bg-surface px-cp-sm py-cp-xs text-start text-cp-body leading-6 text-ink shadow-xs caret-primary transition-[background-color,border-color,color,box-shadow] duration-150 ease-out placeholder:font-normal placeholder:text-ink-muted placeholder:opacity-100 hover:border-ink focus-visible:border-primary focus-visible:shadow-sm focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:border-edge disabled:bg-surface-muted disabled:text-ink-muted disabled:opacity-70 disabled:shadow-none aria-[invalid=true]:border-danger aria-[invalid=true]:bg-danger-soft/40 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-danger/15 aria-[invalid=true]:focus-visible:border-danger aria-[invalid=true]:focus-visible:ring-danger/20';
+  'cp-target min-w-0 rounded-cp-sm border border-edge-strong bg-surface px-cp-sm py-cp-xs text-start text-cp-body leading-6 text-ink caret-primary transition-[background-color,border-color,color,box-shadow] duration-150 ease-out placeholder:font-normal placeholder:text-ink-muted placeholder:opacity-100 hover:border-ink focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:border-edge disabled:bg-surface-muted disabled:text-ink-muted disabled:opacity-70 disabled:shadow-none aria-[invalid=true]:border-danger aria-[invalid=true]:bg-danger-soft/40 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-danger/15 aria-[invalid=true]:focus-visible:border-danger aria-[invalid=true]:focus-visible:ring-danger/20';
 
 export const inputClass = `${inputBase} w-full`;
 export const compactInputClass = inputBase;

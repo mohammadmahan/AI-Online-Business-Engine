@@ -95,7 +95,7 @@ export function SocialPublishQueue({
   const ordered = sortQueueJobs(jobs);
   return (
     <section
-      className="grid gap-2 rounded-cp border border-edge bg-surface p-cp-md shadow-cp sm:p-cp-lg"
+      className="grid gap-2 rounded-cp border border-edge bg-surface p-cp-md shadow-elevation-2 sm:p-cp-lg"
       data-testid="social-publish-queue"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -140,7 +140,7 @@ export function SocialPublishQueue({
                 {(job.attempts ?? 0) > 0 ? ` · تلاش ${formatCountFa(job.attempts ?? 0)} از ۳` : ''}
               </span>
               {failure !== null ? (
-                <span className="grid gap-0.5" data-job-error>
+                <span className="grid gap-1" data-job-error>
                   <span className="text-cp-caption text-danger-ink">{failure.message}</span>
                   {failure.detail !== null ? (
                     <span className="cp-code break-all text-cp-caption text-ink-muted" data-job-error-detail>

@@ -42,7 +42,7 @@ function DiagnosticDetails({ stack, error }: { stack: StackView; error: string |
   const failure = describeJobFailure(error);
   return (
     <details className="mt-1" data-job-stack>
-      <summary className="cp-target w-fit cursor-pointer rounded-md border border-edge-strong bg-surface px-2.5 py-1 text-cp-caption font-medium text-ink-muted shadow-xs transition-colors duration-150 hover:border-ink/50 hover:bg-surface-muted hover:text-ink focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20">
+      <summary className="cp-target w-fit cursor-pointer rounded-cp-sm border border-edge-strong bg-surface px-3 py-1 text-cp-caption font-medium text-ink-muted transition-colors duration-150 hover:border-ink/50 hover:bg-surface-muted hover:text-ink focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20">
         جزئیات خطا
       </summary>
       {failure !== null ? (
@@ -112,7 +112,7 @@ export function JobLogTable({ rows }: { rows: readonly SocialJobLogRow[] }) {
         return (
           <tr key={row.id} data-job-row={row.id} data-job-status={row.status}>
             <Td>
-              <span className="flex flex-col gap-0.5">
+              <span className="flex flex-col gap-1">
                 <span className="font-medium text-ink">{row.productTitle}</span>
                 <Code>{row.id.slice(0, 8)}</Code>
               </span>
@@ -133,7 +133,7 @@ export function JobLogTable({ rows }: { rows: readonly SocialJobLogRow[] }) {
               </span>
             </Td>
             <Td className="whitespace-nowrap text-cp-caption">
-              <span className="flex flex-col gap-0.5">
+              <span className="flex flex-col gap-1">
                 <span className="text-ink">{formatTehranInstant(row.scheduledAt)}</span>
                 <span className="text-ink-muted">
                   ایجاد: {formatTehranInstant(row.createdAt)}

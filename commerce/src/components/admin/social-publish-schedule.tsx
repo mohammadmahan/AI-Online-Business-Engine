@@ -372,7 +372,7 @@ export function SocialScheduleFields({
       {values.mode === 'scheduled' || modes.length === 1 ? (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
-            <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+            <label className="grid gap-2 text-cp-caption font-medium text-ink">
               کانال
               <select
                 className={cn(compactInputClass, 'cp-code')}
@@ -389,7 +389,7 @@ export function SocialScheduleFields({
                 ))}
               </select>
             </label>
-            <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+            <label className="grid gap-2 text-cp-caption font-medium text-ink">
               تاریخ (به وقت تهران)
               <input
                 type="date"
@@ -399,7 +399,7 @@ export function SocialScheduleFields({
                 data-schedule-date
               />
             </label>
-            <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+            <label className="grid gap-2 text-cp-caption font-medium text-ink">
               ساعت
               <input
                 type="time"
@@ -422,7 +422,7 @@ export function SocialScheduleFields({
           ) : (
             <>
               <div className="flex flex-wrap items-end gap-2">
-                <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+                <label className="grid gap-2 text-cp-caption font-medium text-ink">
                   تعداد تکرار (۱ تا {MAX_REPEAT_COUNT})
                   <input
                     type="number"
@@ -434,7 +434,7 @@ export function SocialScheduleFields({
                     data-schedule-repeat
                   />
                 </label>
-                <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+                <label className="grid gap-2 text-cp-caption font-medium text-ink">
                   فاصلهٔ تکرار
                   <input
                     type="number"
@@ -446,7 +446,7 @@ export function SocialScheduleFields({
                     data-schedule-interval
                   />
                 </label>
-                <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+                <label className="grid gap-2 text-cp-caption font-medium text-ink">
                   واحد
                   <select
                     className={cn(compactInputClass, 'cp-code')}

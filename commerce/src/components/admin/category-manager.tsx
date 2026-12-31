@@ -84,20 +84,20 @@ function CategoryCard({ node, path }: { node: CategoryNode; path: ReadonlySet<st
   return (
     <li className="min-w-0">
       <article
-        className="rounded-cp-sm border border-edge bg-surface p-3.5 transition-colors duration-150 hover:border-edge-strong/70"
+        className="rounded-cp-sm border border-edge bg-surface p-3 transition-colors duration-150 hover:border-edge-strong/70"
         data-category-card={row.id}
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex min-w-0 items-start gap-2.5">
+          <div className="flex min-w-0 items-start gap-3">
             <span
               aria-hidden="true"
-              className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-cp-sm bg-primary-soft text-primary-ink"
+              className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-cp-sm bg-primary-soft text-primary-ink"
             >
               <FolderTree size={16} strokeWidth={1.7} />
             </span>
             <div className="min-w-0">
               <p className="break-words font-semibold leading-snug text-ink">{row.name}</p>
-              <p className="mt-0.5 break-all text-cp-caption text-ink-muted">
+              <p className="mt-1 break-all text-cp-caption text-ink-muted">
                 <span className="cp-code">{row.slug}</span>
               </p>
             </div>
@@ -114,7 +114,7 @@ function CategoryCard({ node, path }: { node: CategoryNode; path: ReadonlySet<st
           <p className="mt-2 text-cp-caption leading-relaxed text-ink-muted">{row.description}</p>
         )}
 
-        <p className="mt-2.5 border-t border-edge pt-2 text-cp-caption text-ink-muted">
+        <p className="mt-3 border-t border-edge pt-2 text-cp-caption text-ink-muted">
           ساخته‌شده: {formatDateFa(row.createdAt)}
         </p>
       </article>

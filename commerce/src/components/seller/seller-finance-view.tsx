@@ -94,7 +94,7 @@ function SettlementCard({
             {formatToman(settlement.commissionAmount)}
           </dd>
         </div>
-        <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-cp bg-primary-soft/70 px-2.5 py-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-cp bg-primary-soft/70 px-3 py-2">
           <dt className="text-cp-label font-semibold text-primary-ink">مبلغ قابل پرداخت</dt>
           <dd
             className="min-w-0 break-words text-cp-label font-bold tabular-nums text-primary-ink"

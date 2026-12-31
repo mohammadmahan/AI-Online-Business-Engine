@@ -31,12 +31,12 @@ export default function CatalogLoading() {
 
       <div className="mt-10 flex flex-col gap-8 lg:flex-row lg:items-start">
         <div className="flex flex-wrap items-center gap-3 lg:hidden" aria-hidden="true">
-          <span className="block h-12 flex-1 animate-pulse rounded-sf-pill border border-sf-edge-strong bg-sf-muted motion-reduce:animate-none" />
+          <span className="block h-12 flex-1 animate-pulse rounded-pill border border-sf-edge-strong bg-sf-muted motion-reduce:animate-none" />
         </div>
 
         <div
           aria-hidden="true"
-          className="hidden w-full shrink-0 flex-col gap-5 rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-soft lg:sticky lg:top-28 lg:flex lg:w-72 lg:self-start"
+          className="hidden w-full shrink-0 flex-col gap-4 rounded-sf-lg border border-sf-edge bg-sf-surface p-4 shadow-sf-soft sm:p-6 lg:sticky lg:top-28 lg:flex lg:w-72 lg:self-start"
         >
           <div className="flex items-center gap-2">
             <Block className="size-4" />
@@ -53,7 +53,7 @@ export default function CatalogLoading() {
               <Block className="h-4 w-20" />
               <Block className="size-4" />
             </div>
-            <div className="mt-2 flex flex-col gap-1.5">
+            <div className="mt-2 flex flex-col gap-2">
               <Block className="h-10 w-full" />
               <Block className="h-10 w-full" />
               <Block className="h-10 w-full" />
@@ -99,11 +99,11 @@ export default function CatalogLoading() {
           </div>
 
           <div className="flex min-h-12 items-center justify-between gap-3 border-t border-sf-edge pt-4">
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Block className="h-4 w-28" />
               <Block className="h-3 w-40" />
             </div>
-            <Block className="h-7 w-12 rounded-sf-pill" />
+            <Block className="h-7 w-12 rounded-pill" />
           </div>
         </div>
 

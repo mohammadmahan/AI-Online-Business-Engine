@@ -33,7 +33,7 @@ export default async function PackingSlipPage({
 
   return (
     <>
-      <div className="cp-no-print mb-4 rounded-cp border border-edge bg-surface p-cp-md shadow-cp sm:p-cp-lg">
+      <div className="cp-no-print mb-4 rounded-cp border border-edge bg-surface p-cp-md shadow-elevation-2 sm:p-cp-lg">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
             <span
@@ -44,7 +44,7 @@ export default async function PackingSlipPage({
             </span>
             <div className="min-w-0">
               <p className="text-cp-label font-semibold text-ink">چاپ فاکتور بسته‌بندی</p>
-              <p className="mt-0.5 max-w-2xl text-cp-caption leading-relaxed text-ink-muted">
+              <p className="mt-1 max-w-2xl text-cp-caption leading-relaxed text-ink-muted">
                 برای چاپ، دکمهٔ «چاپ فاکتور» یا Ctrl/⌘+P را بزنید. سربرگ و دکمه‌ها در برگهٔ چاپی
                 حذف می‌شوند.
               </p>

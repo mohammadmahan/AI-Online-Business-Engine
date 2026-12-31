@@ -346,7 +346,7 @@ export function CopyPreviewView({
             {busy ? 'در حال ساخت پیش‌نمایش…' : 'ساخت پیش‌نمایش سه کانال'}
           </button>
           {state.kind === 'ready' ? (
-            <span className="rounded-full bg-surface-muted px-3 py-1 text-cp-caption font-semibold text-ink">
+            <span className="rounded-pill bg-surface-muted px-3 py-1 text-cp-caption font-semibold text-ink">
               پل تأیید شد · mock · شبکه بسته · بدون نوشتن
             </span>
           ) : null}

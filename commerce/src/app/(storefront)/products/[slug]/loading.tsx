@@ -42,27 +42,27 @@ export default function ProductLoading() {
             <Block className="h-12 w-28" />
           </div>
           <Block className="aspect-[4/5] w-full rounded-sf-lg" />
-          <div className="flex gap-2.5">
+          <div className="flex gap-3">
             <Block className="aspect-[4/5] w-[4.5rem]" />
             <Block className="aspect-[4/5] w-[4.5rem]" />
             <Block className="aspect-[4/5] w-[4.5rem]" />
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-7">
+        <div className="flex min-w-0 flex-col gap-8">
           <div className="flex flex-col gap-3">
             <Block className="h-3 w-32" />
             <Block className="h-9 w-3/4 max-w-sm" />
             <Block className="h-8 w-40" />
-            <Block className="h-7 w-40 rounded-sf-pill" />
+            <Block className="h-7 w-40 rounded-pill" />
           </div>
 
           <div className="flex flex-col gap-3">
             <Block className="h-4 w-12" />
-            <div className="flex gap-2.5">
-              <Block className="size-11 rounded-sf-pill" />
-              <Block className="size-11 rounded-sf-pill" />
-              <Block className="size-11 rounded-sf-pill" />
+            <div className="flex gap-3">
+              <Block className="size-11 rounded-pill" />
+              <Block className="size-11 rounded-pill" />
+              <Block className="size-11 rounded-pill" />
             </div>
           </div>
 
@@ -72,27 +72,27 @@ export default function ProductLoading() {
               <Block className="h-11 w-28" />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Block className="h-12 w-24 rounded-sf-pill" />
-              <Block className="h-12 w-24 rounded-sf-pill" />
-              <Block className="h-12 w-24 rounded-sf-pill" />
-              <Block className="h-12 w-24 rounded-sf-pill" />
+              <Block className="h-12 w-24 rounded-pill" />
+              <Block className="h-12 w-24 rounded-pill" />
+              <Block className="h-12 w-24 rounded-pill" />
+              <Block className="h-12 w-24 rounded-pill" />
             </div>
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Block className="h-12 w-32 rounded-sf-pill" />
+            <Block className="h-12 w-32 rounded-pill" />
             <Block className="h-12 w-full flex-1" />
           </div>
 
           <div className="flex gap-2">
-            <Block className="h-11 w-36 rounded-sf-pill" />
-            <Block className="h-11 w-28 rounded-sf-pill" />
+            <Block className="h-11 w-36 rounded-pill" />
+            <Block className="h-11 w-28 rounded-pill" />
           </div>
         </div>
       </div>
 
       <section aria-hidden="true" className="mt-14 border-t border-sf-edge pt-6 sm:mt-16">
-        <div className="flex items-center gap-7 border-b border-sf-edge">
+        <div className="flex items-center gap-8 border-b border-sf-edge">
           <span
             aria-hidden="true"
             className="-mb-px inline-flex h-12 w-16 items-end pb-2 motion-reduce:animate-none"
@@ -115,13 +115,13 @@ export default function ProductLoading() {
           <Block className="h-4 w-56 max-w-full" />
         </div>
         <div className="sf-rule-gold mt-4" />
-        <ul className="mt-7 grid snap-x snap-mandatory grid-flow-col auto-cols-[13rem] gap-6 overflow-hidden pb-3 sm:auto-cols-[17rem]">
+        <ul className="mt-8 grid snap-x snap-mandatory grid-flow-col auto-cols-[13rem] gap-6 overflow-hidden pb-3 sm:auto-cols-[17rem]">
           {Array.from({ length: 4 }, (_, index) => (
             <li key={index} className="flex flex-col">
               <Block className="aspect-[3/4] w-full" />
-              <Block className="mt-3.5 h-3 w-1/3" />
+              <Block className="mt-3 h-3 w-1/3" />
               <Block className="mt-2 h-5 w-3/4" />
-              <Block className="mt-2.5 h-4 w-1/2" />
+              <Block className="mt-3 h-4 w-1/2" />
             </li>
           ))}
         </ul>

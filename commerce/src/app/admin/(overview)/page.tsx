@@ -265,7 +265,7 @@ export default async function AdminOverviewPage() {
             {recentOrders.map((order) => (
               <tr key={order.id} data-recent-order={order.id}>
                 <Td>
-                  <span className="flex flex-col gap-0.5">
+                  <span className="flex flex-col gap-1">
                     <span className="text-ink">{order.customerName}</span>
                     <span className="cp-code text-cp-caption text-ink-muted">
                       {order.id.slice(0, 8)}
@@ -458,7 +458,7 @@ export default async function AdminOverviewPage() {
             {products.map((product) => (
               <tr key={product.id} data-recent-product={product.id}>
                 <Td>
-                  <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="flex min-w-0 flex-col gap-1">
                     <Link
                       className="inline-flex min-h-12 items-center font-semibold text-ink underline-offset-4 hover:underline"
                       href={`/admin/products/${product.id}/edit`}

@@ -54,7 +54,7 @@ export function ProductDetailsTabs({
       <div
         role="tablist"
         aria-label="جزئیات محصول"
-        className="-mx-1 flex items-center gap-7 overflow-x-auto border-b border-sf-edge px-1 sm:gap-9"
+        className="-mx-1 flex items-center gap-8 overflow-x-auto border-b border-sf-edge px-1 sm:gap-8"
       >
         {TABS.map((tab, index) => {
           const selected = tab.id === activeId;
@@ -82,7 +82,7 @@ export function ProductDetailsTabs({
                 selectTab(next);
               }}
               className={cn(
-                '-mb-px inline-flex min-h-12 shrink-0 items-center justify-center whitespace-nowrap border-b-2 bg-transparent px-0.5 text-sm font-medium transition-colors duration-200',
+                '-mb-px inline-flex min-h-12 shrink-0 items-center justify-center whitespace-nowrap border-b-2 bg-transparent px-1 text-sm font-medium transition-colors duration-200',
                 selected
                   ? 'border-sf-ink text-sf-ink'
                   : 'border-transparent text-sf-ink-muted hover:border-sf-edge-strong hover:text-sf-ink',
@@ -135,7 +135,7 @@ export function ProductDetailsTabs({
                   {specs.map((spec) => (
                     <div
                       key={spec.label}
-                      className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-sf-edge py-3.5"
+                      className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-sf-edge py-3"
                     >
                       <dt className="text-sf-caption text-sf-ink-muted">{spec.label}</dt>
                       <dd className="break-words text-sf-caption font-medium text-sf-ink">
@@ -151,21 +151,21 @@ export function ProductDetailsTabs({
               <ul className="flex max-w-3xl flex-col border-t border-sf-edge">
                 <li className="border-b border-sf-edge py-4">
                   <h3 className="text-sf-caption font-semibold text-sf-ink">روش و هزینهٔ ارسال</h3>
-                  <p className="mt-1.5 text-sf-caption leading-7 text-sf-ink-muted">
+                  <p className="mt-2 text-sf-caption leading-7 text-sf-ink-muted">
                     روش ارسال و هزینهٔ آن را در مرحلهٔ تسویهٔ خرید انتخاب می‌کنید. موجودی و هزینهٔ
                     نهایی روی سرور بررسی و محاسبه می‌شود.
                   </p>
                 </li>
                 <li className="border-b border-sf-edge py-4">
                   <h3 className="text-sf-caption font-semibold text-sf-ink">بازگشت کالا</h3>
-                  <p className="mt-1.5 text-sf-caption leading-7 text-sf-ink-muted">
+                  <p className="mt-2 text-sf-caption leading-7 text-sf-ink-muted">
                     کالای خریداری‌شده تا ۷ روز ضمانت بازگشت دارد. برای ثبت درخواست بازگشت با
                     پشتیبانی فروشگاه تماس بگیرید.
                   </p>
                 </li>
                 <li className="border-b border-sf-edge py-4">
                   <h3 className="text-sf-caption font-semibold text-sf-ink">پرداخت و پیگیری</h3>
-                  <p className="mt-1.5 text-sf-caption leading-7 text-sf-ink-muted">
+                  <p className="mt-2 text-sf-caption leading-7 text-sf-ink-muted">
                     پرداخت آنلاین هنوز متصل نیست؛ سفارش با وضعیت «در انتظار پرداخت» ثبت می‌شود و
                     فروشگاه آن را بررسی می‌کند.
                   </p>

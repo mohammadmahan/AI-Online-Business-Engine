@@ -181,7 +181,7 @@ export default async function AdminFinancePage({ searchParams }: { searchParams:
               className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end"
               aria-label="پالایش تسویه‌ها"
             >
-              <label className="grid gap-1.5 text-cp-label font-semibold text-ink">
+              <label className="grid gap-2 text-cp-label font-semibold text-ink">
                 وضعیت
                 <select name="status" defaultValue={status ?? ''} className={inputClass}>
                   <option value="">همهٔ وضعیت‌ها</option>
@@ -192,7 +192,7 @@ export default async function AdminFinancePage({ searchParams }: { searchParams:
                   ))}
                 </select>
               </label>
-              <label className="grid gap-1.5 text-cp-label font-semibold text-ink">
+              <label className="grid gap-2 text-cp-label font-semibold text-ink">
                 فروشنده
                 <select name="sellerId" defaultValue={sellerId ?? ''} className={inputClass}>
                   <option value="">همهٔ فروشندگان</option>

@@ -125,9 +125,9 @@ export function InventoryWorkspace({
               type="button"
               aria-pressed={filter === chip.key}
               className={cn(
-                'cp-target flex min-h-16 flex-col items-start justify-between gap-1 rounded-cp-sm border px-3 py-2.5 text-start transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.98] focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20',
+                'cp-target flex min-h-16 flex-col items-start justify-between gap-1 rounded-cp-sm border px-3 py-3 text-start transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.98] focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20',
                 filter === chip.key
-                  ? 'border-primary-ink/30 bg-primary-soft text-primary-ink shadow-xs'
+                  ? 'border-primary-ink/30 bg-primary-soft text-primary-ink'
                   : 'border-edge bg-surface text-ink hover:border-edge-strong/70 hover:bg-surface-muted',
               )}
               onClick={() => setFilter(chip.key)}
@@ -140,7 +140,7 @@ export function InventoryWorkspace({
               >
                 {chip.label}
               </span>
-              <span className="flex items-center gap-1.5">
+              <span className="flex items-center gap-2">
                 <span
                   className={cn(
                     'cp-code text-lg font-bold tabular-nums',
@@ -155,7 +155,7 @@ export function InventoryWorkspace({
                   <span
                     aria-hidden="true"
                     className={cn(
-                      'size-2 rounded-full',
+                      'size-2 rounded-pill',
                       chip.emphasis === 'danger' ? 'bg-danger' : 'bg-warning',
                     )}
                   />
@@ -166,7 +166,7 @@ export function InventoryWorkspace({
         </div>
 
         <div className="flex flex-wrap items-end justify-between gap-2 rounded-cp-sm border border-edge bg-surface-muted/60 p-3">
-          <label className="grid min-w-56 flex-1 gap-1.5 text-cp-caption font-medium text-ink">
+          <label className="grid min-w-56 flex-1 gap-2 text-cp-caption font-medium text-ink">
             جست‌وجو در صفحه
             <span className="relative block">
               <Search
@@ -225,7 +225,7 @@ export function InventoryWorkspace({
                 aria-busy={stockBusy || priceBusy || undefined}
               >
                 <Td className="min-w-40">
-                  <span className="flex flex-col gap-0.5">
+                  <span className="flex flex-col gap-1">
                     <span className="block leading-snug text-ink">{row.productTitle}</span>
                     <span className="block break-words text-cp-caption text-ink-muted">
                       {row.productSlug}
@@ -240,7 +240,7 @@ export function InventoryWorkspace({
                     <span className="cp-code">{row.size}</span>
                     <span
                       aria-hidden="true"
-                      className="inline-block size-3.5 shrink-0 rounded-full border border-edge-strong"
+                      className="inline-block size-3.5 shrink-0 rounded-pill border border-edge-strong"
                       style={{ backgroundColor: row.colorHex }}
                     />
                     {row.colorName}
@@ -292,7 +292,7 @@ export function InventoryWorkspace({
                     type="number"
                     min={0}
                     placeholder="قیمت اختصاصی"
-                    className={cn(inputClass, 'mt-1.5 w-32 tabular-nums')}
+                    className={cn(inputClass, 'mt-2 w-32 tabular-nums')}
                     value={draft.price}
                     onChange={(event) => setDraft(row.variantId, { price: event.target.value })}
                     onKeyDown={(event) => {
@@ -304,7 +304,7 @@ export function InventoryWorkspace({
                   />
                 </Td>
                 <Td>
-                  <span className="flex flex-col items-stretch gap-1.5">
+                  <span className="flex flex-col items-stretch gap-2">
                     <button
                       type="button"
                       className={buttonClass.neutral}

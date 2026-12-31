@@ -201,7 +201,7 @@ export function OrderWorkspace({
             return (
               <tr key={order.id} aria-busy={rowBusy || undefined}>
                 <Td label="شمارهٔ سفارش">
-                  <span className="flex flex-col gap-0.5">
+                  <span className="flex flex-col gap-1">
                     <span className="cp-code font-semibold text-ink">{order.id.slice(0, 8)}</span>
                     <span className="whitespace-nowrap text-cp-caption text-ink-muted">
                       {formatDateTimeFa(order.createdAt)}
@@ -209,7 +209,7 @@ export function OrderWorkspace({
                   </span>
                 </Td>
                 <Td label="مشتری" className="whitespace-nowrap">
-                  <span className="flex flex-col gap-0.5">
+                  <span className="flex flex-col gap-1">
                     <span className="font-medium text-ink">{order.customerName}</span>
                     <span className="cp-code text-cp-caption text-ink-muted">
                       {order.customerPhone}
@@ -230,7 +230,7 @@ export function OrderWorkspace({
                   {formatToman(order.totalAmount)}
                 </Td>
                 <Td label="حامل" className="whitespace-nowrap">
-                  <span className="flex flex-col gap-0.5">
+                  <span className="flex flex-col gap-1">
                     <span className="text-ink">{order.carrierName ?? LEGACY_CARRIER_LABEL}</span>
                     <span className="cp-code text-cp-caption text-ink-muted">
                       {order.carrierId ?? '—'}
@@ -248,7 +248,7 @@ export function OrderWorkspace({
                   </span>
                 </Td>
                 <Td label="عملیات" className="lg:sticky lg:end-0 z-10 bg-surface">
-                  <div className="flex flex-col gap-1.5">
+                  <div className="flex flex-col gap-2">
                     {options.length === 0 ? (
                       <span className="text-cp-caption text-ink-muted">
                         وضعیت پایانی — تغییر مجاز نیست.
@@ -284,7 +284,7 @@ export function OrderWorkspace({
                       </>
                     )}
 
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap gap-2">
                       {canSetTracking(effectiveStatus) ? (
                         <button
                           type="button"

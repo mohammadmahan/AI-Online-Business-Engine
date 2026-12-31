@@ -39,14 +39,14 @@ export function CartPage() {
       >
         <span
           aria-hidden="true"
-          className="flex size-16 items-center justify-center rounded-sf-pill bg-sf-muted text-sf-ink-muted"
+          className="flex size-16 items-center justify-center rounded-pill bg-sf-muted text-sf-ink-muted"
         >
           <ShoppingBag size={26} strokeWidth={1.25} />
         </span>
         <SectionEyebrow>سبد خرید</SectionEyebrow>
         <h2
           id="cart-empty-title"
-          className="font-display text-sf-title font-bold leading-[1.35] text-sf-ink"
+          className="font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
         >
           سبد خرید خالی است
         </h2>
@@ -69,7 +69,7 @@ export function CartPage() {
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-sf-edge pb-3">
           <h2
             id="cart-items-title"
-            className="font-display text-xl font-bold leading-tight text-sf-ink sm:text-2xl"
+            className="font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
           >
             اقلام سبد
           </h2>
@@ -86,7 +86,7 @@ export function CartPage() {
 
         <Link
           href="/catalog"
-          className="sf-link mt-6 inline-flex min-h-12 items-center gap-1.5 text-sf-caption font-medium"
+          className="sf-link mt-6 inline-flex min-h-12 items-center gap-2 text-sf-caption font-medium"
         >
           <ArrowLeft aria-hidden="true" size={15} className="rotate-180" />
           ادامهٔ خرید از فهرست محصولات
@@ -96,7 +96,7 @@ export function CartPage() {
       <aside aria-label="خلاصهٔ سفارش" className="min-w-0 lg:sticky lg:top-28">
         <section
           aria-labelledby="cart-summary-title"
-          className="rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-soft sm:p-7"
+          className="rounded-sf-lg border border-sf-edge bg-sf-surface p-4 shadow-sf-soft sm:p-6"
         >
           <SectionEyebrow>خلاصهٔ سفارش</SectionEyebrow>
           <h2
@@ -106,7 +106,7 @@ export function CartPage() {
             جمع سبد خرید
           </h2>
 
-          <dl className="mt-5 flex flex-col gap-3 border-t border-sf-edge pt-4 text-sf-caption">
+          <dl className="mt-4 flex flex-col gap-3 border-t border-sf-edge pt-4 text-sf-caption">
             <div className="flex items-center justify-between gap-4">
               <dt className="text-sf-ink-muted">تعداد اقلام</dt>
               <dd className="sf-code text-[0.75rem] text-sf-ink">{formatCountFa(lines.length)}</dd>
@@ -124,11 +124,11 @@ export function CartPage() {
             در مرحلهٔ پرداخت وارد می‌کنید؛ اعتبار آن روی سرور بررسی می‌شود.
           </p>
 
-          <Link className={cn(sfButton.primary, 'mt-5 w-full')} href="/checkout">
+          <Link className={cn(sfButton.primary, 'mt-4 w-full')} href="/checkout">
             تکمیل خرید
             <ArrowLeft aria-hidden="true" size={16} />
           </Link>
-          <p className="mt-3 flex items-center justify-center gap-1.5 text-[0.75rem] text-sf-ink-muted">
+          <p className="mt-3 flex items-center justify-center gap-2 text-[0.75rem] text-sf-ink-muted">
             <ShieldCheck aria-hidden="true" size={14} className="text-sf-accent" />
             ضمانت بازگشت ۷ روزه · پرداخت امن
           </p>

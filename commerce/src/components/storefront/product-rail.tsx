@@ -42,7 +42,7 @@ export function ProductRail({
       <div aria-hidden="true" className="sf-rule-gold mt-4" />
       {/* Fixed track width: with `1fr`, a rail holding a single card stretched
           that card across the whole page (measured on Best Sellers). */}
-      <ul className="sf-stagger mt-7 grid snap-x snap-mandatory grid-flow-col auto-cols-[13rem] gap-6 overflow-x-auto pb-3 sm:auto-cols-[17rem]">
+      <ul className="sf-stagger mt-8 grid snap-x snap-mandatory grid-flow-col auto-cols-[13rem] gap-6 overflow-x-auto pb-3 sm:auto-cols-[17rem]">
         {cards.map((card) => (
           <li key={card.id} className="snap-start">
             <ProductCard card={card} />

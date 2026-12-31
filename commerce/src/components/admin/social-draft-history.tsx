@@ -57,7 +57,7 @@ export function SocialDraftHistoryLine({ summary }: { summary: JobHistorySummary
   }
 
   return (
-    <span className="grid gap-0.5" data-draft-history="present" data-history-latest={latest.status}>
+    <span className="grid gap-1" data-draft-history="present" data-history-latest={latest.status}>
       <span className="text-cp-caption text-ink-muted" data-history-counts>
         تاریخچه ({formatCountFa(summary.total)}): {counts.join(' · ')}
       </span>

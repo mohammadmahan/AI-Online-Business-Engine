@@ -221,7 +221,7 @@ export default async function SocialWorkspacePage() {
               return (
                 <li
                   key={item.draft.id}
-                  className="grid gap-1.5 px-3.5 py-3.5 transition-colors duration-150 hover:bg-surface-muted/50"
+                  className="grid gap-2 px-3 py-3 transition-colors duration-150 hover:bg-surface-muted/50"
                   data-draft-row={item.draft.id}
                   data-draft-revision={item.draft.revision}
                 >

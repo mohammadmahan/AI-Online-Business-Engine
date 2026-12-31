@@ -163,7 +163,7 @@ export function SellerSocialRequestQueue({ items }: { items: AdminSellerSocialRe
             data-seller-request-channel={row.channel}
             data-seller-request-existing-draft={hasExistingDraft ? row.existingDraftId : 'none'}
           >
-            <div className="flex flex-col gap-4 px-3.5 py-4">
+            <div className="flex flex-col gap-4 px-3 py-4">
               <div className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Badge tone="warning">در انتظار بررسی</Badge>
@@ -223,8 +223,8 @@ export function SellerSocialRequestQueue({ items }: { items: AdminSellerSocialRe
                 <p
                   className={
                     hasExistingDraft
-                      ? 'rounded-cp-sm bg-warning-soft px-3 py-2.5 text-cp-caption leading-5 text-warning-ink'
-                      : 'rounded-cp-sm bg-surface-muted/70 px-3 py-2.5 text-cp-caption leading-5 text-ink-muted'
+                      ? 'rounded-cp-sm bg-warning-soft px-3 py-3 text-cp-caption leading-5 text-warning-ink'
+                      : 'rounded-cp-sm bg-surface-muted/70 px-3 py-3 text-cp-caption leading-5 text-ink-muted'
                   }
                   data-seller-request-draft-info={hasExistingDraft ? 'existing' : 'missing'}
                 >

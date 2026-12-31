@@ -270,7 +270,7 @@ export function SpinUploader({
             {frames.map((url, index) => (
               <li
                 key={`${url}-${index}`}
-                className="flex flex-col gap-1 rounded-cp border border-edge p-1.5"
+                className="flex flex-col gap-1 rounded-cp border border-edge p-2"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img

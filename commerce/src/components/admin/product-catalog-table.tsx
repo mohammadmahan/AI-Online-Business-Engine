@@ -78,7 +78,7 @@ export function ProductCatalogTable({
         return (
           <tr key={row.id} data-product-row={row.id} data-product-status={row.status}>
             <Td>
-              <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="flex min-w-0 flex-col gap-1">
                 <Link
                   className="inline-flex min-h-12 items-center font-semibold text-ink underline-offset-4 hover:underline"
                   href={`/admin/products/${row.id}/edit`}
@@ -100,7 +100,7 @@ export function ProductCatalogTable({
               </Badge>
             </Td>
             <Td className="whitespace-nowrap">
-              <span className="flex flex-col gap-0.5">
+              <span className="flex flex-col gap-1">
                 <span className={cn('tabular-nums', row.discountPrice === null ? 'text-ink' : 'text-ink-muted line-through')}>
                   {formatToman(row.basePrice)}
                 </span>
@@ -112,7 +112,7 @@ export function ProductCatalogTable({
               </span>
             </Td>
             <Td className="whitespace-nowrap text-cp-caption">
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-2">
                 <Layers aria-hidden="true" size={13} strokeWidth={1.6} className="text-ink-muted" />
                 {formatCountFa(row.variantCount)}
               </span>
@@ -131,7 +131,7 @@ export function ProductCatalogTable({
               </span>
             </Td>
             <Td>
-              <span className="flex flex-wrap items-center gap-1.5">
+              <span className="flex flex-wrap items-center gap-2">
                 <Link
                   className={buttonClass.neutral}
                   href={`/admin/products/${row.id}/edit`}

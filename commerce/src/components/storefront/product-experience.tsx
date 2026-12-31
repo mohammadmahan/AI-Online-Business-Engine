@@ -223,20 +223,20 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
         )}
       </div>
 
-      <div className="flex min-w-0 flex-col gap-7">
+      <div className="flex min-w-0 flex-col gap-8">
         <div className="flex flex-col gap-3">
           <p className="sf-eyebrow font-medium text-sf-ink-muted">
             {product.categoryName}
             {product.fabricType ? (
               <>
-                <span aria-hidden="true" className="mx-1.5 text-sf-edge-strong">
+                <span aria-hidden="true" className="mx-2 text-sf-edge-strong">
                   /
                 </span>
                 {product.fabricType}
               </>
             ) : null}
           </p>
-          <h1 className="break-words font-display text-sf-title font-semibold leading-[1.3] text-sf-ink">
+          <h1 className="break-words font-display text-sf-title font-bold leading-[1.25] text-sf-ink">
             {product.title}
           </h1>
 
@@ -266,7 +266,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
               <span
                 aria-hidden="true"
                 className={cn(
-                  'size-1.5 rounded-sf-pill',
+                  'size-1.5 rounded-pill',
                   level === 'IN'
                     ? 'bg-sf-accent'
                     : level === 'LOW'
@@ -300,7 +300,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
               <span className="text-sf-caption text-sf-ink-muted">{selectedColor}</span>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-3">
             {colors.map((color) => {
               const isSelected = selectedColor === color.name;
               const sellable = color.sellable;
@@ -313,7 +313,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
                   disabled={!sellable}
                   title={sellable ? color.name : 'این رنگ ناموجود است'}
                   className={cn(
-                    'inline-flex size-12 items-center justify-center rounded-sf-pill border transition-all duration-200',
+                    'inline-flex size-12 items-center justify-center rounded-pill border transition-all duration-200',
                     isSelected
                       ? 'border-sf-ink ring-1 ring-sf-ink ring-offset-2 ring-offset-sf-canvas'
                       : 'border-transparent hover:border-sf-edge-strong',
@@ -327,7 +327,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
                 >
                   <span
                     aria-hidden="true"
-                    className="block size-8 rounded-sf-pill border border-sf-edge-strong"
+                    className="block size-8 rounded-pill border border-sf-edge-strong"
                     style={{ backgroundColor: color.hex }}
                   />
                 </button>
@@ -344,7 +344,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
             <button
               ref={sizeGuideRef}
               type="button"
-              className="sf-link inline-flex min-h-12 items-center gap-1.5 text-sf-caption"
+              className="sf-link inline-flex min-h-12 items-center gap-2 text-sf-caption"
               onClick={() => setSizeChartOpen(true)}
             >
               <Ruler aria-hidden="true" size={14} />
@@ -360,7 +360,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
                 disabled={!available}
                 title={available ? undefined : 'این اندازه برای رنگ انتخابی ناموجود است'}
                 className={cn(
-                  'inline-flex min-h-12 min-w-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-sf-pill border px-4 text-sf-caption transition-[background-color,border-color,color] duration-200',
+                  'inline-flex min-h-12 min-w-12 items-center justify-center gap-2 whitespace-nowrap rounded-pill border px-4 text-sf-caption transition-[background-color,border-color,color] duration-200',
                   selectedSize === size
                     ? 'border-sf-ink bg-sf-ink text-sf-ink-inverse hover:bg-sf-ink'
                     : 'border-sf-edge-strong bg-transparent text-sf-ink hover:border-sf-ink hover:bg-sf-surface',
@@ -386,7 +386,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             {cap > 0 ? (
-              <div className="flex shrink-0 items-center self-start rounded-sf-pill border border-sf-edge-strong bg-sf-surface sm:self-auto">
+              <div className="flex shrink-0 items-center self-start rounded-pill border border-sf-edge-strong bg-sf-surface sm:self-auto">
                 <button
                   type="button"
                   className="sf-stepper-button disabled:opacity-30"
@@ -455,7 +455,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
           <button
             type="button"
             aria-pressed={saved}
-            className="inline-flex min-h-12 items-center gap-2 rounded-sf-pill border border-sf-edge-strong bg-transparent px-4 text-sf-caption font-medium text-sf-ink transition-colors duration-200 hover:border-sf-ink hover:bg-sf-surface"
+            className="inline-flex min-h-12 items-center gap-2 rounded-pill border border-sf-edge-strong bg-transparent px-4 text-sf-caption font-medium text-sf-ink transition-colors duration-200 hover:border-sf-ink hover:bg-sf-surface"
             onClick={() => toggleWishlist(product.id)}
           >
             <Heart aria-hidden="true" size={15} fill={saved ? 'currentColor' : 'none'} />
@@ -463,7 +463,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
           </button>
           <button
             type="button"
-            className="inline-flex min-h-12 items-center gap-2 rounded-sf-pill border border-sf-edge-strong bg-transparent px-4 text-sf-caption font-medium text-sf-ink transition-colors duration-200 hover:border-sf-ink hover:bg-sf-surface"
+            className="inline-flex min-h-12 items-center gap-2 rounded-pill border border-sf-edge-strong bg-transparent px-4 text-sf-caption font-medium text-sf-ink transition-colors duration-200 hover:border-sf-ink hover:bg-sf-surface"
             onClick={() => void shareProduct()}
           >
             <Share2 aria-hidden="true" size={15} />
@@ -549,7 +549,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
         className="sf-pdp-bar sf-glass-strong fixed inset-x-0 bottom-0 z-30 border-t border-sf-edge-strong/60 pt-3 shadow-sf-float lg:hidden"
       >
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex min-w-0 flex-col gap-1">
             <span className="break-words font-display text-base font-semibold leading-tight text-sf-ink sm:text-lg">
               {formatToman(price)}
             </span>
@@ -563,7 +563,7 @@ export function ProductExperience({ product }: { product: StorefrontProductDetai
           </div>
           <button
             type="button"
-            className={cn(sfButton.primary, 'min-h-12 shrink-0 px-5 disabled:opacity-40')}
+            className={cn(sfButton.primary, 'min-h-12 shrink-0 px-4 disabled:opacity-40')}
             disabled={!canAdd}
             aria-label={`افزودن ${product.title} به سبد خرید`}
             onClick={addToCart}

@@ -89,7 +89,7 @@ export function ProductCard({ card }: { card: StorefrontProductCard }) {
           </Link>
         </h3>
 
-        <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span className="text-sm font-semibold leading-tight text-sf-accent sm:text-base">
             {formatToman(card.effectivePrice)}
           </span>

@@ -114,7 +114,7 @@ export function SocialDraftCreateForm({
   return (
     <div className="grid gap-3" data-testid="social-draft-create">
       <div className="flex flex-wrap items-end gap-2">
-        <label className="grid min-w-0 flex-1 gap-1.5 text-cp-label font-semibold text-ink sm:min-w-56 sm:flex-none">
+        <label className="grid min-w-0 flex-1 gap-2 text-cp-label font-semibold text-ink sm:min-w-56 sm:flex-none">
           محصول
           <select
             className={cn(compactInputClass, 'cp-code max-sm:h-12')}
@@ -140,7 +140,7 @@ export function SocialDraftCreateForm({
             })}
           </select>
         </label>
-        <label className="grid min-w-0 flex-1 gap-1.5 text-cp-label font-semibold text-ink sm:flex-none">
+        <label className="grid min-w-0 flex-1 gap-2 text-cp-label font-semibold text-ink sm:flex-none">
           کانال
           <select
             className={cn(compactInputClass, 'cp-code max-sm:h-12')}

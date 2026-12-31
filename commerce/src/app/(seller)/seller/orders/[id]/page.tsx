@@ -174,7 +174,7 @@ export default async function SellerOrderDetailPage({
                 {SELLER_ORDER_ITEM_STATUS_LABELS[item.sellerStatus]}
               </Badge>
             </div>
-            <dl className="mt-2 flex flex-col gap-1.5 text-cp-label">
+            <dl className="mt-2 flex flex-col gap-2 text-cp-label">
               <div className="flex justify-between gap-3">
                 <dt className="text-ink-muted">کد کالا</dt>
                 <dd className="cp-code text-ink" dir="ltr">

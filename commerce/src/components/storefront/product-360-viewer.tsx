@@ -463,7 +463,7 @@ export function Product360Viewer({
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-sf-muted/95">
             <span
               aria-hidden="true"
-              className="size-8 animate-spin rounded-full border-2 border-sf-edge-strong border-t-sf-ink motion-reduce:animate-none"
+              className="size-8 animate-spin rounded-pill border-2 border-sf-edge-strong border-t-sf-ink motion-reduce:animate-none"
             />
             <p role="status" className="text-sf-caption text-sf-ink-muted">
               در حال آماده‌سازی نمای ۳۶۰ درجه…
@@ -492,7 +492,7 @@ export function Product360Viewer({
         </div>
 
         {/* Film-strip scrub: a second, fluid way into the same `showFrame` path. */}
-        <div className="mt-3 flex items-center gap-3 px-1 pb-0.5">
+        <div className="mt-3 flex items-center gap-3 px-1 pb-1">
           <span className="sf-eyebrow sf-eyebrow-latin shrink-0 text-xs text-sf-ink-muted">
             Spin
           </span>

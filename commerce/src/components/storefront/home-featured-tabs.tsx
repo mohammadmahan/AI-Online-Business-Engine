@@ -61,7 +61,7 @@ export function HomeFeaturedTabs({ tabs }: { tabs: FeaturedTab[] }) {
       <div
         role="tablist"
         aria-label="دسته‌بندی محصولات ویژه"
-        className="-mx-1 mt-5 flex items-center gap-6 overflow-x-auto border-b border-sf-edge px-1"
+        className="-mx-1 mt-4 flex items-center gap-6 overflow-x-auto border-b border-sf-edge px-1"
       >
         {visible.map((tab, index) => {
           const selected = tab.id === active.id;
@@ -89,7 +89,7 @@ export function HomeFeaturedTabs({ tabs }: { tabs: FeaturedTab[] }) {
                 selectTab(next);
               }}
               className={cn(
-                '-mb-px inline-flex min-h-12 shrink-0 items-center justify-center whitespace-nowrap border-b-2 bg-transparent px-0.5 text-sm font-medium transition-colors duration-200',
+                '-mb-px inline-flex min-h-12 shrink-0 items-center justify-center whitespace-nowrap border-b-2 bg-transparent px-1 text-sm font-medium transition-colors duration-200',
                 selected
                   ? 'border-sf-ink text-sf-ink'
                   : 'border-transparent text-sf-ink-muted hover:border-sf-edge-strong hover:text-sf-ink',
@@ -113,7 +113,7 @@ export function HomeFeaturedTabs({ tabs }: { tabs: FeaturedTab[] }) {
             hidden={!selected}
             className="mt-8"
           >
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-9 sm:gap-x-5 md:grid-cols-4">
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 md:grid-cols-4">
               {tab.cards.map((card) => (
                 <li key={card.id}>
                   <HomeProductCard card={card} />

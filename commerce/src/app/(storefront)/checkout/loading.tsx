@@ -12,7 +12,7 @@ import { CheckoutFormSkeleton } from '@/components/storefront/checkout-skeleton'
 export default function CheckoutLoading() {
   return (
     <>
-      <div aria-hidden="true" className="border-b border-sf-edge pb-7">
+      <div aria-hidden="true" className="border-b border-sf-edge pb-8">
         <span className="block h-3 w-40 animate-pulse rounded-sf bg-sf-muted motion-reduce:animate-none" />
         <span className="mt-3 block h-9 w-48 max-w-full animate-pulse rounded-sf bg-sf-muted motion-reduce:animate-none" />
         <span className="mt-3 block h-4 w-full max-w-2xl animate-pulse rounded-sf bg-sf-muted motion-reduce:animate-none" />

@@ -381,13 +381,13 @@ export function ProductImageEditor({
                     ) : null}
                     {image.id === undefined ? <Badge tone="warning">ذخیره‌نشده</Badge> : null}
                   </span>
-                  <span className="absolute end-2 top-2 rounded-cp bg-surface/90 px-1.5 py-0.5 text-cp-caption font-semibold tabular-nums text-ink">
+                  <span className="absolute end-2 top-2 rounded-cp bg-surface/90 px-2 py-1 text-cp-caption font-semibold tabular-nums text-ink">
                     {formatCountFa(index + 1)}
                   </span>
                 </span>
 
-                <span className="flex min-w-0 flex-col gap-0.5 px-2 pt-2">
-                  <span className="flex items-center gap-1.5 text-cp-caption text-ink-muted">
+                <span className="flex min-w-0 flex-col gap-1 px-2 pt-2">
+                  <span className="flex items-center gap-2 text-cp-caption text-ink-muted">
                     <ImageIcon aria-hidden="true" size={12} />
                     <span className="truncate cp-code">{image.storagePath}</span>
                   </span>
@@ -397,7 +397,7 @@ export function ProductImageEditor({
                   </span>
                 </span>
 
-                <span className="mt-2 flex flex-wrap items-center gap-1 border-t border-edge p-1.5">
+                <span className="mt-2 flex flex-wrap items-center gap-1 border-t border-edge p-2">
                   <button
                     type="button"
                     className={cn(buttonClass.neutral, 'cp-target px-2')}

@@ -200,7 +200,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
             void generateThree();
           }}
         >
-          <div className="rounded-cp-sm bg-surface-muted/70 p-3.5">
+          <div className="rounded-cp-sm bg-surface-muted/70 p-3">
             <Field label="انتخاب از محصولات (اختیاری)" htmlFor="assistant-product">
               <select
                 id="assistant-product"
@@ -280,7 +280,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
             </select>
           </Field>
 
-          <div className="grid gap-3 rounded-cp-sm bg-surface-muted/70 p-3.5">
+          <div className="grid gap-3 rounded-cp-sm bg-surface-muted/70 p-3">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="success">
                 <Sparkles aria-hidden="true" size={12} strokeWidth={1.6} />
@@ -343,7 +343,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
         <div className="grid gap-4">
           {notice !== null ? (
             <p
-              className="rounded-cp-sm bg-surface-muted/70 p-3.5 text-cp-caption leading-relaxed text-ink-muted"
+              className="rounded-cp-sm bg-surface-muted/70 p-3 text-cp-caption leading-relaxed text-ink-muted"
               data-notice
               role="status"
             >
@@ -366,7 +366,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
             </Banner>
           ) : (
             <div className="grid gap-3" data-deterministic-result>
-              <div className="flex flex-wrap items-center gap-2 rounded-cp-sm bg-surface-muted/70 p-3.5 text-cp-caption text-ink-muted">
+              <div className="flex flex-wrap items-center gap-2 rounded-cp-sm bg-surface-muted/70 p-3 text-cp-caption text-ink-muted">
                 <Badge tone="success">B7 قطعی</Badge>
                 <span>
                   مدل: <span className="cp-code">{copy.verification.model}</span>
@@ -381,7 +381,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
               {sections.map((section) => (
                 <section
                   key={section.id}
-                  className="grid gap-3 rounded-cp-sm bg-surface-muted/60 p-3.5"
+                  className="grid gap-3 rounded-cp-sm bg-surface-muted/60 p-3"
                   data-channel={section.id}
                 >
                   <header>
@@ -389,7 +389,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
                   </header>
                   <div className="grid gap-3">
                     {section.fields.map((field) => (
-                      <div key={field.id} className="grid gap-1.5" data-field={field.id}>
+                      <div key={field.id} className="grid gap-2" data-field={field.id}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-cp-caption font-semibold text-ink-muted">
                             {field.label}
@@ -405,7 +405,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
                 </section>
               ))}
               {productId !== '' ? (
-                <div className="grid gap-2 rounded-cp-sm bg-surface-muted/70 p-3.5">
+                <div className="grid gap-2 rounded-cp-sm bg-surface-muted/70 p-3">
                   <button
                     type="button"
                     className={buttonClass.primary}
@@ -434,7 +434,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
                   ) : null}
                 </div>
               ) : (
-                <p className="rounded-cp-sm bg-surface-muted/70 p-3.5 text-cp-caption text-ink-muted">
+                <p className="rounded-cp-sm bg-surface-muted/70 p-3 text-cp-caption text-ink-muted">
                   برای «اعمال روی محصول»، اول یک محصول را از فهرست انتخاب کنید.
                 </p>
               )}
@@ -468,11 +468,11 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
               {proposal.channel === 'seo_copy' ? (
                 <>
                   <h3 className="text-cp-label font-semibold text-ink">توضیح متا</h3>
-                  <p className="rounded-cp-sm bg-surface-muted/70 p-3.5 text-cp-body leading-relaxed text-ink">
+                  <p className="rounded-cp-sm bg-surface-muted/70 p-3 text-cp-body leading-relaxed text-ink">
                     {text(single?.meta_description_fa)}
                   </p>
                   <h3 className="text-cp-label font-semibold text-ink">متن صفحه</h3>
-                  <p className="whitespace-pre-wrap rounded-cp-sm bg-surface-muted/70 p-3.5 text-cp-body leading-relaxed text-ink">
+                  <p className="whitespace-pre-wrap rounded-cp-sm bg-surface-muted/70 p-3 text-cp-body leading-relaxed text-ink">
                     {text(single?.web_copy_fa)}
                   </p>
                   <h3 className="text-cp-label font-semibold text-ink">کلیدواژه‌ها</h3>
@@ -481,7 +481,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
               ) : proposal.channel === 'instagram_caption' ? (
                 <>
                   <h3 className="text-cp-label font-semibold text-ink">کپشن</h3>
-                  <p className="whitespace-pre-wrap rounded-cp-sm bg-surface-muted/70 p-3.5 text-cp-body leading-relaxed text-ink">
+                  <p className="whitespace-pre-wrap rounded-cp-sm bg-surface-muted/70 p-3 text-cp-body leading-relaxed text-ink">
                     {text(single?.caption_fa)}
                   </p>
                   <h3 className="text-cp-label font-semibold text-ink">هشتگ‌ها</h3>
@@ -490,7 +490,7 @@ export function AssistantConsole({ products }: { products: Array<{ id: string; t
               ) : (
                 <>
                   <h3 className="text-cp-label font-semibold text-ink">اطلاعیه</h3>
-                  <p className="whitespace-pre-wrap rounded-cp-sm bg-surface-muted/70 p-3.5 text-cp-body leading-relaxed text-ink">
+                  <p className="whitespace-pre-wrap rounded-cp-sm bg-surface-muted/70 p-3 text-cp-body leading-relaxed text-ink">
                     {text(single?.announcement_fa)}
                   </p>
                   <h3 className="text-cp-label font-semibold text-ink">هشتگ‌ها</h3>

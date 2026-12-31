@@ -34,13 +34,13 @@ export function HomeCatalogSkeleton() {
         در حال بارگذاری محصولات…
       </p>
 
-      <div aria-hidden="true" className="mt-5 flex gap-6 border-b border-sf-edge">
+      <div aria-hidden="true" className="mt-4 flex gap-6 border-b border-sf-edge">
         {Array.from({ length: 4 }, (_, index) => (
           <Block key={index} className="mb-2 h-4 w-16 animate-pulse" />
         ))}
       </div>
 
-      <ul aria-hidden="true" className="mt-8 grid grid-cols-2 gap-x-4 gap-y-9 sm:gap-x-5 md:grid-cols-4">
+      <ul aria-hidden="true" className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 md:grid-cols-4">
         {Array.from({ length: 4 }, (_, index) => (
           <li key={index} className="flex flex-col">
             <Block className="aspect-[4/5] w-full animate-pulse" />

@@ -65,7 +65,7 @@ export function ProductCardActions({ card }: { card: StorefrontProductCard }) {
         onOpenAutoFocus={quickViewFocus.onOpenAutoFocus}
         onCloseAutoFocus={quickViewFocus.onCloseAutoFocus}
       >
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-4">
           <div className="flex justify-center overflow-hidden border border-sf-edge bg-sf-muted">
             {card.primaryImageUrl ? (
               /* eslint-disable-next-line @next/next/no-img-element -- the media host is an open owner decision (D-172 G-5). */
@@ -93,7 +93,7 @@ export function ProductCardActions({ card }: { card: StorefrontProductCard }) {
           </p>
 
           {card.sizes.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {card.sizes.map((size) => (
                 <span
                   key={size}

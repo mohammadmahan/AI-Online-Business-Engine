@@ -152,7 +152,7 @@ describe('Step 5 — F-21 caption readability', () => {
   it('raises Persian captions and storefront small type floors', () => {
     assert.match(CSS, /--text-cp-caption: 0\.8125rem;/);
     assert.match(CSS, /--text-sf-eyebrow: 0\.75rem;/);
-    assert.match(CSS, /\.sf-sale-badge\s*\{[\s\S]*?font-size: 0\.6875rem;/);
+    assert.match(CSS, /\.sf-sale-badge\s*\{[\s\S]*?font-size: var\(--text-sf-eyebrow\);[\s\S]*?font-weight: 600;/);
     assert.match(CSS, /\.sf-home-hero-caption\s*\{[\s\S]*?font-size: 0\.75rem;/);
     const sellerFiles = [
       'src/components/seller/seller-finance-view.tsx',

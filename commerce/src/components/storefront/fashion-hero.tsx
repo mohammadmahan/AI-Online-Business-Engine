@@ -18,7 +18,7 @@ export function FashionHero() {
   return (
     <section
       aria-labelledby="storefront-hero-title"
-      className="sf-home-hero -mx-5 -mt-8 sm:-mx-8 sm:-mt-12"
+      className="sf-home-hero -mx-4 -mt-8 sm:-mx-8 sm:-mt-12"
     >
       <div className="grid lg:grid-cols-12">
         <div className="relative aspect-[4/5] overflow-hidden bg-sf-muted sm:aspect-[16/10] lg:col-span-7 lg:aspect-auto lg:min-h-[38rem]">
@@ -58,7 +58,7 @@ export function FashionHero() {
               مرور دسته‌بندی‌ها
             </Link>
           </div>
-          <ul className="grid gap-2 border-t border-sf-edge pt-5 text-sf-caption leading-relaxed text-sf-ink-muted sm:grid-cols-2">
+          <ul className="grid gap-2 border-t border-sf-edge pt-4 text-sf-caption leading-relaxed text-sf-ink-muted sm:grid-cols-2">
             <li>موجودی پیش از ثبت سفارش بررسی می‌شود.</li>
             <li>مبلغ نهایی روی سرور محاسبه می‌شود.</li>
           </ul>

@@ -83,7 +83,7 @@ export function OpenAlertsCard({
                 data-open-alert-severity={alert.severity}
               >
                 <Td>
-                  <span className="flex flex-col gap-0.5">
+                  <span className="flex flex-col gap-1">
                     <span className="font-medium text-ink">
                       {OPERATIONAL_ALERT_KIND_LABELS[alert.kind]}
                     </span>

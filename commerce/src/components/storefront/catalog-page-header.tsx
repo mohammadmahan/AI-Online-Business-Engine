@@ -17,7 +17,7 @@ export function CatalogPageHeader() {
     <header>
       <nav
         aria-label="مسیر صفحه"
-        className="flex flex-wrap items-center gap-x-0.5 text-sf-caption text-sf-ink-muted"
+        className="flex flex-wrap items-center gap-x-1 text-sf-caption text-sf-ink-muted"
       >
         <Link href="/" className="sf-link inline-flex min-h-12 items-center px-1">
           خانه
@@ -40,7 +40,7 @@ export function CatalogPageHeader() {
           محاسبه شده است.
         </p>
       </div>
-      <div aria-hidden="true" className="sf-rule-gold mt-5" />
+      <div aria-hidden="true" className="sf-rule-gold mt-4" />
     </header>
   );
 }

@@ -117,7 +117,7 @@ function Tile({ tile }: { tile: KpiTile }) {
       >
         {tile.value}
       </p>
-      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
         {tile.window === undefined ? null : (
           <>
             <span className="text-cp-caption text-ink-muted">{tile.window.label}</span>
@@ -138,11 +138,11 @@ function Tile({ tile }: { tile: KpiTile }) {
   );
 
   return tile.href === undefined ? (
-    <div className="min-w-0 bg-surface p-3.5 sm:p-4">{body}</div>
+    <div className="min-w-0 bg-surface p-3 sm:p-4">{body}</div>
   ) : (
     <Link
       href={tile.href}
-      className="group block min-w-0 bg-surface p-3.5 transition-colors duration-150 hover:bg-surface-muted/60 sm:p-4"
+      className="group block min-w-0 bg-surface p-3 transition-colors duration-150 hover:bg-surface-muted/60 sm:p-4"
       data-kpi-tile={tile.id}
     >
       {body}
@@ -158,7 +158,7 @@ export function KpiStrip({ tiles }: { tiles: readonly KpiTile[] }) {
       // not from per-child border rules: those produced a double line between
       // neighbouring tiles and a stray full box around the first one (measured
       // at 1280). One mechanism, every breakpoint.
-      className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-cp border border-edge bg-edge shadow-cp lg:grid-cols-4"
+      className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-cp border border-edge bg-edge shadow-elevation-2 lg:grid-cols-4"
     >
       {tiles.map((tile) => (
         <Tile key={tile.id} tile={tile} />

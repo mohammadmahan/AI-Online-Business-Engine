@@ -141,7 +141,7 @@ export function VariantMatrixGenerator({
                 >
                   <span
                     aria-hidden="true"
-                    className="inline-block size-3 rounded-full border border-edge-strong"
+                    className="inline-block size-3 rounded-pill border border-edge-strong"
                     style={{ backgroundColor: preset.hex }}
                   />
                   {preset.name}
@@ -169,7 +169,7 @@ export function VariantMatrixGenerator({
               <span id="color-hex" className="cp-code inline-flex items-center gap-2 px-1 py-2">
                 <span
                   aria-hidden="true"
-                  className="inline-block size-3 rounded-full border border-edge-strong"
+                  className="inline-block size-3 rounded-pill border border-edge-strong"
                   style={{ backgroundColor: chosenColor?.hex ?? 'transparent' }}
                 />
                 {chosenColor?.hex ?? '—'}
@@ -191,7 +191,7 @@ export function VariantMatrixGenerator({
                 <Badge>
                   <span
                     aria-hidden="true"
-                    className="inline-block size-3 rounded-full border border-edge-strong"
+                    className="inline-block size-3 rounded-pill border border-edge-strong"
                     style={{ backgroundColor: color.hex }}
                   />
                   {color.name} <span className="cp-code">{color.hex}</span>
@@ -307,7 +307,7 @@ export function VariantMatrixGenerator({
                     <span className="flex items-center gap-2">
                       <span
                         aria-hidden="true"
-                        className="inline-block size-4 rounded-full border border-edge-strong"
+                        className="inline-block size-4 rounded-pill border border-edge-strong"
                         style={{ backgroundColor: row.colorHex }}
                       />
                       {row.colorName}

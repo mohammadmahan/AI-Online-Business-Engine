@@ -610,7 +610,7 @@ export function SocialDraftEditor({
           </span>
         </div>
 
-        <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+        <label className="grid gap-2 text-cp-caption font-medium text-ink">
           {draft.channel === 'INSTAGRAM' ? 'کپشن اینستاگرام' : 'کپشن اینستاگرام (در این پیش‌نویس ارسال نمی‌شود)'} ({formatCountFa(caption.length)}/{formatCountFa(DRAFT_CAPTION_MAX)})
           <textarea
             className={cn(compactInputClass, 'min-h-32')}
@@ -621,7 +621,7 @@ export function SocialDraftEditor({
           />
         </label>
 
-        <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+        <label className="grid gap-2 text-cp-caption font-medium text-ink">
           {draft.channel === 'TELEGRAM' ? 'متن تلگرام' : 'متن تلگرام (در این پیش‌نویس ارسال نمی‌شود)'} ({formatCountFa(telegramText.length)}/{formatCountFa(DRAFT_TELEGRAM_MAX)})
           <textarea
             dir="auto"
@@ -634,7 +634,7 @@ export function SocialDraftEditor({
         </label>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+          <label className="grid gap-2 text-cp-caption font-medium text-ink">
             هشتگ‌ها (حداکثر {DRAFT_HASHTAG_MAX}، با فاصله یا ویرگول)
             <input
               dir="auto"
@@ -647,7 +647,7 @@ export function SocialDraftEditor({
               {formatCountFa(parsedTags.length)} هشتگ شناسایی شد
             </span>
           </label>
-          <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+          <label className="grid gap-2 text-cp-caption font-medium text-ink">
             کلیدواژه‌های سئو (حداکثر {DRAFT_KEYWORD_MAX})
             <input
               className={cn(compactInputClass, 'cp-code')}
@@ -666,7 +666,7 @@ export function SocialDraftEditor({
           <summary className="cp-target w-fit cursor-pointer text-cp-caption font-semibold text-ink">
             تنظیمات تکمیلی (سئو و نسبت تصویر)
           </summary>
-        <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+        <label className="grid gap-2 text-cp-caption font-medium text-ink">
           توضیح متا ({formatCountFa(metaDescription.length)}، باید {formatCountFa(DRAFT_META_MIN)} تا {formatCountFa(DRAFT_META_MAX)} نویسه باشد)
           <input
             dir="auto"
@@ -686,7 +686,7 @@ export function SocialDraftEditor({
             <ul className="flex flex-wrap gap-2">
               {images.map((image, index) => (
                 <li key={image.id}>
-                  <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-cp-sm border border-edge bg-surface p-2.5 text-cp-caption font-medium hover:bg-surface-muted">
+                  <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-cp-sm border border-edge bg-surface p-3 text-cp-caption font-medium hover:bg-surface-muted">
                     <input
                       type="checkbox"
                       className="size-4 shrink-0 cursor-pointer accent-primary"
@@ -706,7 +706,7 @@ export function SocialDraftEditor({
           )}
         </div>
 
-        <label className="grid gap-1.5 text-cp-caption font-medium text-ink">
+        <label className="grid gap-2 text-cp-caption font-medium text-ink">
           نسبت تصویر اینستاگرام
           <select
             className={cn(compactInputClass, 'cp-code')}

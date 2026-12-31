@@ -92,7 +92,7 @@ function OrderProgress({ status }: { status: OrderStatus }) {
           aria-hidden="true"
           size={18}
           strokeWidth={1.5}
-          className="mt-0.5 shrink-0 text-sf-accent"
+          className="mt-1 shrink-0 text-sf-accent"
         />
         <div className="min-w-0">
           <p className="font-display text-sm font-semibold text-sf-ink">
@@ -115,10 +115,10 @@ function OrderProgress({ status }: { status: OrderStatus }) {
       <div className="relative">
         <span
           aria-hidden="true"
-          className="absolute top-[15px] end-[12.5%] start-[12.5%] h-0.5 overflow-hidden rounded-sf-pill bg-sf-edge"
+          className="absolute top-[15px] end-[12.5%] start-[12.5%] h-0.5 overflow-hidden rounded-pill bg-sf-edge"
         >
           <span
-            className="block h-full w-full origin-right rounded-sf-pill bg-sf-ink transition-transform duration-700 ease-out"
+            className="block h-full w-full origin-right rounded-pill bg-sf-ink transition-transform duration-700 ease-out"
             style={{ transform: `scaleX(${progress})` }}
           />
         </span>
@@ -131,12 +131,12 @@ function OrderProgress({ status }: { status: OrderStatus }) {
               <li
                 key={step.label}
                 aria-current={current ? 'step' : undefined}
-                className="relative z-10 flex min-w-0 flex-col items-center px-0.5 text-center"
+                className="relative z-10 flex min-w-0 flex-col items-center px-1 text-center"
               >
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'flex size-8 items-center justify-center rounded-sf-pill border font-display text-xs font-bold transition-colors duration-300',
+                    'flex size-8 items-center justify-center rounded-pill border font-display text-xs font-bold transition-colors duration-300',
                     complete
                       ? 'border-sf-ink bg-sf-ink text-sf-ink-inverse'
                       : current
@@ -156,7 +156,7 @@ function OrderProgress({ status }: { status: OrderStatus }) {
                 >
                   {step.label}
                 </span>
-                <span className="mt-0.5 hidden text-xs leading-5 text-sf-ink-muted sm:block">
+                <span className="mt-1 hidden text-xs leading-5 text-sf-ink-muted sm:block">
                   {step.caption}
                 </span>
               </li>
@@ -194,7 +194,7 @@ function TrackedOrder({ order }: { order: PublicOrderTracking }) {
     <>
       <section
         aria-labelledby="track-result-title"
-        className="relative overflow-hidden rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-soft sm:p-8"
+        className="relative overflow-hidden rounded-sf-lg border border-sf-edge bg-sf-surface p-4 shadow-sf-soft sm:p-6"
       >
         <span aria-hidden="true" className="sf-rule-gold absolute inset-x-0 top-0" />
 
@@ -203,11 +203,11 @@ function TrackedOrder({ order }: { order: PublicOrderTracking }) {
             <SectionEyebrow>نتیجهٔ پیگیری</SectionEyebrow>
             <h2
               id="track-result-title"
-              className="mt-2 font-display text-2xl font-bold leading-[1.35] text-sf-ink sm:text-3xl"
+              className="mt-2 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
             >
               وضعیت سفارش
             </h2>
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sf-caption text-sf-ink-muted">
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sf-caption text-sf-ink-muted">
               <span>شمارهٔ سفارش</span>
               <span className="sf-code font-semibold text-sf-ink">{order.orderNumber}</span>
             </p>
@@ -215,7 +215,7 @@ function TrackedOrder({ order }: { order: PublicOrderTracking }) {
 
           <span
             className={cn(
-              'inline-flex shrink-0 items-center gap-2 rounded-sf-pill border px-3 py-1.5 text-sf-caption font-medium text-sf-ink',
+              'inline-flex h-8 shrink-0 items-center gap-1 rounded-pill border px-3 py-1 text-xs font-semibold text-sf-ink',
               halted
                 ? 'border-sf-accent/50 bg-sf-muted'
                 : 'border-sf-edge-strong bg-sf-canvas',
@@ -223,7 +223,7 @@ function TrackedOrder({ order }: { order: PublicOrderTracking }) {
           >
             <span
               aria-hidden="true"
-              className={cn('size-2 rounded-full', halted ? 'bg-sf-accent' : 'bg-sf-ink')}
+              className={cn('size-2 rounded-pill', halted ? 'bg-sf-accent' : 'bg-sf-ink')}
             />
             {ORDER_STATUS_LABELS[order.status]}
           </span>
@@ -231,13 +231,13 @@ function TrackedOrder({ order }: { order: PublicOrderTracking }) {
 
         <OrderProgress status={order.status} />
 
-        <dl className="mt-7 grid grid-cols-1 gap-3 border-t border-sf-edge pt-5 sm:grid-cols-3">
+        <dl className="mt-8 grid grid-cols-1 gap-3 border-t border-sf-edge pt-4 sm:grid-cols-3">
           <div className="min-w-0 rounded-sf border border-sf-edge bg-sf-canvas p-4">
             <dt className="flex items-center gap-2 text-[0.75rem] font-medium text-sf-ink-muted">
               <Truck aria-hidden="true" size={15} strokeWidth={1.5} className="shrink-0" />
               روش ارسال
             </dt>
-            <dd className="mt-1.5 break-words text-sm font-semibold text-sf-ink">
+            <dd className="mt-2 break-words text-sm font-semibold text-sf-ink">
               {order.carrierName ?? 'ثبت نشده'}
             </dd>
           </div>
@@ -247,7 +247,7 @@ function TrackedOrder({ order }: { order: PublicOrderTracking }) {
               <Package aria-hidden="true" size={15} strokeWidth={1.5} className="shrink-0" />
               کد رهگیری مرسوله
             </dt>
-            <dd className="mt-1.5 break-words text-sm font-semibold text-sf-ink">
+            <dd className="mt-2 break-words text-sm font-semibold text-sf-ink">
               {order.trackingCode ? (
                 <span className="sf-code break-all">{order.trackingCode}</span>
               ) : (
@@ -261,7 +261,7 @@ function TrackedOrder({ order }: { order: PublicOrderTracking }) {
               <Receipt aria-hidden="true" size={15} strokeWidth={1.5} className="shrink-0" />
               تاریخ ثبت سفارش
             </dt>
-            <dd className="mt-1.5 break-words text-sm font-semibold text-sf-ink">
+            <dd className="mt-2 break-words text-sm font-semibold text-sf-ink">
               {formatDateFa(order.createdAt)}
             </dd>
           </div>
@@ -270,27 +270,27 @@ function TrackedOrder({ order }: { order: PublicOrderTracking }) {
 
       <section
         aria-labelledby="track-summary-title"
-        className="mt-6 rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-soft sm:p-8"
+        className="mt-6 rounded-sf-lg border border-sf-edge bg-sf-surface p-4 shadow-sf-soft sm:p-6"
       >
         <header className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <SectionEyebrow>خلاصهٔ سفارش</SectionEyebrow>
             <h2
               id="track-summary-title"
-              className="mt-2 font-display text-xl font-bold leading-[1.35] text-sf-ink sm:text-2xl"
+              className="mt-2 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
             >
               جزئیات و مبلغ سفارش
             </h2>
           </div>
           <span
             aria-hidden="true"
-            className="hidden size-11 shrink-0 items-center justify-center rounded-sf-pill bg-sf-muted text-sf-ink-muted sm:flex"
+            className="hidden size-11 shrink-0 items-center justify-center rounded-pill bg-sf-muted text-sf-ink-muted sm:flex"
           >
             <Receipt size={18} strokeWidth={1.5} />
           </span>
         </header>
 
-        <div className="mt-5 grid grid-cols-1 gap-6 border-t border-sf-edge pt-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-10">
+        <div className="mt-4 grid grid-cols-1 gap-6 border-t border-sf-edge pt-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-10">
           <div className="min-w-0">
             <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-sf-ink">
               <MapPin aria-hidden="true" size={16} strokeWidth={1.5} className="shrink-0" />
@@ -300,7 +300,7 @@ function TrackedOrder({ order }: { order: PublicOrderTracking }) {
               <div className="flex items-start gap-3">
                 <span
                   aria-hidden="true"
-                  className="flex size-9 shrink-0 items-center justify-center rounded-sf-pill bg-sf-surface text-sf-ink-muted"
+                  className="flex size-9 shrink-0 items-center justify-center rounded-pill bg-sf-surface text-sf-ink-muted"
                 >
                   <Lock size={15} strokeWidth={1.5} />
                 </span>
@@ -353,7 +353,7 @@ function TrackedOrder({ order }: { order: PublicOrderTracking }) {
           </div>
         </div>
 
-        <div className="mt-6 flex flex-col gap-3 border-t border-sf-edge pt-5 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="mt-6 flex flex-col gap-3 border-t border-sf-edge pt-4 sm:flex-row sm:flex-wrap sm:items-center">
           <Link className={sfButton.primary} href="/catalog">
             ادامهٔ خرید از فروشگاه
           </Link>
@@ -400,7 +400,7 @@ export default async function OrderTrackPage({
     <article data-order-track className="mx-auto max-w-4xl">
       <nav
         aria-label="مسیر صفحه"
-        className="flex flex-wrap items-center gap-x-0.5 text-sf-caption text-sf-ink-muted"
+        className="flex flex-wrap items-center gap-x-1 text-sf-caption text-sf-ink-muted"
       >
         <Link href="/" className="sf-link inline-flex min-h-12 min-w-12 items-center justify-center px-1">
           خانه
@@ -424,32 +424,32 @@ export default async function OrderTrackPage({
           حساب کاربری نیست.
         </p>
       </header>
-      <div aria-hidden="true" className="sf-rule-gold mt-5" />
+      <div aria-hidden="true" className="sf-rule-gold mt-4" />
 
       <section
         aria-labelledby="track-form-title"
-        className="mt-8 max-w-4xl rounded-sf-lg border border-sf-edge bg-sf-surface p-5 shadow-sf-soft sm:p-7"
+        className="mt-8 max-w-4xl rounded-sf-lg border border-sf-edge bg-sf-surface p-4 shadow-sf-soft sm:p-6"
       >
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <SectionEyebrow>جست‌وجوی سفارش</SectionEyebrow>
             <h2
               id="track-form-title"
-              className="mt-2 font-display text-xl font-bold leading-[1.35] text-sf-ink sm:text-2xl"
+              className="mt-2 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink"
             >
               مشخصات سفارش
             </h2>
           </div>
           <span
             aria-hidden="true"
-            className="hidden size-11 shrink-0 items-center justify-center rounded-sf-pill bg-sf-muted text-sf-ink-muted sm:flex"
+            className="hidden size-11 shrink-0 items-center justify-center rounded-pill bg-sf-muted text-sf-ink-muted sm:flex"
           >
             <Search size={18} strokeWidth={1.5} />
           </span>
         </header>
 
-        <form method="get" className="mt-5 flex flex-col gap-5">
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <form method="get" className="mt-4 flex flex-col gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-2">
               <label htmlFor="track-order" className="text-sf-caption font-medium text-sf-ink">
                 شمارهٔ سفارش
@@ -536,7 +536,7 @@ export default async function OrderTrackPage({
       </section>
 
       {!submitted ? (
-        <p className="mt-5 flex max-w-4xl flex-wrap items-center gap-x-2 gap-y-1 text-sf-caption text-sf-ink-muted">
+        <p className="mt-4 flex max-w-4xl flex-wrap items-center gap-x-2 gap-y-1 text-sf-caption text-sf-ink-muted">
           <span>برای دیدن مراحل ارسال، سفارش خود را پیدا نمی‌کنید؟</span>
           <Link href="/" className="sf-link inline-flex min-h-12 items-center font-medium text-sf-ink">
             بازگشت به فروشگاه
@@ -549,13 +549,13 @@ export default async function OrderTrackPage({
           {hasValidationError ? (
             <div
               role="alert"
-              className="flex items-start gap-3 rounded-sf-lg border border-sf-accent/40 bg-sf-surface p-4 text-sf-caption leading-relaxed text-sf-ink shadow-sf-soft sm:p-5"
+              className="flex items-start gap-3 rounded-sf-lg border border-sf-accent/40 bg-sf-surface p-4 text-sf-caption leading-relaxed text-sf-ink shadow-sf-soft sm:p-6"
             >
               <AlertCircle
                 aria-hidden="true"
                 size={18}
                 strokeWidth={1.5}
-                className="mt-0.5 shrink-0 text-sf-accent"
+                className="mt-1 shrink-0 text-sf-accent"
               />
               <div className="min-w-0">
                 <p className="font-display text-sm font-semibold text-sf-ink">
@@ -574,14 +574,14 @@ export default async function OrderTrackPage({
             >
               <span
                 aria-hidden="true"
-                className="flex size-14 items-center justify-center rounded-sf-pill bg-sf-muted text-sf-ink-muted"
+                className="flex size-14 items-center justify-center rounded-pill bg-sf-muted text-sf-ink-muted"
               >
                 <AlertCircle size={24} strokeWidth={1.25} />
               </span>
               <SectionEyebrow>
                 <span className="mt-4 block">نتیجهٔ پیگیری</span>
               </SectionEyebrow>
-              <h2 className="mt-2 font-display text-xl font-bold leading-[1.35] text-sf-ink sm:text-2xl">
+              <h2 className="mt-2 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink">
                 پیگیری سفارش در حال حاضر در دسترس نیست
               </h2>
               <p className="mt-2 max-w-xl text-sf-caption leading-relaxed text-sf-ink-muted">
@@ -597,14 +597,14 @@ export default async function OrderTrackPage({
             >
               <span
                 aria-hidden="true"
-                className="flex size-14 items-center justify-center rounded-sf-pill bg-sf-muted text-sf-ink-muted"
+                className="flex size-14 items-center justify-center rounded-pill bg-sf-muted text-sf-ink-muted"
               >
                 <Package size={24} strokeWidth={1.25} />
               </span>
               <SectionEyebrow>
                 <span className="mt-4 block">نتیجهٔ پیگیری</span>
               </SectionEyebrow>
-              <h2 className="mt-2 font-display text-xl font-bold leading-[1.35] text-sf-ink sm:text-2xl">
+              <h2 className="mt-2 font-display text-sf-title font-semibold leading-[1.35] text-sf-ink">
                 سفارشی با این مشخصات پیدا نشد
               </h2>
               <p className="mt-2 max-w-xl text-sf-caption leading-relaxed text-sf-ink-muted">
